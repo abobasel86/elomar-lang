@@ -4,6 +4,7 @@
 // - الجلسة معرّف عشوائي (`تشفير.رمز_سري`) في ملف ارتباط لا يقرؤه JavaScript
 //   (`خادم.مع_ملف_ارتباط` تضع HttpOnly وSameSite=Lax).
 // - كل اسم يظهر في صفحة يُهرَّب، فلا يستطيع اسمٌ أن يحقن HTML.
+// - الملفات في public (مثل style.css) يرسلها `خادم.ملف_ثابت` كما هي.
 استخدم قياسي.خادم
 استخدم قياسي.بيانات
 استخدم قياسي.تشفير
@@ -12,7 +13,11 @@
     أرجع بيانات.شغل(قاعدة, "CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
 }
 
-عام دالة عالج(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب !{بيانات} {
+عام دالة عالج(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب !{بيانات, ملفات} {
+    طابق خادم.ملف_ثابت(طلب, "public") {
+        قيمة(ملف) => أرجع ملف
+        لاشيء => {}
+    }
     ليكن مسار = "{طلب.الطريقة} {طلب.المسار}"
     أرجع طابق مسار {
         "GET /" => الرئيسية(قاعدة, طلب)
@@ -103,7 +108,7 @@
 }
 
 دالة صفحة_كاملة(عنوان: نص, محتوى: نص) -> رد_ويب {
-    أرجع خادم.صفحة(200, "<!doctype html><html lang=\"ar\" dir=\"rtl\"><meta charset=\"utf-8\"><title>{عنوان}</title><body><h1>{عنوان}</h1>{محتوى}</body></html>")
+    أرجع خادم.صفحة(200, "<!doctype html><html lang=\"ar\" dir=\"rtl\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><link rel=\"stylesheet\" href=\"/style.css\"><title>{عنوان}</title><body><h1>{عنوان}</h1>{محتوى}</body></html>")
 }
 
 /// النص بعد تهريبه ليوضع داخل HTML بأمان.

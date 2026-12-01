@@ -4,6 +4,17 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- **`server.static(req, folder)`** (Arabic: `خادم.ملف_ثابت`) answers a
+  request with a file from a folder in `filesystem_read`: stylesheets,
+  scripts and images, with their type; `None` when there is no such file.
+  Paths cannot leave the folder or name hidden files.
+- `examples/login` and `elomar new --web` have a stylesheet,
+  `public/style.css`, and a test for it.
+
 ## [1.21.0] - 2026-12-01
 
 ### Added

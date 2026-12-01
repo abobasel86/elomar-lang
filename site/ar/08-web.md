@@ -112,13 +112,36 @@ fn main() {
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 6 passed
+elomar test                 # 7 passed
 elomar run src/main.elo     # ثم افتح http://127.0.0.1:8080
 ```
 
 في المشروع ذلك الموقع في `src/site.elo`، واختباراته في `tests/`، و`elomar.toml` لا يسمح إلا بما يحتاجه: الاستماع على
-`127.0.0.1:8080`، والكتابة في `data/` حيث تُحفظ الحسابات (`data/site.db`)، فتبقى بعد إيقاف الموقع. غيّر الصفحات في
-`src/site.elo` وأبقِ `elomar test` ناجحًا.
+`127.0.0.1:8080`، وقراءة `public/` (ملف التنسيق)، والكتابة في `data/` حيث تُحفظ الحسابات (`data/site.db`)، فتبقى بعد
+إيقاف الموقع. غيّر الصفحات في `src/site.elo` وأبقِ `elomar test` ناجحًا.
+
+## ملفات التنسيق والصور {#static}
+
+`server.static(req, folder)` (بالعربية `خادم.ملف_ثابت`، منذ 1.22) تجيب الطلب بملف من مجلد: `/style.css` يأخذ
+`public/style.css`، و`/img/logo.png` يأخذ `public/img/logo.png`، و`/` يأخذ `public/index.html`. وترجع `None` إن لم يوجد
+الملف، فيكمل المعالج إلى صفحاته:
+
+```elomar
+استخدم قياسي.خادم
+
+دالة عالج(طلب: طلب_ويب) -> رد_ويب !{ملفات} {
+    طابق خادم.ملف_ثابت(طلب, "public") {
+        قيمة(ملف) => أرجع ملف
+        لاشيء => {}
+    }
+    أرجع خادم.صفحة(200, "<link rel=\"stylesheet\" href=\"/style.css\"><h1>أهلًا</h1>")
+}
+```
+
+ويجب أن يُذكر المجلد في `filesystem_read` في `elomar.toml` (`filesystem_read = ["public"]`)، وقراءة غيره خطأ. ويُرسل
+الملف بنوعه (`text/css` و`image/png` و`text/javascript`…). ولا تجيب إلا طلبات `GET` و`HEAD`، والمسار الذي يحاول الخروج من
+المجلد (`/../elomar.toml`) أو يسمي ملفًا مخفيًا (`/.env`) لا يجد شيئًا. ويستعملها مشروع `--web` و`examples/login` لملف
+التنسيق.
 
 ## الاتصال بخوادم أخرى
 

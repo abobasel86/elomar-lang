@@ -943,6 +943,7 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
 | `server.form(req)` | `Map<String, String>`: the body read as an HTML form (`application/x-www-form-urlencoded`) |
 | `server.cookies(req)` | `Map<String, String>`: the cookies in the request's `cookie` header, their values percent-decoded |
 | `server.with_cookie(reply, name, value)` | `HttpResponse`: `reply` with a cookie added |
+| `server.static(req, folder)` | `Option<HttpResponse>`: the file under `folder` that the request asks for (`fs` effect) |
 
 - An address not listed in `[permissions] listen` gives `HttpError.PolicyDenied` without opening any port. A failure to open the port is `HttpError.Network`.
 - Requests are handled **one after another**, so the handler never runs twice at the same time. Each connection carries one request (`Connection: close`).
@@ -955,6 +956,12 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
   name that is not an HTTP token (a space, `=` or `;`, non-Latin letters) is runtime error `R0006`. `Secure` is not
   added, because the server speaks HTTP; behind an HTTPS proxy, write the header yourself. Full example:
   `examples/login`.
+- `static` (since 1.22) answers only `GET` and `HEAD`; for others it gives `None`. The request path is taken under
+  `folder`; a path with a part that starts with `.` (`..`, `.env`) or holds `\` or `:` gives `None`, as does a file that does
+  not exist, and a folder gives its `index.html`. `folder` must be inside `filesystem_read`, or it is runtime error `R0006`.
+  The reply has status 200, a `Content-Type` from the file's extension, `X-Content-Type-Options: nosniff` and
+  `Cache-Control: no-cache`. A text file (UTF-8) is the reply's `body`; for any other file (an image) the `body` is empty and
+  the server sends the file itself, checking `filesystem_read` again.
 - To keep state between requests, use a database (`std.db`) and pass the connection with a lambda: `server.serve(addr, |req| handle(conn, req))`. Full example: `examples/web-api`.
 
 ## 4.11.7 Running Programs: `std.process`
@@ -1440,7 +1447,7 @@ Every message is available in Arabic and English (`elomar --lang ar ...` or `ELO
 | `R0003` | Index out of bounds |
 | `R0004` | `assert` failed |
 | `R0005` | Too many nested calls |
-| `R0006` | Invalid argument (square root of a negative number, repeating a string a negative number of times or to more than 100 million characters, padding a string with `pad_start`/`pad_end` to more than 100 million characters, `pow` with a negative exponent, `clamp` with reversed bounds, `random.int` with reversed bounds, an invalid date in `time.make`, an invalid cookie name in `server.with_cookie`) |
+| `R0006` | Invalid argument (square root of a negative number, repeating a string a negative number of times or to more than 100 million characters, padding a string with `pad_start`/`pad_end` to more than 100 million characters, `pow` with a negative exponent, `clamp` with reversed bounds, `random.int` with reversed bounds, an invalid date in `time.make`, an invalid cookie name in `server.with_cookie`, a folder outside `filesystem_read` in `server.static`) |
 | `R0007` | Float cannot be converted to `Int` |
 | `R0008` | Constant used before it is initialized |
 | `R0009` | Internal interpreter error (reported as a bug) |

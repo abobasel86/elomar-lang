@@ -4,6 +4,7 @@
 
 const SITE: &str = include_str!("../../../examples/login/src/site.elo");
 const TEST: &str = include_str!("../../../examples/login/tests/site_test.elo");
+const STYLE: &str = include_str!("../../../examples/login/public/style.css");
 
 const MAIN: &str = r#"// موقع بحسابات: حساب جديد، ودخول، وصفحة خاصة، وخروج.
 //
@@ -11,6 +12,7 @@ const MAIN: &str = r#"// موقع بحسابات: حساب جديد، ودخول
 //   ثم افتح http://127.0.0.1:8080 في المتصفح.
 //
 // الصفحات في src/site.elo، واختباراتها في tests/ (`elomar test`).
+// وما في public (مثل style.css) يُرسل كما هو.
 // البيانات في data/site.db، فتبقى الحسابات بعد إيقاف الموقع.
 استخدم app.site
 استخدم قياسي.خادم
@@ -50,7 +52,7 @@ entry = "src/main.elo"
 # كل شيء ممنوع ما لم يُذكر هنا (المواصفة §16.3).
 [permissions]
 listen = ["127.0.0.1:8080"]      # العنوان الذي يستمع عليه الموقع
-filesystem_read = []
+filesystem_read = ["public"]     # ملفات التنسيق والصور التي يرسلها الموقع
 filesystem_write = ["data"]      # قاعدة البيانات data/site.db
 network_hosts = []
 python = false
@@ -70,6 +72,7 @@ pub(crate) fn files(name: &str) -> Vec<(&'static str, String)> {
         ("src/main.elo", MAIN.to_string()),
         ("src/site.elo", SITE.to_string()),
         ("tests/site_test.elo", test),
+        ("public/style.css", STYLE.to_string()),
         // The database stays out of version control; the folder stays in.
         ("data/.gitignore", "*\n!.gitignore\n".to_string()),
     ]

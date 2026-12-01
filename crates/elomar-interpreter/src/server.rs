@@ -190,6 +190,119 @@ pub(crate) fn helper(func: &str, args: &[Value], span: Span) -> Result<Value, Ru
     })
 }
 
+/// The header through which `server.static` hands a file that is not text
+/// to the server, which sends the file itself. It is never sent on, and the
+/// path is checked against `filesystem_read` again before sending.
+const FILE_HEADER: &str = "X-Elomar-File";
+
+/// The `Content-Type` for a file name.
+fn content_type(name: &str) -> &'static str {
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "html" | "htm" => "text/html; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "json" | "map" => "application/json",
+        "txt" | "md" => "text/plain; charset=utf-8",
+        "csv" => "text/csv; charset=utf-8",
+        "xml" => "application/xml",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "ico" => "image/x-icon",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "pdf" => "application/pdf",
+        "wasm" => "application/wasm",
+        "mp3" => "audio/mpeg",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        _ => "application/octet-stream",
+    }
+}
+
+/// `server.static(req, folder)`: the file under `folder` that a `GET` or
+/// `HEAD` request asks for, or `None`. A path that would leave the folder or
+/// name a hidden file (`..`, `.env`) finds nothing; a folder gives its
+/// `index.html`. Reading outside `filesystem_read` is runtime error R0006.
+pub(crate) fn static_file(
+    policy: &elomar_policy::FsPolicy,
+    args: &[Value],
+    span: Span,
+) -> Result<Value, RuntimeError> {
+    let method = field(&args[0], "method").map_or("", text);
+    if method != "GET" && method != "HEAD" {
+        return Ok(Value::none());
+    }
+    let folder = text(&args[1]).trim_end_matches(['/', '\\']);
+    let path = field(&args[0], "path").map_or("", text);
+    let mut parts = Vec::new();
+    for part in path.split('/').filter(|p| !p.is_empty()) {
+        if part.starts_with('.') || part.contains(['\\', ':', '\0']) {
+            return Ok(Value::none());
+        }
+        parts.push(part);
+    }
+    let mut rel = if parts.is_empty() {
+        folder.to_string()
+    } else {
+        format!("{folder}/{}", parts.join("/"))
+    };
+    let denied = |message: String| {
+        RuntimeError::new(
+            "R0006",
+            span,
+            Text::new(
+                format!("server.static: {message}"),
+                format!(
+                    "server.static: قراءة `{folder}` غير مسموحة؛ أضفه إلى `filesystem_read` في `[permissions]` في elomar.toml"
+                ),
+            ),
+        )
+    };
+    let mut resolved = policy
+        .check(&rel, elomar_policy::Access::Read)
+        .map_err(denied)?;
+    if resolved.is_dir() {
+        rel.push_str("/index.html");
+        resolved = policy
+            .check(&rel, elomar_policy::Access::Read)
+            .map_err(denied)?;
+    }
+    if !resolved.is_file() {
+        return Ok(Value::none());
+    }
+    let Ok(bytes) = std::fs::read(&resolved) else {
+        return Ok(Value::none());
+    };
+    let kind = content_type(&rel);
+    let mut headers = vec![
+        ("Content-Type".to_string(), kind.to_string()),
+        ("X-Content-Type-Options".to_string(), "nosniff".to_string()),
+        ("Cache-Control".to_string(), "no-cache".to_string()),
+    ];
+    let body = match String::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(_) => {
+            headers.push((FILE_HEADER.to_string(), rel));
+            String::new()
+        }
+    };
+    Ok(Value::some(record(vec![
+        ("status", Value::Int(200)),
+        ("headers", text_map(headers)),
+        ("body", Value::str(body)),
+    ])))
+}
+
 struct Request {
     method: String,
     path: String,
@@ -324,7 +437,7 @@ fn write_response(
     mut stream: &TcpStream,
     status: u16,
     headers: &[(String, String)],
-    body: &str,
+    body: &[u8],
     head_only: bool,
 ) {
     let mut out = format!("HTTP/1.1 {status} {}\r\n", reason(status));
@@ -360,7 +473,7 @@ fn write_response(
     ));
     let _ = stream.write_all(out.as_bytes());
     if !head_only {
-        let _ = stream.write_all(body.as_bytes());
+        let _ = stream.write_all(body);
     }
     let _ = stream.flush();
 }
@@ -402,7 +515,7 @@ impl Interpreter<'_, '_> {
             let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
             match read_request(&stream) {
                 Err(Reject(status, why)) => {
-                    write_response(&stream, status, &[], why, false);
+                    write_response(&stream, status, &[], why.as_bytes(), false);
                 }
                 Ok(req) => {
                     let head_only = req.method == "HEAD";
@@ -426,19 +539,40 @@ impl Interpreter<'_, '_> {
                                 Some(Value::Int(s)) if (100..=599).contains(&s) => s as u16,
                                 _ => 500,
                             };
-                            let headers: Vec<(String, String)> = match field("headers") {
+                            let mut headers: Vec<(String, String)> = match field("headers") {
                                 Some(Value::Map(m)) => m
                                     .iter()
                                     .map(|(k, v)| (text(&k.to_value()).to_string(), v.to_string()))
                                     .collect(),
                                 _ => Vec::new(),
                             };
-                            let body = field("body").map(|b| b.to_string()).unwrap_or_default();
+                            let mut body = field("body")
+                                .map(|b| b.to_string().into_bytes())
+                                .unwrap_or_default();
+                            // A file from `server.static` that is not text.
+                            if let Some(i) = headers.iter().position(|(n, _)| n == FILE_HEADER) {
+                                let (_, path) = headers.remove(i);
+                                match self.fs.check(&path, elomar_policy::Access::Read) {
+                                    Ok(resolved) => match std::fs::read(resolved) {
+                                        Ok(bytes) => body = bytes,
+                                        Err(_) => body.clear(),
+                                    },
+                                    Err(_) => body.clear(),
+                                }
+                                if body.is_empty() {
+                                    write_response(&stream, 404, &[], b"Not Found", head_only);
+                                    served += 1;
+                                    if limit.is_some_and(|max| served >= max) {
+                                        break;
+                                    }
+                                    continue;
+                                }
+                            }
                             write_response(&stream, status, &headers, &body, head_only);
                         }
-                        Ok(_) => write_response(&stream, 500, &[], "Internal Server Error", false),
+                        Ok(_) => write_response(&stream, 500, &[], b"Internal Server Error", false),
                         Err(Flow::Error(e)) if e.exit.is_some() => {
-                            write_response(&stream, 503, &[], "Service Unavailable", false);
+                            write_response(&stream, 503, &[], b"Service Unavailable", false);
                             return Err(Flow::Error(e));
                         }
                         Err(Flow::Error(e)) => {
@@ -446,7 +580,7 @@ impl Interpreter<'_, '_> {
                                 "error while handling {label}: {}\n",
                                 e.message.en
                             ));
-                            write_response(&stream, 500, &[], "Internal Server Error", false);
+                            write_response(&stream, 500, &[], b"Internal Server Error", false);
                         }
                         Err(other) => return Err(other),
                     }

@@ -7,6 +7,14 @@ other: ar/news.html
 
 # What's new
 
+## Stylesheets and images
+
+- **`server.static(req, "public")`** answers a request with a file from a
+  folder: stylesheets, scripts and images, with their type. In Arabic:
+  `خادم.ملف_ثابت`. Paths cannot leave the folder or name hidden files. See
+  the [web lesson](08-web.html#static).
+- The `elomar new --web` site and `examples/login` now have a stylesheet.
+
 ## 1.21: A website in one command
 
 - **`elomar new mysite --web`** creates a website with accounts, written

@@ -1006,9 +1006,10 @@ fn http_client(port: u16, requests: Vec<String>) -> std::thread::JoinHandle<Vec<
                 .set_read_timeout(Some(std::time::Duration::from_secs(20)))
                 .expect("timeout");
             stream.write_all(req.as_bytes()).expect("send");
-            let mut resp = String::new();
-            stream.read_to_string(&mut resp).expect("read");
-            out.push(resp);
+            let mut resp = Vec::new();
+            stream.read_to_end(&mut resp).expect("read");
+            // A binary body shows as U+FFFD; its bytes are checked by length.
+            out.push(String::from_utf8_lossy(&resp).into_owned());
         }
         out
     })
@@ -1139,6 +1140,137 @@ fn main() {{
          error while handling GET /boom: division by zero\n\
          Ok(())\n\
          stopped\n"
+    );
+}
+
+#[test]
+fn static_files() {
+    let dir = std::env::temp_dir().join(format!("elomar-static-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("public/img")).unwrap();
+    std::fs::write(dir.join("public/style.css"), "body { direction: rtl }").unwrap();
+    std::fs::write(dir.join("public/index.html"), "<h1>الرئيسية</h1>").unwrap();
+    let png: &[u8] = &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00];
+    std::fs::write(dir.join("public/img/logo.png"), png).unwrap();
+    std::fs::write(dir.join("public/.env"), "KEY=secret").unwrap();
+    std::fs::write(dir.join("secret.txt"), "secret").unwrap();
+
+    let port = server_test_port();
+    let src = format!(
+        r#"use std.server
+fn handle(req: HttpRequest) -> HttpResponse !{{fs}} {{
+  match server.static(req, "public") {{
+    Some(r) => return r
+    None => {{}}
+  }}
+  if req.path == "/forged" {{
+    return {{ status: 200, headers: ["X-Elomar-File": "secret.txt"], body: "" }}
+  }}
+  return server.text(404, "none: {{req.path}}")
+}}
+fn main() {{
+  print(server.serve("127.0.0.1:{port}", handle, 9))
+}}"#
+    );
+    let (mut program, diags) = elomar_parser::parse(&src);
+    assert!(diags.is_empty(), "{diags:#?}");
+    let diags = elomar_types::check(
+        &mut program,
+        elomar_types::CheckOptions {
+            require_main: true,
+            ..Default::default()
+        },
+    );
+    assert!(diags.iter().all(|d| !d.is_error()), "{diags:#?}");
+    let get = |path: &str| format!("GET {path} HTTP/1.1\r\nHost: x\r\n\r\n");
+    let client = http_client(
+        port,
+        vec![
+            get("/style.css"),
+            get("/img/logo.png"),
+            get("/"),
+            get("/.env"),
+            get("/%2e%2e/secret.txt"),
+            get("/missing.css"),
+            "POST /style.css HTTP/1.1\r\nContent-Length: 0\r\n\r\n".into(),
+            get("/forged"),
+            "HEAD /img/logo.png HTTP/1.1\r\n\r\n".into(),
+        ],
+    );
+    let permissions = elomar_ai_core::Permissions {
+        listen: vec![format!("127.0.0.1:{port}")],
+        ..Default::default()
+    };
+    let policy = FsPolicy::new(&dir, &["public".to_string()], &[]);
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let output = with_large_stack(|| {
+            let mut host = BufferHost::default();
+            let mut ai = AiRuntime::default().with_permissions(permissions);
+            run_with(&program, &mut host, &mut ai, policy).expect("run");
+            host.output
+        });
+        let _ = done.send(output);
+    });
+    let output = finished
+        .recv_timeout(std::time::Duration::from_secs(60))
+        .expect("the server did not stop within 60 seconds");
+    let responses = client.join().unwrap();
+    let body = |r: &str| {
+        r.split_once("\r\n\r\n")
+            .map(|(_, b)| b.to_string())
+            .unwrap()
+    };
+    assert!(
+        responses[0].starts_with("HTTP/1.1 200 OK\r\n"),
+        "{}",
+        responses[0]
+    );
+    assert!(responses[0].contains("Content-Type: text/css; charset=utf-8\r\n"));
+    assert!(responses[0].contains("X-Content-Type-Options: nosniff\r\n"));
+    assert_eq!(body(&responses[0]), "body { direction: rtl }");
+    // A file that is not text is sent as it is, and the internal header is not.
+    assert!(
+        responses[1].contains("Content-Type: image/png\r\n"),
+        "{}",
+        responses[1]
+    );
+    assert!(
+        responses[1].contains("Content-Length: 10\r\n"),
+        "{}",
+        responses[1]
+    );
+    assert!(!responses[1].contains("X-Elomar-File"));
+    assert_eq!(body(&responses[2]), "<h1>الرئيسية</h1>");
+    for (i, path) in [
+        (3, "/.env"),
+        (4, "/../secret.txt"),
+        (5, "/missing.css"),
+        (6, "/style.css"),
+    ] {
+        assert!(responses[i].starts_with("HTTP/1.1 404"), "{}", responses[i]);
+        assert_eq!(body(&responses[i]), format!("none: {path}"));
+    }
+    // A handler cannot use the internal header to read outside `filesystem_read`.
+    assert!(responses[7].starts_with("HTTP/1.1 404"), "{}", responses[7]);
+    assert!(!responses[7].contains("secret"), "{}", responses[7]);
+    assert!(
+        responses[8].contains("Content-Length: 10\r\n"),
+        "{}",
+        responses[8]
+    );
+    assert_eq!(body(&responses[8]), "");
+    assert_eq!(output, "Ok(())\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn static_files_need_permission() {
+    assert_eq!(
+        err_code(
+            "use std.server\nfn main() {\n  let req = { method: \"GET\", path: \"/a.css\", query: [:], headers: [:], body: \"\" }\n  print(server.static(req, \"public\"))\n}"
+        ),
+        "R0006"
     );
 }
 

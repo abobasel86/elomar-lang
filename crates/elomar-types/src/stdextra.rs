@@ -388,7 +388,7 @@ impl Checker {
     }
 }
 
-pub(crate) const SERVER_FUNCTIONS: [&str; 8] = [
+pub(crate) const SERVER_FUNCTIONS: [&str; 9] = [
     "serve",
     "text",
     "html",
@@ -397,6 +397,7 @@ pub(crate) const SERVER_FUNCTIONS: [&str; 8] = [
     "form",
     "cookies",
     "with_cookie",
+    "static",
 ];
 
 /// `HttpRequest`: what a `server.serve` handler receives.
@@ -473,6 +474,11 @@ impl Checker {
             "with_cookie" => {
                 self.typed_args(&what, args, &[http_reply_ty(), Ty::Str, Ty::Str], span);
                 http_reply_ty()
+            }
+            "static" => {
+                self.usage.direct.push(("fs".into(), func.span));
+                self.typed_args(&what, args, &[http_request_ty(), Ty::Str], span);
+                Ty::option(http_reply_ty())
             }
             "json" => {
                 if self.arity(&what, args, 2, 2, span) {
