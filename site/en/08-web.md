@@ -116,6 +116,22 @@ signs up, logs in, shows a private page and logs out, and its tests
 (`elomar test` in that folder) call the site with requests built in the
 test, without a network.
 
+To start a site of your own from it, one command makes the project (since
+1.21):
+
+```bash
+elomar new mysite --web
+cd mysite
+elomar test                 # 6 passed
+elomar run src/main.elo     # then open http://127.0.0.1:8080
+```
+
+The project has that site in `src/site.elo`, its tests in `tests/`, and an
+`elomar.toml` that allows only what it needs: listening on
+`127.0.0.1:8080` and writing in `data/`, where the accounts are kept
+(`data/site.db`), so they stay after you stop the site. Change the pages in
+`src/site.elo` and keep `elomar test` passing.
+
 ## Calling other servers
 
 ```elomar

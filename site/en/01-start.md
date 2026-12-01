@@ -189,6 +189,7 @@ so you can see why.
 | `elomar fmt file.elo` | Format the code in the standard style |
 | `elomar new myapp` | Create a project with tests |
 | `elomar new myapp --ai ollama` | Create a project that calls a model (`mock`, `ollama`, `openai` or `anthropic`) |
+| `elomar new mysite --web` | Create a website with accounts, in Arabic, with its tests |
 | `elomar doctor` | Check a project's setup: AI keys and models, permissions, Python, MCP servers, packages |
 | `elomar upgrade` | Move to the newest version |
 | `elomar test` | Run a project's tests |

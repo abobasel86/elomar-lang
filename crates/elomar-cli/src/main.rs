@@ -96,6 +96,10 @@ enum Command {
         /// mock (offline), ollama (on this computer), openai or anthropic
         #[arg(long, value_name = "PROVIDER")]
         ai: Option<String>,
+        /// Make a website with accounts (sign up, log in, log out), in
+        /// Arabic, with its tests
+        #[arg(long, conflicts_with = "ai")]
+        web: bool,
     },
     /// Check the project's setup: AI keys, permissions, servers and model
     /// ids, MCP servers, Python, packages and folders
@@ -274,7 +278,9 @@ fn main() -> ExitCode {
         Command::Test { path, filter } => {
             return testing::run_tests(path, filter.as_deref(), &reporter);
         }
-        Command::New { name, ai } => return scaffold::new_project(name, ai.as_deref(), &reporter),
+        Command::New { name, ai, web } => {
+            return scaffold::new_project(name, ai.as_deref(), *web, &reporter);
+        }
         Command::Build { file, output } => return build::build(file, output.as_deref(), &reporter),
         Command::Lsp => return lsp::serve(lang),
         Command::Repl => return repl::run(&reporter),
@@ -447,6 +453,7 @@ mod packages;
 mod repl;
 mod scaffold;
 mod scaffold_ai;
+mod scaffold_web;
 mod testing;
 mod upgrade;
 

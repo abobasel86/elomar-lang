@@ -756,6 +756,56 @@ fn new_project_runs_and_passes_its_tests() {
 }
 
 #[test]
+fn new_web_project_checks_and_passes_its_tests() {
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join("new-web-project");
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+
+    let out = elomar_in(&base, &["new", "mysite", "--web"]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(String::from_utf8_lossy(&out.stdout).contains("http://127.0.0.1:8080"));
+    let app = base.join("mysite");
+    for f in [
+        "elomar.toml",
+        "src/main.elo",
+        "src/site.elo",
+        "tests/site_test.elo",
+        "data/.gitignore",
+    ] {
+        assert!(app.join(f).is_file(), "missing {f}");
+    }
+    let check = elomar_in(&app, &["check", "src/main.elo"]);
+    assert!(
+        check.status.success(),
+        "{}",
+        String::from_utf8_lossy(&check.stderr)
+    );
+    let test = elomar_in(&app, &["test"]);
+    let stdout = String::from_utf8_lossy(&test.stdout);
+    assert!(test.status.success(), "{stdout}");
+    assert!(
+        stdout.contains("test result: ok. 6 passed; 0 failed"),
+        "{stdout}"
+    );
+    // The project's permissions cover its database and its address.
+    let doctor = elomar_in(&app, &["doctor"]);
+    assert!(
+        doctor.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&doctor.stdout),
+        String::from_utf8_lossy(&doctor.stderr)
+    );
+
+    // `--web` and `--ai` make different projects.
+    let both = elomar_in(&base, &["new", "x", "--web", "--ai", "mock"]);
+    assert_eq!(both.status.code(), Some(2));
+}
+
+#[test]
 fn new_ai_projects_check_and_pass_their_tests() {
     let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join("new-ai-projects");
     let _ = std::fs::remove_dir_all(&base);

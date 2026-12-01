@@ -388,6 +388,7 @@ slug: 12-reference
 | `elomar test` | يشغّل اختبارات المشروع |
 | `elomar new name` | ينشئ مشروعًا |
 | `elomar new name --ai PROVIDER` | ينشئ مشروعًا يستدعي نموذجًا: `mock` أو `ollama` أو `openai` أو `anthropic` |
+| `elomar new name --web` | ينشئ موقعًا بحسابات (حساب جديد ودخول وخروج) بالعربية مع اختباراته |
 | `elomar doctor` | يفحص الإعداد: مفاتيح الذكاء الاصطناعي والصلاحيات والخوادم ومعرّفات النماذج؛ وPython وخوادم MCP والحزم والمجلدات |
 | `elomar upgrade [--check]` | ينتقل إلى أحدث إصدار (أو يخبر فقط إن كان هناك أحدث) |
 | `elomar build file.elo` | يصنع ملفًا تنفيذيًا |

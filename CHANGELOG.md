@@ -4,6 +4,19 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- **`elomar new NAME --web`** creates a website with accounts, written in
+  Arabic: the site and tests of `examples/login`, accounts kept in
+  `data/site.db`, and permissions for only its address and `data/`.
+
+### Changed
+
+- `examples/login` creates its tables only if they do not exist, so a
+  database file can be opened again.
+
 ## [1.20.0] - 2026-11-28
 
 ### Added

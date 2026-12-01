@@ -7,6 +7,13 @@ other: ar/news.html
 
 # What's new
 
+## A website in one command
+
+- **`elomar new mysite --web`** creates a website with accounts, written
+  in Arabic: sign up, log in, a private page and log out, with its tests,
+  its accounts kept in `data/site.db`, and permission for only its address
+  and that folder. See the [web lesson](08-web.html#login).
+
 ## 1.20: Logging in
 
 - **`server.form(req)`** reads an HTML form, **`server.cookies(req)`** the

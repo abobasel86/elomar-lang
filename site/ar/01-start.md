@@ -174,6 +174,7 @@ elomar --lang ar run hello.elo
 | `elomar fmt file.elo` | تنسيق الكود بالأسلوب الموحد |
 | `elomar new myapp` | إنشاء مشروع مع اختبارات |
 | `elomar new myapp --ai ollama` | إنشاء مشروع يستدعي نموذجًا (`mock` أو `ollama` أو `openai` أو `anthropic`) |
+| `elomar new mysite --web` | إنشاء موقع بحسابات بالعربية مع اختباراته |
 | `elomar doctor` | فحص إعداد المشروع: مفاتيح الذكاء الاصطناعي ونماذجه، والصلاحيات، وPython، وخوادم MCP، والحزم |
 | `elomar upgrade` | الانتقال إلى أحدث إصدار |
 | `elomar test` | تشغيل اختبارات المشروع |

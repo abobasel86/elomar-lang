@@ -107,6 +107,19 @@ fn main() {
 [`examples/login`](https://github.com/abobasel86/elomar-lang/tree/main/examples/login) فيه حساب جديد ودخول وصفحة
 خاصة وخروج، واختباراته (`elomar test` في مجلده) تستدعي الموقع بطلبات تُبنى في الاختبار، دون شبكة.
 
+ولتبدأ موقعك أنت منه، يكفي أمر واحد ينشئ المشروع (منذ 1.21):
+
+```bash
+elomar new mysite --web
+cd mysite
+elomar test                 # 6 passed
+elomar run src/main.elo     # ثم افتح http://127.0.0.1:8080
+```
+
+في المشروع ذلك الموقع في `src/site.elo`، واختباراته في `tests/`، و`elomar.toml` لا يسمح إلا بما يحتاجه: الاستماع على
+`127.0.0.1:8080`، والكتابة في `data/` حيث تُحفظ الحسابات (`data/site.db`)، فتبقى بعد إيقاف الموقع. غيّر الصفحات في
+`src/site.elo` وأبقِ `elomar test` ناجحًا.
+
 ## الاتصال بخوادم أخرى
 
 ```elomar

@@ -1118,6 +1118,9 @@ fn test_greets_by_name() {
 - `elomar new NAME --ai PROVIDER` (منذ 1.11)، مع `mock` أو `ollama` أو `openai` أو `anthropic`: مشروع يستدعي فيه `src/tickets.elo`
   `ai.infer<Ticket>`، وتبحث `main` فيه أيضًا بـ`ai.search` (إلا مع `anthropic` الذي لا يصنع تضمينات)، و`elomar.toml` فيه مضبوط
   لذلك المزود (النماذج و`[ai.cache]` و`max_calls_per_run` و`network_hosts`). وتنجح اختباراته دون إنترنت.
+- `elomar new NAME --web` (منذ 1.21): موقع بحسابات مكتوب بالعربية: موقع `examples/login` واختباراته، و`main` تحفظ
+  الحسابات في `data/site.db`، و`elomar.toml` لا يسمح إلا بـ`listen = ["127.0.0.1:8080"]` و`filesystem_write = ["data"]`.
+  وتنجح اختباراته الستة دون شبكة. ولا يجتمع `--web` و`--ai`.
 - `elomar doctor` (منذ 1.11) يفحص إعداد الذكاء الاصطناعي في المشروع ويقول ما يجب إصلاحه: صحة `elomar.toml`؛ ولكل نموذج: وجود
   متغير بيئة المفتاح (ولا يلزم لخادم على `localhost`)، ووجود مضيفه في `network_hosts`، واستجابة خادمه، ووجود معرّف النموذج بين ما
   يعرضه `GET .../models` (وهو مجاني). لا تُطبع المفاتيح أبدًا، ولا يُسأل إلا المضيفات المسموحة. ورمز الخروج 1 إن وُجدت مشكلة. ومنذ

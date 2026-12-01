@@ -407,6 +407,7 @@ permission in `elomar.toml` ([lesson 7](07-data.html)).
 | `elomar test` | Run a project's tests |
 | `elomar new name` | Create a project |
 | `elomar new name --ai PROVIDER` | Create a project that calls a model: `mock`, `ollama`, `openai` or `anthropic` |
+| `elomar new name --web` | Create a website with accounts (sign up, log in, log out), in Arabic, with its tests |
 | `elomar doctor` | Check the setup: AI keys, permissions, servers and model ids; Python, MCP servers, packages, folders |
 | `elomar upgrade [--check]` | Move to the newest release (or only say whether there is one) |
 | `elomar build file.elo` | Make an executable |

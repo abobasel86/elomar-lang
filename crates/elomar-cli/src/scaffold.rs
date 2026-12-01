@@ -67,7 +67,12 @@ fn valid_name(name: &str) -> bool {
         && !name.starts_with('.')
 }
 
-pub(crate) fn new_project(name: &str, ai: Option<&str>, reporter: &Reporter) -> ExitCode {
+pub(crate) fn new_project(
+    name: &str,
+    ai: Option<&str>,
+    web: bool,
+    reporter: &Reporter,
+) -> ExitCode {
     if let Some(provider) = ai
         && !crate::scaffold_ai::PROVIDERS.contains(&provider)
     {
@@ -98,6 +103,7 @@ pub(crate) fn new_project(name: &str, ai: Option<&str>, reporter: &Reporter) -> 
     }
     let files = match ai {
         Some(provider) => crate::scaffold_ai::files(name, provider),
+        None if web => crate::scaffold_web::files(name),
         None => vec![
             ("elomar.toml", config(name)),
             ("src/main.elo", MAIN.to_string()),
@@ -129,6 +135,17 @@ pub(crate) fn new_project(name: &str, ai: Option<&str>, reporter: &Reporter) -> 
     } else {
         ""
     };
+    if web {
+        reporter.out(
+            &format!(
+                "Created website `{name}`:\n{list}\nNext:\n  cd {name}\n  elomar test\n  elomar run src/main.elo\n  then open http://127.0.0.1:8080"
+            ),
+            &format!(
+                "أُنشئ الموقع `{name}`:\n{list}\nالخطوات التالية:\n  cd {name}\n  elomar test\n  elomar run src/main.elo\n  ثم افتح http://127.0.0.1:8080"
+            ),
+        );
+        return ExitCode::SUCCESS;
+    }
     reporter.out(
         &format!(
             "Created project `{name}`:\n{list}\nNext:\n  cd {name}\n{setup_en}{doctor}  elomar run src/main.elo\n  elomar test"

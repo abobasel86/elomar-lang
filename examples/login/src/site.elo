@@ -9,7 +9,7 @@
 استخدم قياسي.تشفير
 
 عام دالة جهز(قاعدة: قاعدة_بيانات) -> نتيجة<صحيح, خطأ_بيانات> !{بيانات} {
-    أرجع بيانات.شغل(قاعدة, "CREATE TABLE users (name TEXT PRIMARY KEY, hash TEXT NOT NULL); CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
+    أرجع بيانات.شغل(قاعدة, "CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
 }
 
 عام دالة عالج(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب !{بيانات} {

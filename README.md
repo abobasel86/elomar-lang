@@ -332,6 +332,7 @@ cargo run -p elomar-cli -- --lang ar check tests/fail/unknown_name.elo
 | `elomar check --format json [--stdin] FILE` | Diagnostics as JSON for editors (`main` not required) |
 | `elomar new NAME` | Create a project with a program, a module and a passing test |
 | `elomar new NAME --ai PROVIDER` | The same, calling a model, with `elomar.toml` set for `mock`, `ollama`, `openai` or `anthropic` |
+| `elomar new NAME --web` | A website with accounts (sign up, log in, log out), in Arabic, with its tests |
 | `elomar doctor` | Check the project's setup: the configuration, each model's key, network permission, server and model id, and Python, MCP servers, packages and folders |
 | `elomar upgrade [--check] [--force]` | Move to the newest release with the official installer |
 | `elomar test [PATH] [--filter TEXT]` | Run the `test_*` functions in `tests/` |
@@ -435,6 +436,11 @@ cargo run --profile fuzzing -p elomar-fuzz -- --seconds 60
 20. ✅ v1.10: models on your own computer (Ollama) with no key; an embedding cache.
 21. ✅ v1.11: `elomar new --ai` and `elomar doctor`; exercises for the AI lesson.
 22. ✅ v1.12: one-line installers and `elomar upgrade`; `elomar doctor` checks the whole project; contributor guides.
+23. ✅ v1.13: Arabic keywords (`دالة`, `ليكن`, `إذا`, …) and `elomar fmt --keywords`; Scoop and Homebrew; the playground gallery.
+24. ✅ v1.14–v1.16: Arabic names for built-in functions, types and methods; `fmt --keywords` converts them too.
+25. ✅ v1.17–v1.18: Arabic names for standard modules, effects, `std`, error variants and record fields.
+26. ✅ v1.19: storing passwords (`crypto.hash_password`, `crypto.verify_password`, Argon2id).
+27. ✅ v1.20: logging in (`server.form`, `server.cookies`, `server.with_cookie`) and `examples/login`, a site with accounts in Arabic.
 
 ## Editors
 

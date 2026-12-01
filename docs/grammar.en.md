@@ -1135,6 +1135,9 @@ fn test_greets_by_name() {
 - `elomar new NAME --ai PROVIDER` (since 1.11), with `mock`, `ollama`, `openai` or `anthropic`: a project whose `src/tickets.elo` calls
   `ai.infer<Ticket>` and whose `main` also searches with `ai.search` (except for `anthropic`, which makes no embeddings), with
   `elomar.toml` set for that provider (models, `[ai.cache]`, `max_calls_per_run`, `network_hosts`). Its tests pass offline.
+- `elomar new NAME --web` (since 1.21): a website with accounts, written in Arabic: the site and tests of `examples/login`,
+  a `main` that keeps the accounts in `data/site.db`, and an `elomar.toml` that allows only `listen = ["127.0.0.1:8080"]` and
+  `filesystem_write = ["data"]`. Its 6 tests pass without a network. `--web` and `--ai` cannot be used together.
 - `elomar doctor` (since 1.11) checks the project's AI setup and says what to fix: `elomar.toml` is valid; for each model, the key's
   environment variable is set (not needed for a server on `localhost`), its host is in `network_hosts`, its server answers, and the
   model id is among those listed by `GET .../models` (which costs nothing). Keys are never printed, and only allowed hosts are asked.
