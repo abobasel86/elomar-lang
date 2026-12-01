@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Stylesheets and images
+## 1.22: Stylesheets and images
 
 - **`server.static(req, "public")`** answers a request with a file from a
   folder: stylesheets, scripts and images, with their type. In Arabic:
@@ -309,7 +309,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.21** | `elomar new --web`: a website with accounts, in Arabic, in one command |
+| **1.22** | `server.static`: stylesheets, scripts and images from a folder; a stylesheet for `--web` sites |
+| 1.21 | `elomar new --web`: a website with accounts, in Arabic, in one command |
 | 1.20 | Logging in: `server.form`, `server.cookies`, `server.with_cookie`; `examples/login`, a site with accounts in Arabic |
 | 1.19 | Storing passwords: `crypto.hash_password` and `crypto.verify_password` (Argon2id) |
 | 1.18 | Arabic names for `std`, the remaining types, error variants and module record fields (`خطأ_ملفات.غير_موجود`, `الرد.الحالة`) |

@@ -5,6 +5,11 @@ The extension's version follows Elomar-Lang's; a patch version (such as
 [changelog](https://github.com/abobasel86/elomar-lang/blob/main/CHANGELOG.md)
 for what each version adds.
 
+## 1.22.0
+
+Works with Elomar-Lang 1.22.0: completion for `server.static`
+(`خادم.ملف_ثابت`).
+
 ## 1.21.0
 
 Works with Elomar-Lang 1.21.0 (`elomar new --web`); no changes in the
