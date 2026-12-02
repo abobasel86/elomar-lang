@@ -3,7 +3,8 @@
 // - تُحفظ كلمات المرور كما ترجعها `تشفير.جزئ_كلمة_مرور` (Argon2id)، لا كما هي.
 // - الجلسة معرّف عشوائي (`تشفير.رمز_سري`) في ملف ارتباط لا يقرؤه JavaScript
 //   (`خادم.مع_ملف_ارتباط` تضع HttpOnly وSameSite=Lax).
-// - كل اسم يظهر في صفحة يُهرَّب بـ`خادم.آمن`، فلا يستطيع اسمٌ أن يحقن HTML.
+// - الصفحات قوالب في templates يملؤها `خادم.قالب`، وهي تهرّب كل قيمة،
+//   فلا يستطيع اسمٌ أن يحقن HTML.
 // - الملفات في public (مثل style.css) يرسلها `خادم.ملف_ثابت` كما هي.
 استخدم قياسي.خادم
 استخدم قياسي.بيانات
@@ -44,7 +45,7 @@
 
 دالة الرئيسية(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب {
     أرجع طابق المستخدم(قاعدة, طلب) {
-        قيمة(اسم) => صفحة_كاملة("أهلًا {خادم.آمن(اسم)}", "<p>هذه صفحتك الخاصة.</p><form method=\"post\" action=\"/logout\"><button>اخرج</button></form>")
+        قيمة(اسم) => صفحة_كاملة("أهلًا {اسم}", "<p>هذه صفحتك الخاصة.</p><form method=\"post\" action=\"/logout\"><button>اخرج</button></form>")
         لاشيء => صفحة_كاملة("أهلًا بك", "<p><a href=\"/login\">ادخل</a> أو <a href=\"/register\">أنشئ حسابًا</a>.</p>")
     }
 }
@@ -104,9 +105,10 @@
 }
 
 دالة استمارة(عنوان: نص, زر: نص, اسم: نص) -> نص {
-    أرجع "<form method=\"post\" action=\"{عنوان}\"><label>الاسم <input name=\"name\" value=\"{خادم.آمن(اسم)}\" required></label><label>كلمة المرور <input name=\"password\" type=\"password\" required></label><button>{زر}</button></form>"
+    أرجع خادم.قالب("templates/form.html", ["action": عنوان, "button": زر, "name": اسم])
 }
 
+/// الصفحة كلها من templates/page.html: `عنوان` يُهرَّب، و`محتوى` HTML جاهز.
 دالة صفحة_كاملة(عنوان: نص, محتوى: نص) -> رد_ويب {
-    أرجع خادم.صفحة(200, "<!doctype html><html lang=\"ar\" dir=\"rtl\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><link rel=\"stylesheet\" href=\"/style.css\"><title>{عنوان}</title><body><h1>{عنوان}</h1>{محتوى}</body></html>")
+    أرجع خادم.صفحة(200, خادم.قالب("templates/page.html", ["title": عنوان, "content": محتوى]))
 }

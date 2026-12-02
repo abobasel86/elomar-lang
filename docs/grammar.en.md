@@ -945,6 +945,7 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
 | `server.with_cookie(reply, name, value)` | `HttpResponse`: `reply` with a cookie added |
 | `server.static(req, folder)` | `Option<HttpResponse>`: the file under `folder` that the request asks for (`fs` effect) |
 | `server.escape(text)` | `String`: `text` with `&`, `<`, `>`, `"` and `'` turned into HTML entities |
+| `server.render(file, values)` | `String`: the template in `file` filled from `values: Map<String, String>` (`fs` effect) |
 
 - An address not listed in `[permissions] listen` gives `HttpError.PolicyDenied` without opening any port. A failure to open the port is `HttpError.Network`.
 - Requests are handled **one after another**, so the handler never runs twice at the same time. Each connection carries one request (`Connection: close`).
@@ -965,6 +966,11 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
   the server sends the file itself, checking `filesystem_read` again.
 - `escape` (since 1.23) makes a text safe as an element's content or a quoted attribute value. Use it on every text
   from outside (a form, the path, the database) that goes into HTML.
+- `render` (since 1.24) reads `file`, which must be inside `filesystem_read`, on every call. `{{name}}` is replaced by
+  `values[name]` escaped as by `escape`, and `{{{name}}}` by the value as it is; a name is letters, digits and `_`, with
+  spaces allowed around it. A `{{` not followed by a name and `}}` stays as it is. A name missing from `values`, a file
+  outside `filesystem_read` and a file that cannot be read are runtime error `R0006`; values the file does not use are
+  ignored.
 - To keep state between requests, use a database (`std.db`) and pass the connection with a lambda: `server.serve(addr, |req| handle(conn, req))`. Full example: `examples/web-api`.
 
 ## 4.11.7 Running Programs: `std.process`
@@ -1450,7 +1456,7 @@ Every message is available in Arabic and English (`elomar --lang ar ...` or `ELO
 | `R0003` | Index out of bounds |
 | `R0004` | `assert` failed |
 | `R0005` | Too many nested calls |
-| `R0006` | Invalid argument (square root of a negative number, repeating a string a negative number of times or to more than 100 million characters, padding a string with `pad_start`/`pad_end` to more than 100 million characters, `pow` with a negative exponent, `clamp` with reversed bounds, `random.int` with reversed bounds, an invalid date in `time.make`, an invalid cookie name in `server.with_cookie`, a folder outside `filesystem_read` in `server.static`) |
+| `R0006` | Invalid argument (square root of a negative number, repeating a string a negative number of times or to more than 100 million characters, padding a string with `pad_start`/`pad_end` to more than 100 million characters, `pow` with a negative exponent, `clamp` with reversed bounds, `random.int` with reversed bounds, an invalid date in `time.make`, an invalid cookie name in `server.with_cookie`, a folder outside `filesystem_read` in `server.static`, a missing value or unreadable file in `server.render`) |
 | `R0007` | Float cannot be converted to `Int` |
 | `R0008` | Constant used before it is initialized |
 | `R0009` | Internal interpreter error (reported as a bug) |

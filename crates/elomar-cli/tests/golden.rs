@@ -775,6 +775,8 @@ fn new_web_project_checks_and_passes_its_tests() {
         "src/site.elo",
         "tests/site_test.elo",
         "public/style.css",
+        "templates/page.html",
+        "templates/form.html",
         "data/.gitignore",
     ] {
         assert!(app.join(f).is_file(), "missing {f}");
@@ -789,7 +791,7 @@ fn new_web_project_checks_and_passes_its_tests() {
     let stdout = String::from_utf8_lossy(&test.stdout);
     assert!(test.status.success(), "{stdout}");
     assert!(
-        stdout.contains("test result: ok. 7 passed; 0 failed"),
+        stdout.contains("test result: ok. 8 passed; 0 failed"),
         "{stdout}"
     );
     // The project's permissions cover its database and its address.
@@ -928,7 +930,7 @@ fn login_example_tests_pass() {
         stdout.contains("test اختبار_التسجيل_والخروج_والدخول ... ok"),
         "{stdout}"
     );
-    assert!(stdout.contains("7 passed; 0 failed"), "{stdout}");
+    assert!(stdout.contains("8 passed; 0 failed"), "{stdout}");
 }
 
 // ----- elomar fmt -------------------------------------------------------------

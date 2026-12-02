@@ -7,6 +7,14 @@ other: en/news.html
 
 # الجديد
 
+## قوالب الصفحات
+{% raw %}
+
+- **`server.render("templates/page.html", values)`** تملأ ملف HTML: `{{name}}` بالقيمة مهرَّبة، و`{{{name}}}` بـHTML كما
+  هو. وبالعربية: `خادم.قالب`. انظر [قوالب الصفحات](08-web.html#templates).
+- وصار موقع `elomar new --web` و`examples/login` يحفظان صفحاتهما في `templates/`.
+
+{% endraw %}
 ## 1.23: HTML الآمن ونشر الموقع
 
 - **`server.escape(text)`** تجعل النص آمنًا داخل HTML، فلا يستطيع اسمٌ كتبه زائر أن يحقن سكربتًا. وبالعربية: `خادم.آمن`.

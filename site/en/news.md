@@ -7,6 +7,16 @@ other: ar/news.html
 
 # What's new
 
+## Page templates
+{% raw %}
+
+- **`server.render("templates/page.html", values)`** fills an HTML file:
+  `{{name}}` with the value escaped, `{{{name}}}` with HTML as it is. In
+  Arabic: `خادم.قالب`. See [Page templates](08-web.html#templates).
+- The `elomar new --web` site and `examples/login` keep their pages in
+  `templates/`.
+
+{% endraw %}
 ## 1.23: Safe HTML and publishing
 
 - **`server.escape(text)`** makes a text safe to put inside HTML, so a name

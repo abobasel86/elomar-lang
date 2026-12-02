@@ -306,6 +306,7 @@ pub const MODULE_FUNCTIONS: &[(&str, &str, &str)] = &[
     ("server", "ملف_ثابت", "static"),
     ("server", "مع_ملف_ارتباط", "with_cookie"),
     ("server", "آمن", "escape"),
+    ("server", "قالب", "render"),
     ("process", "شغل", "run"),
     ("csv", "حلل", "parse"),
     ("csv", "حلل_سجلات", "parse_records"),

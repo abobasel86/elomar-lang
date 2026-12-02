@@ -9,5 +9,6 @@ entry = "src/main.elo"
 # Default deny: `server.serve` may listen only on addresses listed here.
 [permissions]
 listen = ["127.0.0.1:8080"]
-# `خادم.ملف_ثابت` reads the files it serves from here.
-filesystem_read = ["public"]
+# `خادم.ملف_ثابت` reads the files it serves from public, and `خادم.قالب`
+# the pages from templates.
+filesystem_read = ["public", "templates"]

@@ -5,13 +5,16 @@
 const SITE: &str = include_str!("../../../examples/login/src/site.elo");
 const TEST: &str = include_str!("../../../examples/login/tests/site_test.elo");
 const STYLE: &str = include_str!("../../../examples/login/public/style.css");
+const PAGE: &str = include_str!("../../../examples/login/templates/page.html");
+const FORM: &str = include_str!("../../../examples/login/templates/form.html");
 
 const MAIN: &str = r#"// موقع بحسابات: حساب جديد، ودخول، وصفحة خاصة، وخروج.
 //
 //   elomar run src/main.elo
 //   ثم افتح http://127.0.0.1:8080 في المتصفح.
 //
-// الصفحات في src/site.elo، واختباراتها في tests/ (`elomar test`).
+// الصفحات في src/site.elo، وقوالبها (HTML) في templates/، واختباراتها في tests/
+// (`elomar test`).
 // وما في public (مثل style.css) يُرسل كما هو.
 // البيانات في data/site.db، فتبقى الحسابات بعد إيقاف الموقع.
 استخدم app.site
@@ -52,7 +55,7 @@ entry = "src/main.elo"
 # كل شيء ممنوع ما لم يُذكر هنا (المواصفة §16.3).
 [permissions]
 listen = ["127.0.0.1:8080"]      # العنوان الذي يستمع عليه الموقع
-filesystem_read = ["public"]     # ملفات التنسيق والصور التي يرسلها الموقع
+filesystem_read = ["public", "templates"]  # ملفات التنسيق والصور، وقوالب الصفحات
 filesystem_write = ["data"]      # قاعدة البيانات data/site.db
 network_hosts = []
 python = false
@@ -73,6 +76,8 @@ pub(crate) fn files(name: &str) -> Vec<(&'static str, String)> {
         ("src/site.elo", SITE.to_string()),
         ("tests/site_test.elo", test),
         ("public/style.css", STYLE.to_string()),
+        ("templates/page.html", PAGE.to_string()),
+        ("templates/form.html", FORM.to_string()),
         // The database stays out of version control; the folder stays in.
         ("data/.gitignore", "*\n!.gitignore\n".to_string()),
     ]

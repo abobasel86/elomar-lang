@@ -4,6 +4,16 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- **`server.render(file, values)`** (Arabic: `خادم.قالب`) fills an HTML
+  template file: `{{name}}` with the value escaped, `{{{name}}}` with the
+  value as it is. A name missing from the values is an error.
+- `examples/login` and `elomar new --web` keep their pages in
+  `templates/`, with a test for them (8 tests).
+
 ## [1.23.0] - 2026-12-02
 
 ### Added

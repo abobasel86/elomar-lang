@@ -99,3 +99,11 @@
     تأكد(صفحة.contains("&lt;script&gt;"))
     تأكد(!صفحة.contains("<script>"))
 }
+
+دالة اختبار_الصفحات_من_القوالب() {
+    ليكن قاعدة = افتح()
+    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/login", "", "")).body
+    تأكد(صفحة.يبدأ_ب("<!doctype html>"))
+    تأكد(صفحة.contains("<title>الدخول</title>"))
+    تأكد(صفحة.contains("<form method=\"post\" action=\"/login\">"))
+}

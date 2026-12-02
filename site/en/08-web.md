@@ -122,16 +122,16 @@ To start a site of your own from it, one command makes the project (since
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 7 passed
+elomar test                 # 8 passed
 elomar run src/main.elo     # then open http://127.0.0.1:8080
 ```
 
-The project has that site in `src/site.elo`, its tests in `tests/`, and an
-`elomar.toml` that allows only what it needs: listening on
-`127.0.0.1:8080`, reading `public/` (its stylesheet) and writing in
-`data/`, where the accounts are kept (`data/site.db`), so they stay after
-you stop the site. Change the pages in `src/site.elo` and keep
-`elomar test` passing.
+The project has that site in `src/site.elo`, its pages' HTML in
+`templates/`, its tests in `tests/`, and an `elomar.toml` that allows only
+what it needs: listening on `127.0.0.1:8080`, reading `public/` (its
+stylesheet) and `templates/`, and writing in `data/`, where the accounts
+are kept (`data/site.db`), so they stay after you stop the site. Change the
+pages in `templates/` and `src/site.elo` and keep `elomar test` passing.
 
 ## Stylesheets and images {#static}
 
@@ -181,8 +181,53 @@ fn main() {
 Escape every text that came from outside (a form, the address, the
 database) before it goes into HTML, as an element's content or inside a
 quoted attribute (`value="{server.escape(name)}"`). In Arabic it is
-`خادم.آمن`; `examples/login` and the `--web` site use it.
+`خادم.آمن`. Templates, next, do it for you.
 
+## Page templates {#templates}
+{% raw %}
+
+A whole page in a string is hard to read and easy to get wrong. Put the
+HTML in a file of its own instead, `templates/page.html`, with a name in
+double braces where each value goes:
+
+```html
+<!doctype html>
+<html>
+<head><title>{{title}}</title></head>
+<body>
+<h1>{{title}}</h1>
+{{{content}}}
+</body>
+</html>
+```
+
+`server.render(file, values)` (since 1.24) reads the file and fills it from
+a map, and gives the HTML as a string:
+
+```elomar
+use std.server
+
+fn page(title: String, content: String) -> HttpResponse !{fs} {
+    return server.html(200, server.render("templates/page.html", ["title": title, "content": content]))
+}
+```
+
+- `{{name}}` is replaced by the value **escaped**, as by `server.escape`,
+  so a value can never inject HTML. Spaces inside are allowed:
+  `{{ name }}`.
+- `{{{name}}}`, with three braces, puts the value in as it is. Use it only
+  for HTML you made yourself, such as another template's result.
+- A name used in the file but missing from the map is an error, so a typo
+  shows up in your tests at once. Values the file does not use are
+  ignored.
+- The folder must be in `filesystem_read` (`filesystem_read = ["public",
+  "templates"]`).
+
+The file is read on every call, so a change to a template shows on the next
+request, without restarting the site. In Arabic it is `خادم.قالب`. The
+`--web` site and `examples/login` keep their pages in `templates/`.
+
+{% endraw %}
 ## Publishing your site {#deploy}
 
 On your computer the site answers at `http://127.0.0.1:8080`. To put it on

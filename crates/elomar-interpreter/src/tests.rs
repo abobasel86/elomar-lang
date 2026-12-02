@@ -1285,6 +1285,51 @@ fn static_files_need_permission() {
 }
 
 #[test]
+fn templates() {
+    let dir = std::env::temp_dir().join(format!("elomar-templates-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("templates")).unwrap();
+    std::fs::write(
+        dir.join("templates/page.html"),
+        "<title>{{ title }}</title><main>{{{content}}}</main>{{عنوان}} {{}} {{a b}} {{ {x}",
+    )
+    .unwrap();
+    std::fs::write(dir.join("secret.txt"), "s").unwrap();
+    let policy = || FsPolicy::new(&dir, &["templates".to_string()], &[]);
+    let src = r#"use std.server
+fn main() {
+  print(server.render("templates/page.html", ["title": "<a & 'b'>", "content": "<p>x</p>", "عنوان": "\"ق\"", "unused": "u"]))
+}"#;
+    assert_eq!(
+        run_fs(src, policy()),
+        "<title>&lt;a &amp; &#39;b&#39;&gt;</title><main><p>x</p></main>&quot;ق&quot; {{}} {{a b}} {{ {x}\n"
+    );
+    // A missing value, a file outside `filesystem_read`, a missing file.
+    for call in [
+        r#"server.render("templates/page.html", ["title": "x"])"#,
+        r#"server.render("secret.txt", [:])"#,
+        r#"server.render("templates/../secret.txt", [:])"#,
+        r#"server.render("templates/none.html", [:])"#,
+    ] {
+        let src = format!("use std.server\nfn main() {{\n  print({call})\n}}");
+        let (mut program, _) = elomar_parser::parse(&src);
+        let diags = elomar_types::check(
+            &mut program,
+            elomar_types::CheckOptions {
+                require_main: true,
+                ..Default::default()
+            },
+        );
+        assert!(diags.iter().all(|d| !d.is_error()), "{diags:#?}");
+        let mut host = BufferHost::default();
+        let err =
+            run_with(&program, &mut host, &mut AiRuntime::default(), policy()).expect_err(call);
+        assert_eq!(err.code, "R0006", "{call}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn cookie_names_are_checked() {
     assert_eq!(
         err_code(

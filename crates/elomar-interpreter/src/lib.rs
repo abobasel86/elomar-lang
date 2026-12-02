@@ -1346,6 +1346,9 @@ impl<'p, 'h> Interpreter<'p, 'h> {
             "std.server" if name == "static" => {
                 server::static_file(&self.fs, &values, span).map_err(Flow::from)
             }
+            "std.server" if name == "render" => {
+                server::render(&self.fs, &values, span).map_err(Flow::from)
+            }
             "std.server" => server::helper(name, &values, span).map_err(Flow::from),
             "std.time" if name == "sleep" && !self.deadlines.is_empty() => {
                 // Sleep no longer than the nearest `timeout` allows.

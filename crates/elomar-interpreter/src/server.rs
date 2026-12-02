@@ -321,6 +321,82 @@ pub(crate) fn static_file(
     ])))
 }
 
+/// `server.render(file, values)`: the template in `file` with each
+/// `{{name}}` replaced by `values[name]`, escaped as by `server.escape`, and
+/// each `{{{name}}}` by the value as it is. A `{{` that is not followed by a
+/// name and `}}` stays as it is. Reading outside `filesystem_read`, a file
+/// that cannot be read and a name missing from `values` are runtime error
+/// R0006.
+pub(crate) fn render(
+    policy: &elomar_policy::FsPolicy,
+    args: &[Value],
+    span: Span,
+) -> Result<Value, RuntimeError> {
+    let file = text(&args[0]);
+    let fail = |en: String, ar: String| {
+        RuntimeError::new(
+            "R0006",
+            span,
+            Text::new(
+                format!("server.render: {en}"),
+                format!("server.render: {ar}"),
+            ),
+        )
+    };
+    let resolved = policy.check(file, elomar_policy::Access::Read).map_err(|_| {
+        fail(
+            format!("reading `{file}` is not permitted; add its folder to `filesystem_read` under `[permissions]` in elomar.toml"),
+            format!("قراءة `{file}` غير مسموحة؛ أضف مجلده إلى `filesystem_read` في `[permissions]` في elomar.toml"),
+        )
+    })?;
+    let template = std::fs::read_to_string(&resolved).map_err(|e| {
+        fail(
+            format!("cannot read `{file}`: {e}"),
+            format!("تعذرت قراءة `{file}`: {e}"),
+        )
+    })?;
+    let values = match &args[1] {
+        Value::Map(m) => m.clone(),
+        _ => unreachable!("checked values"),
+    };
+    let lookup = |name: &str| -> Result<String, RuntimeError> {
+        match values.get(&MapKey::from_value(&Value::str(name))) {
+            Some(v) => Ok(text(v).to_string()),
+            None => Err(fail(
+                format!("`{file}` uses `{name}`, which is not in the values"),
+                format!("`{file}` يستعمل `{name}` وليس في القيم"),
+            )),
+        }
+    };
+    let is_name = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || c == '_');
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template.as_str();
+    while let Some(i) = rest.find("{{") {
+        out.push_str(&rest[..i]);
+        let after = &rest[i..];
+        let raw = after.starts_with("{{{");
+        let (open, close) = if raw { ("{{{", "}}}") } else { ("{{", "}}") };
+        let inner = &after[open.len()..];
+        match inner.find(close) {
+            Some(end) if is_name(inner[..end].trim()) => {
+                let value = lookup(inner[..end].trim())?;
+                if raw {
+                    out.push_str(&value);
+                } else {
+                    out.push_str(&escape(&value));
+                }
+                rest = &inner[end + close.len()..];
+            }
+            _ => {
+                out.push_str("{{");
+                rest = &after[2..];
+            }
+        }
+    }
+    out.push_str(rest);
+    Ok(Value::str(out))
+}
+
 struct Request {
     method: String,
     path: String,
