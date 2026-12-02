@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Paths with variables
+## 1.25: Paths with variables
 
 - **`server.match_path("/posts/:id", req.path)`** gives `Some(["id": "42"])`
   for `/posts/42`, or `None`. In Arabic: `خادم.طابق_مسار`. See
@@ -336,7 +336,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.24** | `server.render`: HTML templates whose values are escaped |
+| **1.25** | `server.match_path`: paths with variables; a page for each member |
+| 1.24 | `server.render`: HTML templates whose values are escaped |
 | 1.23 | `server.escape` for safe HTML; `Secure` cookies behind HTTPS proxies; publishing a site |
 | 1.22 | `server.static`: stylesheets, scripts and images from a folder; a stylesheet for `--web` sites |
 | 1.21 | `elomar new --web`: a website with accounts, in Arabic, in one command |

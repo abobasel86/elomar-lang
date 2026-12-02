@@ -5,6 +5,11 @@ The extension's version follows Elomar-Lang's; a patch version (such as
 [changelog](https://github.com/abobasel86/elomar-lang/blob/main/CHANGELOG.md)
 for what each version adds.
 
+## 1.25.0
+
+Works with Elomar-Lang 1.25.0: completion for `server.match_path`
+(`خادم.طابق_مسار`).
+
 ## 1.24.0
 
 Works with Elomar-Lang 1.24.0: completion for `server.render`
