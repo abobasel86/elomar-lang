@@ -7,7 +7,7 @@ other: en/news.html
 
 # الجديد
 
-## HTML الآمن ونشر الموقع
+## 1.23: HTML الآمن ونشر الموقع
 
 - **`server.escape(text)`** تجعل النص آمنًا داخل HTML، فلا يستطيع اسمٌ كتبه زائر أن يحقن سكربتًا. وبالعربية: `خادم.آمن`.
   انظر [HTML الآمن](08-web.html#escape).
@@ -243,7 +243,8 @@ other: en/news.html
 
 | الإصدار | ما جاء به |
 |---|---|
-| **1.22** | `server.static`: ملفات التنسيق والسكربتات والصور من مجلد؛ وملف تنسيق لمواقع `--web` |
+| **1.23** | `server.escape` لـHTML آمن؛ و`Secure` لملفات الارتباط خلف وكيل HTTPS؛ ونشر الموقع |
+| 1.22 | `server.static`: ملفات التنسيق والسكربتات والصور من مجلد؛ وملف تنسيق لمواقع `--web` |
 | 1.21 | `elomar new --web`: موقع بحسابات بالعربية بأمر واحد |
 | 1.20 | تسجيل الدخول: `server.form` و`server.cookies` و`server.with_cookie`؛ و`examples/login` موقع بحسابات بالعربية |
 | 1.19 | حفظ كلمات المرور: `crypto.hash_password` و`crypto.verify_password` (Argon2id) |

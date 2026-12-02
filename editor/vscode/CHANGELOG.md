@@ -5,6 +5,11 @@ The extension's version follows Elomar-Lang's; a patch version (such as
 [changelog](https://github.com/abobasel86/elomar-lang/blob/main/CHANGELOG.md)
 for what each version adds.
 
+## 1.23.0
+
+Works with Elomar-Lang 1.23.0: completion for `server.escape`
+(`خادم.آمن`).
+
 ## 1.22.0
 
 Works with Elomar-Lang 1.22.0: completion for `server.static`
