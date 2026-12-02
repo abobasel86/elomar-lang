@@ -388,7 +388,7 @@ impl Checker {
     }
 }
 
-pub(crate) const SERVER_FUNCTIONS: [&str; 11] = [
+pub(crate) const SERVER_FUNCTIONS: [&str; 12] = [
     "serve",
     "text",
     "html",
@@ -400,6 +400,7 @@ pub(crate) const SERVER_FUNCTIONS: [&str; 11] = [
     "static",
     "escape",
     "render",
+    "match_path",
 ];
 
 /// `HttpRequest`: what a `server.serve` handler receives.
@@ -485,6 +486,10 @@ impl Checker {
             "escape" => {
                 self.typed_args(&what, args, &[Ty::Str], span);
                 Ty::Str
+            }
+            "match_path" => {
+                self.typed_args(&what, args, &[Ty::Str, Ty::Str], span);
+                Ty::option(Ty::map(Ty::Str, Ty::Str))
             }
             "render" => {
                 self.usage.direct.push(("fs".into(), func.span));

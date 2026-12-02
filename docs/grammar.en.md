@@ -946,6 +946,7 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
 | `server.static(req, folder)` | `Option<HttpResponse>`: the file under `folder` that the request asks for (`fs` effect) |
 | `server.escape(text)` | `String`: `text` with `&`, `<`, `>`, `"` and `'` turned into HTML entities |
 | `server.render(file, values)` | `String`: the template in `file` filled from `values: Map<String, String>` (`fs` effect) |
+| `server.match_path(pattern, path)` | `Option<Map<String, String>>`: the variables (`:name`) of `path` if it has the shape of `pattern` |
 
 - An address not listed in `[permissions] listen` gives `HttpError.PolicyDenied` without opening any port. A failure to open the port is `HttpError.Network`.
 - Requests are handled **one after another**, so the handler never runs twice at the same time. Each connection carries one request (`Connection: close`).
@@ -971,6 +972,9 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
   spaces allowed around it. A `{{` not followed by a name and `}}` stays as it is. A name missing from `values`, a file
   outside `filesystem_read` and a file that cannot be read are runtime error `R0006`; values the file does not use are
   ignored.
+- `match_path` (since 1.25) splits `pattern` and `path` at `/`, skipping empty parts (so a trailing `/` does not matter).
+  It gives `None` unless both have the same number of parts; a pattern part `:name` takes the path's part as `name`, and
+  every other part must be equal. `req.path` is already URL-decoded.
 - To keep state between requests, use a database (`std.db`) and pass the connection with a lambda: `server.serve(addr, |req| handle(conn, req))`. Full example: `examples/web-api`.
 
 ## 4.11.7 Running Programs: `std.process`

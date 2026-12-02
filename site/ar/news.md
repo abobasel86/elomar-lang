@@ -7,6 +7,12 @@ other: en/news.html
 
 # الجديد
 
+## مسارات فيها متغيرات
+
+- **`server.match_path("/posts/:id", req.path)`** تعطي `Some(["id": "42"])` للمسار `/posts/42`، أو `None`. وبالعربية:
+  `خادم.طابق_مسار`. انظر [مسارات فيها متغيرات](08-web.html#paths).
+- وصار لموقع `elomar new --web` و`examples/login` صفحة عامة لكل عضو، `/u/الاسم`.
+
 ## 1.24: قوالب الصفحات
 {% raw %}
 

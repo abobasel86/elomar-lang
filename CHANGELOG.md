@@ -4,6 +4,17 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- **`server.match_path(pattern, path)`** (Arabic: `خادم.طابق_مسار`) gives
+  the variables of a path such as `/posts/42` for the pattern
+  `/posts/:id`, or `None`.
+- `examples/login` and `elomar new --web` have a public page for each
+  member, `/u/name`, with a test for it (9 tests). A name may not contain
+  `/`.
+
 ## [1.24.0] - 2026-12-02
 
 ### Added

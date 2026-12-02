@@ -7,6 +7,14 @@ other: ar/news.html
 
 # What's new
 
+## Paths with variables
+
+- **`server.match_path("/posts/:id", req.path)`** gives `Some(["id": "42"])`
+  for `/posts/42`, or `None`. In Arabic: `خادم.طابق_مسار`. See
+  [Paths with variables](08-web.html#paths).
+- The `elomar new --web` site and `examples/login` have a public page for
+  each member, `/u/name`.
+
 ## 1.24: Page templates
 {% raw %}
 

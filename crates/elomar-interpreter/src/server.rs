@@ -164,8 +164,29 @@ fn escape(s: &str) -> String {
     out
 }
 
+/// `server.match_path(pattern, path)`: the variables of `path` if it has
+/// the shape of `pattern`. Both are split at `/` (empty parts are skipped,
+/// so a trailing `/` does not matter); a pattern part `:name` takes any
+/// non-empty part of the path, and every other part must be equal.
+fn match_path(pattern: &str, path: &str) -> Option<Vec<(String, String)>> {
+    let want: Vec<&str> = pattern.split('/').filter(|p| !p.is_empty()).collect();
+    let have: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+    if want.len() != have.len() {
+        return None;
+    }
+    let mut vars = Vec::new();
+    for (w, h) in want.iter().zip(&have) {
+        match w.strip_prefix(':') {
+            Some(name) if !name.is_empty() => vars.push((name.to_string(), h.to_string())),
+            _ if w == h => {}
+            _ => return None,
+        }
+    }
+    Some(vars)
+}
+
 /// `server.text`, `html`, `json`, `redirect`, `form`, `cookies`,
-/// `with_cookie` and `escape`.
+/// `with_cookie`, `escape` and `match_path`.
 pub(crate) fn helper(func: &str, args: &[Value], span: Span) -> Result<Value, RuntimeError> {
     let status = match args.first() {
         Some(Value::Int(n)) => *n,
@@ -190,6 +211,10 @@ pub(crate) fn helper(func: &str, args: &[Value], span: Span) -> Result<Value, Ru
         }
         "with_cookie" => return with_cookie(args, span),
         "escape" => Value::str(escape(text(&args[0]))),
+        "match_path" => match match_path(text(&args[0]), text(&args[1])) {
+            Some(parts) => Value::some(text_map(parts)),
+            None => Value::none(),
+        },
         "text" => reply(status, "text/plain; charset=utf-8", text(&args[1]).into()),
         "html" => reply(status, "text/html; charset=utf-8", text(&args[1]).into()),
         "json" => reply(

@@ -122,7 +122,7 @@ To start a site of your own from it, one command makes the project (since
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 8 passed
+elomar test                 # 9 passed
 elomar run src/main.elo     # then open http://127.0.0.1:8080
 ```
 
@@ -228,6 +228,39 @@ request, without restarting the site. In Arabic it is `خادم.قالب`. The
 `--web` site and `examples/login` keep their pages in `templates/`.
 
 {% endraw %}
+## Paths with variables {#paths}
+
+A page for each post or each member has the variable in its path:
+`/posts/42`, `/u/Lina`. `server.match_path(pattern, path)` (since 1.25)
+compares a path with a pattern in which `:name` stands for any part, and
+gives the parts as a map, or `None` if the path has another shape:
+
+```elomar
+use std.server
+
+fn handle(req: HttpRequest) -> HttpResponse {
+    match server.match_path("/posts/:id", req.path) {
+        Some(parts) => return server.text(200, "post number {parts["id"]}")
+        None => {}
+    }
+    return server.text(404, "not found")
+}
+
+fn main() {
+    let req = { method: "GET", path: "/posts/42", query: [:], headers: [:], body: "" }
+    print(handle(req).body)
+    print(server.match_path("/u/:name/posts/:n", "/u/Lina/posts/7"))
+    print(server.match_path("/posts/:id", "/posts/1/edit"))
+}
+```
+
+Both are split at `/`, and the path must have exactly as many parts as the
+pattern; a trailing `/` does not matter. The other parts of the pattern
+must be equal. `req.path` is already URL-decoded, so `/u/%D9%84...` gives
+the Arabic name itself; to put a name in a link, encode it with
+`encoding.url_encode`. In Arabic it is `خادم.طابق_مسار`. `examples/login`
+uses it for a public page for each member, `/u/name`.
+
 ## Publishing your site {#deploy}
 
 On your computer the site answers at `http://127.0.0.1:8080`. To put it on
