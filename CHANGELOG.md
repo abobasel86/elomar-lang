@@ -4,6 +4,18 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- **`server.escape(text)`** (Arabic: `خادم.آمن`) makes a text safe to put
+  inside HTML. `examples/login` and `elomar new --web` use it instead of a
+  function of their own.
+- Cookies get `Secure` when the request came through an HTTPS proxy
+  (`X-Forwarded-Proto: https`).
+- A section of the web lesson on publishing a site: a systemd service and
+  Caddy or nginx in front.
+
 ## [1.22.0] - 2026-12-01
 
 ### Added

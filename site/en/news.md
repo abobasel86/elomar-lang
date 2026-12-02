@@ -7,6 +7,15 @@ other: ar/news.html
 
 # What's new
 
+## Safe HTML and publishing
+
+- **`server.escape(text)`** makes a text safe to put inside HTML, so a name
+  a visitor typed cannot inject a script. In Arabic: `خادم.آمن`. See
+  [Safe HTML](08-web.html#escape).
+- Behind an HTTPS proxy (Caddy, nginx), every cookie gets `Secure`.
+- A new section, [Publishing your site](08-web.html#deploy): keep the site
+  running with systemd and put Caddy or nginx in front.
+
 ## 1.22: Stylesheets and images
 
 - **`server.static(req, "public")`** answers a request with a file from a

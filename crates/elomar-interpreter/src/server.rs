@@ -147,8 +147,25 @@ fn with_cookie(args: &[Value], span: Span) -> Result<Value, RuntimeError> {
     Ok(Value::Record(Rc::new(fields)))
 }
 
-/// `server.text`, `html`, `json`, `redirect`, `form`, `cookies` and
-/// `with_cookie`.
+/// `server.escape(text)`: the text made safe to put inside HTML, as an
+/// element's content or a quoted attribute value.
+fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// `server.text`, `html`, `json`, `redirect`, `form`, `cookies`,
+/// `with_cookie` and `escape`.
 pub(crate) fn helper(func: &str, args: &[Value], span: Span) -> Result<Value, RuntimeError> {
     let status = match args.first() {
         Some(Value::Int(n)) => *n,
@@ -172,6 +189,7 @@ pub(crate) fn helper(func: &str, args: &[Value], span: Span) -> Result<Value, Ru
             text_map(parse_cookies(&header))
         }
         "with_cookie" => return with_cookie(args, span),
+        "escape" => Value::str(escape(text(&args[0]))),
         "text" => reply(status, "text/plain; charset=utf-8", text(&args[1]).into()),
         "html" => reply(status, "text/html; charset=utf-8", text(&args[1]).into()),
         "json" => reply(
@@ -433,6 +451,30 @@ fn reason(status: u16) -> &'static str {
     }
 }
 
+/// Adds `Secure` to every cookie, for a request that reached the server
+/// through an HTTPS proxy (`X-Forwarded-Proto: https`).
+fn secure_cookies(headers: &mut [(String, String)]) {
+    for (name, value) in headers.iter_mut() {
+        if name.eq_ignore_ascii_case("set-cookie") {
+            *value = value
+                .split('\n')
+                .map(|line| {
+                    if line.is_empty()
+                        || line
+                            .split(';')
+                            .any(|a| a.trim().eq_ignore_ascii_case("secure"))
+                    {
+                        line.to_string()
+                    } else {
+                        format!("{line}; Secure")
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+        }
+    }
+}
+
 fn write_response(
     mut stream: &TcpStream,
     status: u16,
@@ -519,6 +561,13 @@ impl Interpreter<'_, '_> {
                 }
                 Ok(req) => {
                     let head_only = req.method == "HEAD";
+                    // Behind an HTTPS proxy, cookies are sent only over HTTPS.
+                    let https = req.headers.iter().any(|(n, v)| {
+                        n == "x-forwarded-proto"
+                            && v.split(',')
+                                .next()
+                                .is_some_and(|p| p.trim().eq_ignore_ascii_case("https"))
+                    });
                     let label = format!("{} {}", req.method, req.path);
                     let value = record(vec![
                         ("method", Value::str(req.method)),
@@ -567,6 +616,9 @@ impl Interpreter<'_, '_> {
                                     }
                                     continue;
                                 }
+                            }
+                            if https {
+                                secure_cookies(&mut headers);
                             }
                             write_response(&stream, status, &headers, &body, head_only);
                         }

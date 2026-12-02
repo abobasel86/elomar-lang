@@ -1047,7 +1047,7 @@ fn handle(req: HttpRequest) -> HttpResponse {{
 }}
 fn main() {{
   print(server.serve("127.0.0.1:1", handle, 1))
-  print(server.serve("127.0.0.1:{port}", handle, 8))
+  print(server.serve("127.0.0.1:{port}", handle, 9))
   print("stopped")
 }}"#
     );
@@ -1073,6 +1073,7 @@ fn main() {{
             get("/boom"),
             "POST /item HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n".into(),
             get("/login"),
+            "GET /login HTTP/1.1\r\nX-Forwarded-Proto: https\r\n\r\n".into(),
         ],
     );
     let permissions = elomar_ai_core::Permissions {
@@ -1133,6 +1134,15 @@ fn main() {{
         ),
         "{}",
         responses[7]
+    );
+    // Behind an HTTPS proxy: `Secure` on each cookie.
+    assert!(
+        responses[8].contains(
+            "Set-Cookie: s=1%202; Path=/; HttpOnly; SameSite=Lax; Secure\r\n\
+             Set-Cookie: old=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure\r\n"
+        ),
+        "{}",
+        responses[8]
     );
     assert_eq!(
         output,

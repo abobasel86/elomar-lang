@@ -160,6 +160,90 @@ the folder (`/../elomar.toml`) or names a hidden file (`/.env`) finds
 nothing. The `--web` project and `examples/login` use it for their
 stylesheet.
 
+## Safe HTML {#escape}
+
+A name a visitor typed can hold HTML of its own: `<script>…</script>`. Put
+it in a page as it is, and it runs in every browser that opens the page.
+`server.escape(text)` (since 1.23) turns `&`, `<`, `>`, `"` and `'` into
+their HTML entities, so the text shows as text:
+
+```elomar
+use std.server
+
+fn main() {
+    let name = "<script>alert('hi')</script>"
+    print(server.escape(name))
+    let page = server.html(200, "<p>Hello, {server.escape(name)}</p>")
+    print(page.body)
+}
+```
+
+Escape every text that came from outside (a form, the address, the
+database) before it goes into HTML, as an element's content or inside a
+quoted attribute (`value="{server.escape(name)}"`). In Arabic it is
+`خادم.آمن`; `examples/login` and the `--web` site use it.
+
+## Publishing your site {#deploy}
+
+On your computer the site answers at `http://127.0.0.1:8080`. To put it on
+the internet, run it on a server (a Linux machine you rent, for example)
+behind an **HTTPS proxy**: a program such as Caddy or nginx that holds the
+certificate, answers the visitors over HTTPS, and passes each request to
+your site. Your site keeps listening on `127.0.0.1:8080`, which nobody
+outside the machine can reach, so `elomar.toml` does not change.
+
+1. Install Elomar on the server and copy the project to it:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/abobasel86/elomar-lang/main/install.sh | sh
+   cd mysite
+   elomar test
+   ```
+
+2. Keep it running, and start it again after a restart, with a systemd
+   service, `/etc/systemd/system/mysite.service`:
+
+   ```ini
+   [Unit]
+   Description=mysite
+   After=network.target
+
+   [Service]
+   WorkingDirectory=/home/me/mysite
+   ExecStart=/home/me/.elomar/bin/elomar run src/main.elo
+   Restart=always
+   User=me
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   then `sudo systemctl enable --now mysite`. `WorkingDirectory` matters:
+   the paths in `elomar.toml` (`public`, `data`) are read from it.
+
+3. Put the proxy in front. With Caddy, which gets the certificate by
+   itself, the whole `Caddyfile` is:
+
+   ```text
+   example.com {
+       reverse_proxy 127.0.0.1:8080
+   }
+   ```
+
+   With nginx, add `proxy_set_header X-Forwarded-Proto $scheme;` next to
+   `proxy_pass http://127.0.0.1:8080;`.
+
+Caddy and that nginx line tell the site that the visitor came over HTTPS
+(the `X-Forwarded-Proto: https` header). Then every cookie the site sets
+also gets `Secure` (since 1.23), so the browser never sends the session
+over plain HTTP. Keep `data/` in your backups: the accounts are in
+`data/site.db`.
+
+To accept connections from other machines without a proxy (on your home
+network, for a test), listen on `0.0.0.0:8080` in `src/main.elo` and in
+`listen` in `elomar.toml`. Do not do that on the internet: without HTTPS,
+passwords and sessions travel in the clear.
+
 ## Calling other servers
 
 ```elomar

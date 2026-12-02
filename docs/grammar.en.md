@@ -944,6 +944,7 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
 | `server.cookies(req)` | `Map<String, String>`: the cookies in the request's `cookie` header, their values percent-decoded |
 | `server.with_cookie(reply, name, value)` | `HttpResponse`: `reply` with a cookie added |
 | `server.static(req, folder)` | `Option<HttpResponse>`: the file under `folder` that the request asks for (`fs` effect) |
+| `server.escape(text)` | `String`: `text` with `&`, `<`, `>`, `"` and `'` turned into HTML entities |
 
 - An address not listed in `[permissions] listen` gives `HttpError.PolicyDenied` without opening any port. A failure to open the port is `HttpError.Network`.
 - Requests are handled **one after another**, so the handler never runs twice at the same time. Each connection carries one request (`Connection: close`).
@@ -953,8 +954,8 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
 - `with_cookie` (since 1.20) adds `Set-Cookie: name=value; Path=/; HttpOnly; SameSite=Lax`; the value is
   percent-encoded (and `cookies` decodes it), and an empty value deletes the cookie (`Max-Age=0`). Several cookies can
   be added to one reply: they are kept as lines of its `Set-Cookie` header, and each line is sent as its own header. A
-  name that is not an HTTP token (a space, `=` or `;`, non-Latin letters) is runtime error `R0006`. `Secure` is not
-  added, because the server speaks HTTP; behind an HTTPS proxy, write the header yourself. Full example:
+  name that is not an HTTP token (a space, `=` or `;`, non-Latin letters) is runtime error `R0006`. `Secure` is added
+  (since 1.23) when the request came through an HTTPS proxy, that is, its `X-Forwarded-Proto` header is `https`. Full example:
   `examples/login`.
 - `static` (since 1.22) answers only `GET` and `HEAD`; for others it gives `None`. The request path is taken under
   `folder`; a path with a part that starts with `.` (`..`, `.env`) or holds `\` or `:` gives `None`, as does a file that does
@@ -962,6 +963,8 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
   The reply has status 200, a `Content-Type` from the file's extension, `X-Content-Type-Options: nosniff` and
   `Cache-Control: no-cache`. A text file (UTF-8) is the reply's `body`; for any other file (an image) the `body` is empty and
   the server sends the file itself, checking `filesystem_read` again.
+- `escape` (since 1.23) makes a text safe as an element's content or a quoted attribute value. Use it on every text
+  from outside (a form, the path, the database) that goes into HTML.
 - To keep state between requests, use a database (`std.db`) and pass the connection with a lambda: `server.serve(addr, |req| handle(conn, req))`. Full example: `examples/web-api`.
 
 ## 4.11.7 Running Programs: `std.process`

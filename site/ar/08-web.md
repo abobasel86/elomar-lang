@@ -143,6 +143,77 @@ elomar run src/main.elo     # ثم افتح http://127.0.0.1:8080
 المجلد (`/../elomar.toml`) أو يسمي ملفًا مخفيًا (`/.env`) لا يجد شيئًا. ويستعملها مشروع `--web` و`examples/login` لملف
 التنسيق.
 
+## HTML الآمن {#escape}
+
+قد يحمل اسمٌ كتبه زائر شيئًا من HTML: `<script>…</script>`. فإن وضعته في الصفحة كما هو عمل في كل متصفح يفتحها.
+و`server.escape(text)` (بالعربية `خادم.آمن`، منذ 1.23) تحوّل `&` و`<` و`>` و`"` و`'` إلى ما يقابلها في HTML، فيظهر
+النص نصًّا:
+
+```elomar
+استخدم قياسي.خادم
+
+دالة رئيسية() {
+    ليكن اسم = "<script>alert('hi')</script>"
+    اطبع(خادم.آمن(اسم))
+    ليكن صفحة = خادم.صفحة(200, "<p>أهلًا {خادم.آمن(اسم)}</p>")
+    اطبع(صفحة.المحتوى)
+}
+```
+
+هرّب كل نص جاء من الخارج (من نموذج، أو من العنوان، أو من قاعدة البيانات) قبل أن يدخل HTML، سواء كان محتوى عنصر أو داخل
+خاصية بين علامتي تنصيص (`value="{خادم.آمن(اسم)}"`). ويستعملها `examples/login` وموقع `--web`.
+
+## انشر موقعك {#deploy}
+
+يجيب الموقع على جهازك على `http://127.0.0.1:8080`. ولتضعه على الإنترنت شغّله على خادم (جهاز Linux تستأجره مثلًا) خلف
+**وكيل HTTPS**: برنامج مثل Caddy أو nginx يحمل الشهادة، ويجيب الزوار بـHTTPS، ويمرر كل طلب إلى موقعك. ويبقى موقعك
+يستمع على `127.0.0.1:8080` الذي لا يصل إليه أحد من خارج الجهاز، فلا يتغير `elomar.toml`.
+
+1. ثبّت Elomar على الخادم وانسخ المشروع إليه:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/abobasel86/elomar-lang/main/install.sh | sh
+   cd mysite
+   elomar test
+   ```
+
+2. أبقِه يعمل، وأعد تشغيله بعد إعادة تشغيل الخادم، بخدمة systemd في `/etc/systemd/system/mysite.service`:
+
+   ```ini
+   [Unit]
+   Description=mysite
+   After=network.target
+
+   [Service]
+   WorkingDirectory=/home/me/mysite
+   ExecStart=/home/me/.elomar/bin/elomar run src/main.elo
+   Restart=always
+   User=me
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   ثم `sudo systemctl enable --now mysite`. و`WorkingDirectory` مهم: منه تُقرأ المسارات في `elomar.toml` (`public`
+   و`data`).
+
+3. ضع الوكيل أمامه. مع Caddy، الذي يجلب الشهادة بنفسه، هذا كل ملف `Caddyfile`:
+
+   ```text
+   example.com {
+       reverse_proxy 127.0.0.1:8080
+   }
+   ```
+
+   ومع nginx أضف `proxy_set_header X-Forwarded-Proto $scheme;` بجانب `proxy_pass http://127.0.0.1:8080;`.
+
+يخبر Caddy وذلك السطر في nginx الموقعَ أن الزائر جاء بـHTTPS (بالرأس `X-Forwarded-Proto: https`). وعندها يأخذ كل ملف
+ارتباط يضعه الموقع `Secure` أيضًا (منذ 1.23)، فلا يرسل المتصفح الجلسة عبر HTTP المكشوف أبدًا. واحفظ `data/` في نسخك
+الاحتياطية: فالحسابات في `data/site.db`.
+
+ولتقبل اتصالات من أجهزة أخرى بلا وكيل (في شبكة بيتك، للتجربة) استمع على `0.0.0.0:8080` في `src/main.elo` وفي `listen`
+في `elomar.toml`. ولا تفعل ذلك على الإنترنت: فبلا HTTPS تنتقل كلمات المرور والجلسات مكشوفة.
+
 ## الاتصال بخوادم أخرى
 
 ```elomar
