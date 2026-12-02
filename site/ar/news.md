@@ -7,7 +7,7 @@ other: en/news.html
 
 # الجديد
 
-## قوالب الصفحات
+## 1.24: قوالب الصفحات
 {% raw %}
 
 - **`server.render("templates/page.html", values)`** تملأ ملف HTML: `{{name}}` بالقيمة مهرَّبة، و`{{{name}}}` بـHTML كما
@@ -251,7 +251,8 @@ other: en/news.html
 
 | الإصدار | ما جاء به |
 |---|---|
-| **1.23** | `server.escape` لـHTML آمن؛ و`Secure` لملفات الارتباط خلف وكيل HTTPS؛ ونشر الموقع |
+| **1.24** | `server.render`: قوالب HTML تُهرَّب قيمها |
+| 1.23 | `server.escape` لـHTML آمن؛ و`Secure` لملفات الارتباط خلف وكيل HTTPS؛ ونشر الموقع |
 | 1.22 | `server.static`: ملفات التنسيق والسكربتات والصور من مجلد؛ وملف تنسيق لمواقع `--web` |
 | 1.21 | `elomar new --web`: موقع بحسابات بالعربية بأمر واحد |
 | 1.20 | تسجيل الدخول: `server.form` و`server.cookies` و`server.with_cookie`؛ و`examples/login` موقع بحسابات بالعربية |
