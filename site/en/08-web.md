@@ -122,7 +122,7 @@ To start a site of your own from it, one command makes the project (since
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 9 passed
+elomar test                 # 10 passed
 elomar run src/main.elo     # then open http://127.0.0.1:8080
 ```
 
@@ -260,6 +260,50 @@ must be equal. `req.path` is already URL-decoded, so `/u/%D9%84...` gives
 the Arabic name itself; to put a name in a link, encode it with
 `encoding.url_encode`. In Arabic it is `خادم.طابق_مسار`. `examples/login`
 uses it for a public page for each member, `/u/name`.
+
+## Limiting login attempts {#attempts}
+
+Argon2id makes each password check slow, but someone can still try
+password after password against one name. `examples/login` and the
+`--web` site keep every failed attempt in a table, and after 5 failures
+for one name within 15 minutes they answer `429` for that name, even when
+the password is right, until the minutes pass:
+
+```elomar
+use std.db
+use std.time
+
+let max_failures = 5
+let window = 15 * 60 * 1000    // 15 minutes, in milliseconds like time.now()
+
+fn too_many(conn: Db, name: String) -> Bool !{db} {
+    let since = time.now() - window
+    return match db.query_one<Int>(conn, "SELECT COUNT(*) FROM failures WHERE name = :name AND at > :since", { name: name, since: since }) {
+        Ok(Some(n)) => n >= max_failures
+        _ => false
+    }
+}
+
+fn main() {
+    match db.open(":memory:") {
+        Ok(conn) => {
+            db.execute(conn, "CREATE TABLE failures (name TEXT NOT NULL, at INTEGER NOT NULL)")
+            for _ in 0..5 {
+                db.execute(conn, "INSERT INTO failures (name, at) VALUES (:name, :at)", { name: "lina", at: time.now() })
+            }
+            print(too_many(conn, "lina"), too_many(conn, "omar"))
+        }
+        Err(e) => print(e.message())
+    }
+}
+```
+
+A failed attempt adds a row (and removes the rows older than the window);
+a successful login removes that name's rows. The limit is per name, so one
+person guessing cannot lock out the others, and an unknown name counts
+like a known one, so the answers do not tell which names exist. Behind a
+proxy you can also limit by address there: Caddy and nginx both have
+rate limits.
 
 ## Publishing your site {#deploy}
 

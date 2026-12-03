@@ -7,6 +7,12 @@ other: ar/news.html
 
 # What's new
 
+## Limited login attempts
+
+- The `elomar new --web` site and `examples/login` refuse a name for 15
+  minutes after 5 failed logins, so a password cannot be guessed endlessly.
+  See [Limiting login attempts](08-web.html#attempts).
+
 ## 1.25: Paths with variables
 
 - **`server.match_path("/posts/:id", req.path)`** gives `Some(["id": "42"])`

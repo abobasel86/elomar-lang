@@ -120,3 +120,21 @@
     تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/u/لينا/more", "", "")).status, 404)
     تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/register", "", "name=a%2Fb&password=12345678")).status, 422)
 }
+
+دالة اختبار_المحاولات_محدودة() {
+    ليكن قاعدة = افتح()
+    site.عالج(قاعدة, طلب("POST", "/register", "", "name=huda&password=12345678"))
+    // دخول صحيح يمحو ما قبله من المحاولات الفاشلة.
+    site.عالج(قاعدة, طلب("POST", "/login", "", "name=huda&password=wrong-pass"))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=huda&password=12345678")).status, 303)
+    لكل _ في 0..5 {
+        تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=huda&password=wrong-pass")).status, 401)
+    }
+    // بعد 5 محاولات فاشلة يُرفض الاسم، ولو كانت كلمة المرور صحيحة.
+    ليكن مرفوض = site.عالج(قاعدة, طلب("POST", "/login", "", "name=huda&password=12345678"))
+    تأكد_تساوي(مرفوض.status, 429)
+    تأكد_تساوي(جلسة_من(مرفوض), "")
+    // ولا يمس ذلك الأسماء الأخرى.
+    site.عالج(قاعدة, طلب("POST", "/register", "", "name=amal&password=12345678"))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=amal&password=12345678")).status, 303)
+}

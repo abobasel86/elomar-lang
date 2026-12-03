@@ -4,6 +4,15 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- `examples/login` and `elomar new --web` limit login attempts: after 5
+  failures for one name within 15 minutes, that name gets `429` until the
+  minutes pass, even with the right password. A test checks it (10
+  tests), and the web lesson explains it.
+
 ## [1.25.0] - 2026-12-02
 
 ### Added
