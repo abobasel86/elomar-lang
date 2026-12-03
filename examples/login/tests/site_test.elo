@@ -138,3 +138,33 @@
     site.عالج(قاعدة, طلب("POST", "/register", "", "name=amal&password=12345678"))
     تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=amal&password=12345678")).status, 303)
 }
+
+دالة اختبار_الجلسة_تنتهي() {
+    ليكن قاعدة = افتح()
+    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=nour&password=12345678")))
+    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", جلسة, "")), قيمة("nour"))
+    // كأن الدخول كان قبل 31 يومًا.
+    بيانات.شغل(قاعدة, "UPDATE sessions SET at = at - 31 * 24 * 60 * 60 * 1000")
+    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", جلسة, "")), لاشيء)
+    // والدخول من جديد يحذف الجلسة المنتهية.
+    site.عالج(قاعدة, طلب("POST", "/login", "", "name=nour&password=12345678"))
+    تأكد_تساوي(بيانات.استعلم_واحدا<صحيح>(قاعدة, "SELECT COUNT(*) FROM sessions"), نجاح(قيمة(1)))
+}
+
+دالة اختبار_تغيير_كلمة_المرور() {
+    ليكن قاعدة = افتح()
+    ليكن هنا = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=rami&password=12345678")))
+    ليكن هناك = جلسة_من(site.عالج(قاعدة, طلب("POST", "/login", "", "name=rami&password=12345678")))
+    // من لم يدخل يُحوَّل إلى الدخول.
+    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/password", "", "")).status, 303)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/password", "", "current=12345678&new=abcdefgh")).status, 303)
+    تأكد(site.عالج(قاعدة, طلب("GET", "/password", هنا, "")).body.contains("action=\"/password\""))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/password", هنا, "current=wrong-pass&new=abcdefgh")).status, 401)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/password", هنا, "current=12345678&new=short")).status, 422)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/password", هنا, "current=12345678&new=abcdefgh")).status, 200)
+    // تبقى هذه الجلسة، وتُغلق الأخرى.
+    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", هنا, "")), قيمة("rami"))
+    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", هناك, "")), لاشيء)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=rami&password=12345678")).status, 401)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=rami&password=abcdefgh")).status, 303)
+}

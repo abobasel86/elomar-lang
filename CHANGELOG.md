@@ -4,6 +4,17 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- `examples/login` and `elomar new --web` end sessions 30 days after login
+  and let a member change their password at `/password`. The page asks for
+  the current password (a wrong one counts as a failed attempt), and the
+  change logs out the member's other sessions. Databases from earlier
+  versions get the new `sessions.at` column when the site starts. Two
+  tests check it (12 tests), and the web lesson explains it.
+
 ## [1.26.0] - 2026-12-03
 
 ### Added

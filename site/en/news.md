@@ -7,6 +7,13 @@ other: ar/news.html
 
 # What's new
 
+## Sessions that end, and changing a password
+
+- In the `elomar new --web` site and `examples/login`, a session ends 30
+  days after login, and a member can change their password at `/password`,
+  which logs out their other sessions. See
+  [Sessions that end](08-web.html#sessions).
+
 ## 1.26: Limited login attempts
 
 - The `elomar new --web` site and `examples/login` refuse a name for 15

@@ -112,7 +112,7 @@ Together with `crypto.hash_password` (see the
 [toolbox lesson](10-toolbox.html#passwords)) and a database, that is a
 whole site with accounts. The repository has one, written all in Arabic:
 [`examples/login`](https://github.com/abobasel86/elomar-lang/tree/main/examples/login)
-signs up, logs in, shows a private page and logs out, and its tests
+signs up, logs in, shows a private page, changes a password and logs out, and its tests
 (`elomar test` in that folder) call the site with requests built in the
 test, without a network.
 
@@ -122,7 +122,7 @@ To start a site of your own from it, one command makes the project (since
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 10 passed
+elomar test                 # 12 passed
 elomar run src/main.elo     # then open http://127.0.0.1:8080
 ```
 
@@ -304,6 +304,51 @@ person guessing cannot lock out the others, and an unknown name counts
 like a known one, so the answers do not tell which names exist. Behind a
 proxy you can also limit by address there: Caddy and nginx both have
 rate limits.
+
+## Sessions that end, and changing a password {#sessions}
+
+A session cookie that never expires stays good forever if it is ever
+stolen. So `examples/login` and the `--web` site keep when each session
+began, and a session older than 30 days logs no one in; the member logs in
+again. Each new login also deletes the sessions that have ended, so the
+table does not grow:
+
+```elomar
+use std.db
+use std.time
+
+let session_life = 30 * 24 * 60 * 60 * 1000    // 30 days, in milliseconds
+
+fn user(conn: Db, id: String) -> Option<String> !{db} {
+    let since = time.now() - session_life
+    return match db.query_one<String>(conn, "SELECT name FROM sessions WHERE id = :id AND at > :since", { id: id, since: since }) {
+        Ok(name) => name
+        Err(_) => None
+    }
+}
+
+fn main() {
+    match db.open(":memory:") {
+        Ok(conn) => {
+            db.execute(conn, "CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL)")
+            db.execute(conn, "INSERT INTO sessions (id, name, at) VALUES ('new', 'lina', :now)", { now: time.now() })
+            db.execute(conn, "INSERT INTO sessions (id, name, at) VALUES ('old', 'omar', :then)", { then: time.now() - 31 * 24 * 60 * 60 * 1000 })
+            print(user(conn, "new"), user(conn, "old"))    // Some(lina) None
+        }
+        Err(e) => print(e.message())
+    }
+}
+```
+
+A member who has logged in can change their password at `/password`. The
+page asks for the current password too, so someone who finds the computer
+left logged in cannot change it, and a wrong current password counts as a
+failed attempt, [like a login](#attempts). After the change the site
+deletes the member's other sessions: whoever logged in with the old
+password elsewhere is logged out, and this session stays.
+
+A database made by a version before 1.27 has no `at` column in `sessions`;
+`site.جهز` adds it, and the sessions that were there end.
 
 ## Publishing your site {#deploy}
 
