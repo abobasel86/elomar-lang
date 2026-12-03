@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Limited login attempts
+## 1.26: Limited login attempts
 
 - The `elomar new --web` site and `examples/login` refuse a name for 15
   minutes after 5 failed logins, so a password cannot be guessed endlessly.
@@ -342,7 +342,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.25** | `server.match_path`: paths with variables; a page for each member |
+| **1.26** | `--web` sites limit login attempts |
+| 1.25 | `server.match_path`: paths with variables; a page for each member |
 | 1.24 | `server.render`: HTML templates whose values are escaped |
 | 1.23 | `server.escape` for safe HTML; `Secure` cookies behind HTTPS proxies; publishing a site |
 | 1.22 | `server.static`: stylesheets, scripts and images from a folder; a stylesheet for `--web` sites |
