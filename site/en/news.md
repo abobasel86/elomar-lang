@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Sessions that end, and changing a password
+## 1.27: Sessions that end, and changing a password
 
 - In the `elomar new --web` site and `examples/login`, a session ends 30
   days after login, and a member can change their password at `/password`,
@@ -349,7 +349,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.26** | `--web` sites limit login attempts |
+| **1.27** | `--web` sites end sessions after 30 days; changing a password |
+| 1.26 | `--web` sites limit login attempts |
 | 1.25 | `server.match_path`: paths with variables; a page for each member |
 | 1.24 | `server.render`: HTML templates whose values are escaped |
 | 1.23 | `server.escape` for safe HTML; `Secure` cookies behind HTTPS proxies; publishing a site |
