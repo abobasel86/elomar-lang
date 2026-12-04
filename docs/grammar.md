@@ -926,7 +926,7 @@ listen = ["127.0.0.1:8080"]     # منع افتراضي؛ "0.0.0.0:8080" للا�
 | `server.redirect(url)` | `HttpResponse` بالحالة 303 و`Location` |
 | `server.form(req)` | `Map<String, String>`: الجسم مقروءًا نموذجَ HTML ‏(`application/x-www-form-urlencoded`) |
 | `server.cookies(req)` | `Map<String, String>`: ملفات الارتباط في رأس `cookie`، وقيمها بعد فك ترميزها |
-| `server.with_cookie(reply, name, value)` | `HttpResponse`: الرد `reply` مضافًا إليه ملف ارتباط |
+| `server.with_cookie(reply, name, value[, life])` | `HttpResponse`: الرد `reply` مضافًا إليه ملف ارتباط؛ و`life` مدة `Duration` |
 | `server.static(req, folder)` | `Option<HttpResponse>`: الملف الذي يطلبه الطلب داخل `folder` (أثر `fs`) |
 | `server.escape(text)` | `String`: النص `text` بعد تحويل `&` و`<` و`>` و`"` و`'` إلى ما يقابلها في HTML |
 | `server.render(file, values)` | `String`: القالب في `file` مملوءًا من `values: Map<String, String>` (أثر `fs`) |
@@ -938,7 +938,8 @@ listen = ["127.0.0.1:8080"]     # منع افتراضي؛ "0.0.0.0:8080" للا�
 - خطأ تنفيذي داخل المعالج يُرد عليه بـ 500، ويُطبع الخطأ، ويستمر الخادم. رؤوس الاستجابة التي تحوي سطرًا جديدًا تُحذف (حماية من حقن الرؤوس)، و`Content-Length` يُحسب تلقائيًا.
 - طلب `HEAD` يُمرَّر للمعالج كما هو، ويُرسل الرد بلا جسم.
 - `with_cookie` (منذ 1.20) تضيف `Set-Cookie: name=value; Path=/; HttpOnly; SameSite=Lax`، وتُرمَّز القيمة
-  (percent-encoding) و`cookies` تفك ترميزها، والقيمة الفارغة تحذف ملف الارتباط (`Max-Age=0`). ويمكن إضافة أكثر من ملف
+  (percent-encoding) و`cookies` تفك ترميزها، والقيمة الفارغة تحذف ملف الارتباط (`Max-Age=0`). ومع `life` (منذ 1.28)
+  يحفظه المتصفح تلك المدة: `Max-Age` بالثواني الكاملة، فـ`720h` تعطي `Max-Age=2592000`. ويمكن إضافة أكثر من ملف
   إلى الرد الواحد: تُحفظ أسطرًا في رأس `Set-Cookie`، ويُرسل كل سطر رأسًا مستقلًا. والاسم الذي ليس رمزًا صالحًا في HTTP
   (فيه مسافة أو `=` أو `;` أو حروف غير لاتينية) خطأ تنفيذي `R0006`. وتُضاف `Secure` (منذ 1.23) إن جاء
   الطلب عبر وكيل HTTPS، أي كان رأسه `X-Forwarded-Proto` هو `https`. مثال كامل: `examples/login`.

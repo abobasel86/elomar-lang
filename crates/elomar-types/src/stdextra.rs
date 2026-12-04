@@ -475,7 +475,15 @@ impl Checker {
                 Ty::map(Ty::Str, Ty::Str)
             }
             "with_cookie" => {
-                self.typed_args(&what, args, &[http_reply_ty(), Ty::Str, Ty::Str], span);
+                // An optional fourth argument: how long the browser keeps it.
+                if self.arity(&what, args, 3, 4, span) {
+                    self.check_expr_against(&mut args[0].value, &http_reply_ty());
+                    self.check_expr_against(&mut args[1].value, &Ty::Str);
+                    self.check_expr_against(&mut args[2].value, &Ty::Str);
+                    if let Some(life) = args.get_mut(3) {
+                        self.check_expr_against(&mut life.value, &Ty::Duration);
+                    }
+                }
                 http_reply_ty()
             }
             "static" => {

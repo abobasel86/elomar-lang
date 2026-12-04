@@ -1,0 +1,5 @@
+session=abc; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000
+theme=dark; Path=/; HttpOnly; SameSite=Lax; Max-Age=90
+short=x; Path=/; HttpOnly; SameSite=Lax; Max-Age=1
+old=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0
+plain=1; Path=/; HttpOnly; SameSite=Lax

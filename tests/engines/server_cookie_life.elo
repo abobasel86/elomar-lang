@@ -1,0 +1,12 @@
+// How long a cookie lasts: the same header in both engines.
+استخدم قياسي.خادم
+
+دالة main() {
+    ليكن رد = خادم.حول("/")
+    اطبع(خادم.مع_ملف_ارتباط(رد, "session", "abc", 720h).الترويسات["Set-Cookie"])
+    اطبع(server.with_cookie(رد, "theme", "dark", 90s).headers["Set-Cookie"])
+    اطبع(server.with_cookie(رد, "short", "x", 1500ms).headers["Set-Cookie"])
+    // قيمة فارغة تحذفه، مهما كانت المدة.
+    اطبع(server.with_cookie(رد, "old", "", 1h).headers["Set-Cookie"])
+    اطبع(server.with_cookie(رد, "plain", "1").headers["Set-Cookie"])
+}

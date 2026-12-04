@@ -7,6 +7,14 @@ other: ar/news.html
 
 # What's new
 
+## Posts by members, and cookies that last
+
+- The `elomar new --web` site and `examples/login` are now a small blog:
+  members write posts, each with its own page, and only the writer can
+  delete one. See [Posts by members](08-web.html#posts).
+- **`server.with_cookie(reply, name, value, 720h)`**: an optional fourth
+  argument says how long the browser keeps the cookie.
+
 ## 1.27: Sessions that end, and changing a password
 
 - In the `elomar new --web` site and `examples/login`, a session ends 30

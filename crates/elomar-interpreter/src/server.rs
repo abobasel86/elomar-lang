@@ -100,9 +100,11 @@ const COOKIE_VALUE: &percent_encoding::AsciiSet = &percent_encoding::CONTROLS
     .add(b'\\')
     .add(b'%');
 
-/// `server.with_cookie(reply, name, value)`: adds a `Set-Cookie` header,
-/// HttpOnly and SameSite=Lax; an empty value deletes the cookie. Several
-/// cookies on one reply are kept on separate lines of the one header.
+/// `server.with_cookie(reply, name, value[, life])`: adds a `Set-Cookie`
+/// header, HttpOnly and SameSite=Lax; an empty value deletes the cookie.
+/// With `life` (a `Duration`) the browser keeps it that long (`Max-Age`, in
+/// whole seconds). Several cookies on one reply are kept on separate lines
+/// of the one header.
 fn with_cookie(args: &[Value], span: Span) -> Result<Value, RuntimeError> {
     let name = text(&args[1]);
     let token = |c: char| c.is_ascii_alphanumeric() || "!#$&'*+-.^_`|~".contains(c);
@@ -125,6 +127,8 @@ fn with_cookie(args: &[Value], span: Span) -> Result<Value, RuntimeError> {
     );
     if value.is_empty() {
         cookie.push_str("; Max-Age=0");
+    } else if let Some(Value::Duration(ms)) = args.get(3) {
+        cookie.push_str(&format!("; Max-Age={}", (*ms).max(0) / 1000));
     }
     let Value::Record(fields) = &args[0] else {
         unreachable!("checked reply")

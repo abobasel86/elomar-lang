@@ -7,8 +7,10 @@ const TEST: &str = include_str!("../../../examples/login/tests/site_test.elo");
 const STYLE: &str = include_str!("../../../examples/login/public/style.css");
 const PAGE: &str = include_str!("../../../examples/login/templates/page.html");
 const FORM: &str = include_str!("../../../examples/login/templates/form.html");
+const POST: &str = include_str!("../../../examples/login/templates/post.html");
+const POST_FORM: &str = include_str!("../../../examples/login/templates/post-form.html");
 
-const MAIN: &str = r#"// موقع بحسابات: حساب جديد، ودخول، وصفحة خاصة، وخروج.
+const MAIN: &str = r#"// موقع بحسابات: حساب جديد، ودخول، وصفحة خاصة، ومنشورات، وخروج.
 //
 //   elomar run src/main.elo
 //   ثم افتح http://127.0.0.1:8080 في المتصفح.
@@ -78,6 +80,8 @@ pub(crate) fn files(name: &str) -> Vec<(&'static str, String)> {
         ("public/style.css", STYLE.to_string()),
         ("templates/page.html", PAGE.to_string()),
         ("templates/form.html", FORM.to_string()),
+        ("templates/post.html", POST.to_string()),
+        ("templates/post-form.html", POST_FORM.to_string()),
         // The database stays out of version control; the folder stays in.
         ("data/.gitignore", "*\n!.gitignore\n".to_string()),
     ]

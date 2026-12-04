@@ -40,7 +40,8 @@ label {
   color: var(--muted);
 }
 
-input {
+input,
+textarea {
   padding: 0.5rem;
   border: 1px solid var(--line);
   border-radius: 0.375rem;
@@ -60,4 +61,13 @@ button {
 
 .error {
   color: #b42318;
+}
+
+.meta {
+  color: var(--muted);
+}
+
+/* يبقي أسطر المنشور كما كتبها صاحبه. */
+.post {
+  white-space: pre-wrap;
 }

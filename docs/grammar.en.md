@@ -942,7 +942,7 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
 | `server.redirect(url)` | `HttpResponse` with status 303 and `Location` |
 | `server.form(req)` | `Map<String, String>`: the body read as an HTML form (`application/x-www-form-urlencoded`) |
 | `server.cookies(req)` | `Map<String, String>`: the cookies in the request's `cookie` header, their values percent-decoded |
-| `server.with_cookie(reply, name, value)` | `HttpResponse`: `reply` with a cookie added |
+| `server.with_cookie(reply, name, value[, life])` | `HttpResponse`: `reply` with a cookie added; `life` is a `Duration` |
 | `server.static(req, folder)` | `Option<HttpResponse>`: the file under `folder` that the request asks for (`fs` effect) |
 | `server.escape(text)` | `String`: `text` with `&`, `<`, `>`, `"` and `'` turned into HTML entities |
 | `server.render(file, values)` | `String`: the template in `file` filled from `values: Map<String, String>` (`fs` effect) |
@@ -954,7 +954,8 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
 - A runtime error inside the handler gets a 500 response, the error is printed, and the server keeps running. Response headers that contain a new line are removed (protection against header injection), and `Content-Length` is computed automatically.
 - A `HEAD` request is passed to the handler as is, and the response is sent without a body.
 - `with_cookie` (since 1.20) adds `Set-Cookie: name=value; Path=/; HttpOnly; SameSite=Lax`; the value is
-  percent-encoded (and `cookies` decodes it), and an empty value deletes the cookie (`Max-Age=0`). Several cookies can
+  percent-encoded (and `cookies` decodes it), and an empty value deletes the cookie (`Max-Age=0`). With `life` (since
+  1.28) the browser keeps it that long: `Max-Age` in whole seconds, so `720h` is `Max-Age=2592000`. Several cookies can
   be added to one reply: they are kept as lines of its `Set-Cookie` header, and each line is sent as its own header. A
   name that is not an HTTP token (a space, `=` or `;`, non-Latin letters) is runtime error `R0006`. `Secure` is added
   (since 1.23) when the request came through an HTTPS proxy, that is, its `X-Forwarded-Proto` header is `https`. Full example:

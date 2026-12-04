@@ -93,7 +93,10 @@ A login page needs three things the browser sends or keeps (since 1.20):
 - `server.with_cookie(reply, name, value)` adds a cookie to a reply. It is
   `HttpOnly` (page scripts cannot read it) and `SameSite=Lax` (other sites
   cannot send it with their forms). An empty value deletes the cookie,
-  which is how you log out.
+  which is how you log out. Without a fourth argument the browser forgets
+  the cookie when it closes; with a duration, such as
+  `server.with_cookie(reply, "session", id, 720h)`, it keeps it that long
+  (`Max-Age`, since 1.28).
 
 ```elomar
 use std.server
@@ -112,7 +115,7 @@ Together with `crypto.hash_password` (see the
 [toolbox lesson](10-toolbox.html#passwords)) and a database, that is a
 whole site with accounts. The repository has one, written all in Arabic:
 [`examples/login`](https://github.com/abobasel86/elomar-lang/tree/main/examples/login)
-signs up, logs in, shows a private page, changes a password and logs out, and its tests
+signs up, logs in, shows a private page, lets members write posts, changes a password and logs out, and its tests
 (`elomar test` in that folder) call the site with requests built in the
 test, without a network.
 
@@ -122,7 +125,7 @@ To start a site of your own from it, one command makes the project (since
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 12 passed
+elomar test                 # 16 passed
 elomar run src/main.elo     # then open http://127.0.0.1:8080
 ```
 
@@ -310,8 +313,9 @@ rate limits.
 A session cookie that never expires stays good forever if it is ever
 stolen. So `examples/login` and the `--web` site keep when each session
 began, and a session older than 30 days logs no one in; the member logs in
-again. Each new login also deletes the sessions that have ended, so the
-table does not grow:
+again. The cookie itself lasts as long (`720h`, the fourth argument of
+`server.with_cookie`). Each new login also deletes the sessions that have
+ended, so the table does not grow:
 
 ```elomar
 use std.db
@@ -349,6 +353,45 @@ password elsewhere is logged out, and this session stays.
 
 A database made by a version before 1.27 has no `at` column in `sessions`;
 `site.جهز` adds it, and the sessions that were there end.
+
+## Posts by members {#posts}
+
+The `--web` site and `examples/login` are also a small blog. A member who
+has logged in writes a post at `/new` (a title up to 100 characters and a
+text up to 10,000); it gets its own page at `/posts/1`, `/posts/2` and so
+on, the home page lists the latest 20, and each member's page lists their
+posts. Only the writer sees the delete button, and only the writer's
+request deletes it; anyone else gets `403`.
+
+Each part uses what the lessons above show: the posts are a table, the
+page of one post comes from `server.match_path("/posts/:id", req.path)`
+and `parse_int`, and it is filled from `templates/post.html`, so a title or
+text with `<script>` in it is shown, not run. The lines of a post stay as
+they were written, through `white-space: pre-wrap` in `public/style.css`.
+Deleting checks the writer in the SQL itself:
+
+```elomar
+use std.db
+
+fn delete_post(conn: Db, id: Int, name: String) -> Bool !{db} {
+    // Deletes only if `name` wrote it: one row changed, or none.
+    return match db.execute(conn, "DELETE FROM posts WHERE id = :id AND author = :name", { id: id, name: name }) {
+        Ok(1) => true
+        _ => false
+    }
+}
+
+fn main() {
+    match db.open(":memory:") {
+        Ok(conn) => {
+            db.execute(conn, "CREATE TABLE posts (id INTEGER PRIMARY KEY, author TEXT NOT NULL, title TEXT NOT NULL)")
+            db.execute(conn, "INSERT INTO posts (author, title) VALUES ('lina', 'Hello')")
+            print(delete_post(conn, 1, "omar"), delete_post(conn, 1, "lina"))    // false true
+        }
+        Err(e) => print(e.message())
+    }
+}
+```
 
 ## Publishing your site {#deploy}
 

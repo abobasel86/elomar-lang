@@ -168,3 +168,56 @@
     تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=rami&password=12345678")).status, 401)
     تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=rami&password=abcdefgh")).status, 303)
 }
+
+دالة اختبار_المنشورات() {
+    ليكن قاعدة = افتح()
+    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=%D9%84%D9%8A%D9%86%D8%A7&password=12345678")))
+    // من لم يدخل لا يكتب.
+    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/new", "", "")).status, 303)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/new", "", "title=a&body=b")).status, 303)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=&body=b")).status, 422)
+    ليكن رد = site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=%D8%A3%D9%88%D9%84+%D9%85%D9%86%D8%B4%D9%88%D8%B1&body=%D8%B3%D8%B7%D8%B1%0A%D8%B3%D8%B7%D8%B1"))
+    تأكد_تساوي(رد.status, 303)
+    تأكد_تساوي(رد.headers["Location"], "/posts/1")
+    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/posts/1", "", ""))
+    تأكد_تساوي(صفحة.status, 200)
+    تأكد(صفحة.body.contains("<h1>أول منشور</h1>"))
+    تأكد(صفحة.body.contains("سطر\nسطر"))
+    // يظهر في الرئيسية وفي صفحة كاتبه.
+    تأكد(site.عالج(قاعدة, طلب("GET", "/", "", "")).body.contains("<a href=\"/posts/1\">أول منشور</a>"))
+    تأكد(site.عالج(قاعدة, طلب("GET", "/u/لينا", "", "")).body.contains("/posts/1"))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/2", "", "")).status, 404)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/abc", "", "")).status, 404)
+}
+
+دالة اختبار_لا_يحذف_المنشور_إلا_كاتبه() {
+    ليكن قاعدة = افتح()
+    ليكن كاتب = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=sami&password=12345678")))
+    ليكن آخر = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=dana&password=12345678")))
+    site.عالج(قاعدة, طلب("POST", "/new", كاتب, "title=hi&body=there"))
+    // زر الحذف لكاتبه وحده.
+    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", كاتب, "")).body.contains("/posts/1/delete"))
+    تأكد(!site.عالج(قاعدة, طلب("GET", "/posts/1", آخر, "")).body.contains("/posts/1/delete"))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/delete", "", "")).status, 303)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/delete", آخر, "")).status, 403)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).status, 200)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/delete", كاتب, "")).status, 303)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).status, 404)
+}
+
+دالة اختبار_المنشورات_لا_تحقن_HTML() {
+    ليكن قاعدة = افتح()
+    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=eve&password=12345678")))
+    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=%3Cb%3Ex%3C%2Fb%3E&body=%3Cscript%3Ealert(1)%3C%2Fscript%3E"))
+    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body
+    تأكد(صفحة.contains("&lt;script&gt;"))
+    تأكد(!صفحة.contains("<script>"))
+    تأكد(!صفحة.contains("<b>x</b>"))
+    تأكد(!site.عالج(قاعدة, طلب("GET", "/", "", "")).body.contains("<b>x</b>"))
+}
+
+دالة اختبار_ملف_الجلسة_يبقى_30_يوما() {
+    ليكن قاعدة = افتح()
+    ليكن رد = site.عالج(قاعدة, طلب("POST", "/register", "", "name=zaid&password=12345678"))
+    تأكد(رد.headers["Set-Cookie"].contains("Max-Age=2592000"))
+}

@@ -4,6 +4,20 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- `server.with_cookie(reply, name, value, life)`: an optional fourth
+  argument, a `Duration`, sets how long the browser keeps the cookie
+  (`Max-Age`, in whole seconds). Without it the cookie is forgotten when the
+  browser closes, as before.
+- `examples/login` and `elomar new --web` are a small blog too: members
+  write posts at `/new`, each post has a page at `/posts/:id`, the home page
+  lists the latest posts and each member's page lists theirs, and only the
+  writer can delete a post. Titles and texts are escaped. The session cookie
+  now lasts 30 days, like the session. 16 tests; the web lesson explains it.
+
 ## [1.27.0] - 2026-12-04
 
 ### Added

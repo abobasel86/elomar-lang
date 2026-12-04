@@ -386,7 +386,7 @@ permission in `elomar.toml` ([lesson 7](07-data.html)).
 | `std.csv` | `csv.parse(text)` · `csv.parse_records(text)` · `csv.stringify(rows)` |
 | `std.db` | `db.open(path)` · `db.execute(conn, sql[, params])` · `db.query<T>(conn, sql[, params])` · `db.query_one<T>(conn, sql[, params])` (SQLite) |
 | `std.http` | `http.get(url)` · `http.post(url, body[, content_type])` |
-| `std.server` | `server.serve(address, handler[, max_requests])` · `server.text(status, body)` · `server.html(status, body)` · `server.json(status, value)` · `server.redirect(url)` · `server.form(req)` · `server.cookies(req)` · `server.with_cookie(reply, name, value)` · `server.static(req, folder)` · `server.escape(text)` · `server.render(file, values)` · `server.match_path(pattern, path)` |
+| `std.server` | `server.serve(address, handler[, max_requests])` · `server.text(status, body)` · `server.html(status, body)` · `server.json(status, value)` · `server.redirect(url)` · `server.form(req)` · `server.cookies(req)` · `server.with_cookie(reply, name, value[, life])` · `server.static(req, folder)` · `server.escape(text)` · `server.render(file, values)` · `server.match_path(pattern, path)` |
 | `std.regex` | `regex.is_match` · `regex.find` · `regex.find_all` · `regex.captures` · `regex.replace` · `regex.split` (pattern first, then the text) |
 | `std.encoding` | `encoding.base64_encode` · `encoding.base64_decode` · `encoding.hex_encode` · `encoding.hex_decode` · `encoding.url_encode` · `encoding.url_decode` |
 | `std.crypto` | `crypto.sha256(text)` · `crypto.hmac_sha256(key, message)` · `crypto.uuid()` · `crypto.token(bytes)` · `crypto.hash_password(password)` · `crypto.verify_password(password, stored)` |
