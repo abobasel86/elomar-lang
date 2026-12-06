@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Posts by members, and cookies that last
+## 1.28: Posts by members, and cookies that last
 
 - The `elomar new --web` site and `examples/login` are now a small blog:
   members write posts, each with its own page, and only the writer can
@@ -357,7 +357,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.27** | `--web` sites end sessions after 30 days; changing a password |
+| **1.28** | Posts by members in `--web` sites; `server.with_cookie` with a lifetime |
+| 1.27 | `--web` sites end sessions after 30 days; changing a password |
 | 1.26 | `--web` sites limit login attempts |
 | 1.25 | `server.match_path`: paths with variables; a page for each member |
 | 1.24 | `server.render`: HTML templates whose values are escaped |
