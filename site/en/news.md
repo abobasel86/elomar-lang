@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Editing posts
+## 1.30: Editing posts
 
 - In `--web` sites, members edit their own posts at `/posts/1/edit`, and
   the post shows when it was edited. Only the writer may edit. See
@@ -382,7 +382,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.29** | `server.markdown`; Markdown in posts; the lesson "A website in ten minutes" |
+| **1.30** | Members edit their own posts in `--web` sites; exercises for the web lesson |
+| 1.29 | `server.markdown`; Markdown in posts; the lesson "A website in ten minutes" |
 | 1.28 | Posts by members in `--web` sites; `server.with_cookie` with a lifetime |
 | 1.27 | `--web` sites end sessions after 30 days; changing a password |
 | 1.26 | `--web` sites limit login attempts |

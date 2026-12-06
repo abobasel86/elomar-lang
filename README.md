@@ -53,7 +53,7 @@ The model's answer is checked against `Ticket` before your code sees it, a
 failure is a value you must handle, and `"mock"` runs offline; switch to
 OpenAI or Claude in `elomar.toml` without changing the code.
 
-> **Project status: v1.29.0, stable.** Programs written for 1.0 keep working in
+> **Project status: v1.30.0, stable.** Programs written for 1.0 keep working in
 > every 1.x version: see [`docs/stability.md`](docs/stability.md).
 > A working interpreter for the language, typed AI calls (an offline **mock**
 > provider, **OpenAI** and **Anthropic Claude**), agents with MCP, a standard
@@ -450,6 +450,7 @@ cargo run --profile fuzzing -p elomar-fuzz -- --seconds 60
 34. ✅ v1.27: `--web` sites end sessions after 30 days and let members change their password.
 35. ✅ v1.28: cookie lifetimes (`server.with_cookie(..., 720h)`); posts by members in `--web` sites.
 36. ✅ v1.29: `server.markdown`: Markdown as safe HTML, for posts; a lesson that builds a website step by step.
+37. ✅ v1.30: members edit their own posts in `--web` sites; exercises for the web lesson.
 
 ## Editors
 
