@@ -7,6 +7,12 @@ other: ar/news.html
 
 # What's new
 
+## Editing posts
+
+- In `--web` sites, members edit their own posts at `/posts/1/edit`, and
+  the post shows when it was edited. Only the writer may edit. See
+  [Posts by members](08-web.html#posts).
+
 ## Web exercises in the browser
 
 - The [web lesson](08-web.html) ends with three exercises you solve on the

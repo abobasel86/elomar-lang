@@ -6,6 +6,13 @@ change the language.
 
 ## [Unreleased]
 
+### Added
+
+- Members of `examples/login` and `elomar new --web` sites edit their own
+  posts at `/posts/:id/edit`; the post's page then shows when it was
+  edited. Only the writer may edit (`403` for anyone else). Databases from
+  older versions get the new `edited` column on start (19 tests).
+
 ### Documentation
 
 - The web lesson has exercises, solved in the browser: the number in a

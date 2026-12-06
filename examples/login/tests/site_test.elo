@@ -232,3 +232,37 @@
     تأكد(صفحة.contains("<a href=\"#\">رابط</a>"))
     تأكد(!صفحة.contains("javascript:"))
 }
+
+دالة اختبار_يعدل_الكاتب_منشوره() {
+    ليكن قاعدة = افتح()
+    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=huda&password=12345678")))
+    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=old&body=first"))
+    تأكد(!site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body.contains("عُدّل"))
+    // الرابط لكاتبه، والاستمارة معبّأة بالمنشور.
+    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", جلسة, "")).body.contains("/posts/1/edit"))
+    ليكن استمارة = site.عالج(قاعدة, طلب("GET", "/posts/1/edit", جلسة, "")).body
+    تأكد(استمارة.contains("value=\"old\""))
+    تأكد(استمارة.contains(">first</textarea>"))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/edit", جلسة, "title=&body=x")).status, 422)
+    ليكن رد = site.عالج(قاعدة, طلب("POST", "/posts/1/edit", جلسة, "title=new&body=%2A%2Asecond%2A%2A"))
+    تأكد_تساوي(رد.status, 303)
+    تأكد_تساوي(رد.headers["Location"], "/posts/1")
+    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body
+    تأكد(صفحة.contains("<h1>new</h1>"))
+    تأكد(صفحة.contains("<strong>second</strong>"))
+    تأكد(صفحة.contains("عُدّل في"))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/9/edit", جلسة, "")).status, 404)
+}
+
+دالة اختبار_لا_يعدل_المنشور_إلا_كاتبه() {
+    ليكن قاعدة = افتح()
+    ليكن كاتب = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=amal&password=12345678")))
+    ليكن آخر = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=fadi&password=12345678")))
+    site.عالج(قاعدة, طلب("POST", "/new", كاتب, "title=mine&body=text"))
+    تأكد(!site.عالج(قاعدة, طلب("GET", "/posts/1", آخر, "")).body.contains("/posts/1/edit"))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/1/edit", "", "")).status, 303)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/1/edit", آخر, "")).status, 403)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/edit", "", "title=x&body=y")).status, 303)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/edit", آخر, "title=x&body=y")).status, 403)
+    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body.contains("<h1>mine</h1>"))
+}

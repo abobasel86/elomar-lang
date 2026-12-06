@@ -1,5 +1,5 @@
-<form method="post" action="/new">
+<form method="post" action="{{action}}">
   <label>العنوان <input name="title" value="{{title}}" maxlength="100" required></label>
   <label>النص (يقبل Markdown: **عريض**، *مائل*، - قائمة، [رابط](https://…)) <textarea name="body" rows="8" required>{{body}}</textarea></label>
-  <button>انشر</button>
+  <button>{{button}}</button>
 </form>

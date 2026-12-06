@@ -125,7 +125,7 @@ To start a site of your own from it, one command makes the project (since
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 17 passed
+elomar test                 # 19 passed
 elomar run src/main.elo     # then open http://127.0.0.1:8080
 ```
 
@@ -390,15 +390,19 @@ The `--web` site and `examples/login` are also a small blog. A member who
 has logged in writes a post at `/new` (a title up to 100 characters and a
 text up to 10,000); it gets its own page at `/posts/1`, `/posts/2` and so
 on, the home page lists the latest 20, and each member's page lists their
-posts. Only the writer sees the delete button, and only the writer's
-request deletes it; anyone else gets `403`.
+posts. The writer edits a post at `/posts/1/edit` (since 1.30): a form
+filled with the title and text; after saving, the post's page shows
+"edited on" and the date. Only the writer sees the edit link and the
+delete button, and only the writer's request edits or deletes the post;
+anyone else gets `403`.
 
 Each part uses what the lessons above show: the posts are a table, the
 page of one post comes from `server.match_path("/posts/:id", req.path)`
 and `parse_int`, and it is filled from `templates/post.html`, so a title
 with `<script>` in it is shown, not run. The text is Markdown, turned into
 HTML by [`server.markdown`](#markdown). Deleting checks the writer in the
-SQL itself:
+SQL itself, and so does editing
+(`UPDATE posts SET ... WHERE id = :id AND author = :name`):
 
 ```elomar
 use std.db

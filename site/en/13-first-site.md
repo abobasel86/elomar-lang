@@ -22,9 +22,9 @@ cd mysite
 elomar test
 ```
 
-`elomar test` ends with `test result: ok. 17 passed; 0 failed`: the site
+`elomar test` ends with `test result: ok. 19 passed; 0 failed`: the site
 already signs up, logs in, limits wrong passwords, ends old sessions and
-keeps posts, and its tests say so. Now start it:
+keeps and edits posts, and its tests say so. Now start it:
 
 ```bash
 elomar run src/main.elo
@@ -99,7 +99,7 @@ show the date yet:
 ---- اختبار_تاريخ_المنشور ----
 error[R0004]: assertion failed
 ...
-test result: FAILED. 17 passed; 1 failed
+test result: FAILED. 19 passed; 1 failed
 ```
 
 Now make it pass. Three small changes in `src/site.elo` and one in
@@ -133,7 +133,7 @@ Now make it pass. Three small changes in `src/site.elo` and one in
 
    (`في` means "on".)
 
-Run `elomar test` again: `18 passed; 0 failed`. Restart the site and open
+Run `elomar test` again: `20 passed; 0 failed`. Restart the site and open
 a post: the date is under the title. This is the way to change the site
 every time: a test that fails, the change, and every test passing.
 
@@ -159,7 +159,7 @@ running, the nginx line if you use nginx, and backing up `data/`.
 - The [web lesson](08-web.html) explains each part you used: forms and
   cookies, templates, paths like `/posts/:id`, limits on logins, sessions
   and posts.
-- Ideas to try, each with a test first: let a writer edit a post, show only
-  10 posts per page with links to the next ones, or add comments.
+- Ideas to try, each with a test first: show only 10 posts per page with
+  links to the next ones, or add comments.
 - Questions and ideas are welcome in the
   [issues](https://github.com/abobasel86/elomar-lang/issues).
