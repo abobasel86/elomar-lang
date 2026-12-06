@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Markdown in posts
+## 1.29: Markdown in posts
 
 - **`server.markdown(text)`** turns Markdown into HTML that is safe to put
   in a page, even when visitors wrote it. In Arabic: `خادم.ماركداون`. The
@@ -369,7 +369,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.28** | Posts by members in `--web` sites; `server.with_cookie` with a lifetime |
+| **1.29** | `server.markdown`; Markdown in posts; the lesson "A website in ten minutes" |
+| 1.28 | Posts by members in `--web` sites; `server.with_cookie` with a lifetime |
 | 1.27 | `--web` sites end sessions after 30 days; changing a password |
 | 1.26 | `--web` sites limit login attempts |
 | 1.25 | `server.match_path`: paths with variables; a page for each member |
