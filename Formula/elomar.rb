@@ -4,28 +4,28 @@
 class Elomar < Formula
   desc "Typed programming language with AI built in, in English and Arabic"
   homepage "https://abobasel86.github.io/elomar-lang/"
-  version "1.27.0"
+  version "1.28.0"
   license any_of: ["MIT", "Apache-2.0"]
 
   on_macos do
     on_arm do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.27.0/elomar-1.27.0-aarch64-apple-darwin.tar.gz"
-      sha256 "9859f2189e09fa7192b982c348d11adcd47a55fac5c9e074c8d93e3461a561b4"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.28.0/elomar-1.28.0-aarch64-apple-darwin.tar.gz"
+      sha256 "da37697f58fd00c37d201acdc02a8ce1d58ae94d3cc5b2ae4933d5876fc8605f"
     end
     on_intel do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.27.0/elomar-1.27.0-x86_64-apple-darwin.tar.gz"
-      sha256 "7359c4328b6b966879c9ead6e720817a0a63dc49376906eaceb9673ee4bd72c3"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.28.0/elomar-1.28.0-x86_64-apple-darwin.tar.gz"
+      sha256 "b272e703cfbc5dd9335138be83fa4ca067ef001f4450f24b2b7284b13bdfb247"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.27.0/elomar-1.27.0-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "53bde1b9fb523600b3372eb572763e968421431095246f216dfcfda62341cccd"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.28.0/elomar-1.28.0-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "4d4ce98ca3aa5f386d7fa9f470437e3076be4e0728b194eae4f304b13ebb745c"
     end
     on_intel do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.27.0/elomar-1.27.0-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "9c6cdea9f8db23e57c9288232dc350a68dc83d802663405b9ace98d0b748575a"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.28.0/elomar-1.28.0-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "6366926a0189354c0a43025aacd733a219ba4c42ee6c05f54270a6982048033f"
     end
   end
 
