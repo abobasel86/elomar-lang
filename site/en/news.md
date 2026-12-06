@@ -7,6 +7,13 @@ other: ar/news.html
 
 # What's new
 
+## Web exercises in the browser
+
+- The [web lesson](08-web.html) ends with three exercises you solve on the
+  page: reading a number from a path, escaping a list of names, and a post
+  as HTML. The [playground](playground.html) has a new example, **Safe web
+  pages**.
+
 ## 1.29: Markdown in posts
 
 - **`server.markdown(text)`** turns Markdown into HTML that is safe to put

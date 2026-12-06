@@ -92,6 +92,19 @@
   "output": "750: Kalila wa Dimna (fables)\n1377: The Muqaddimah (history, science)\n[\"Kalila wa Dimna\",\"The Muqaddimah\"]\ntrue\n"
  },
  {
+  "key": "web",
+  "title": {
+   "en": "Safe web pages",
+   "ar": "صفحات ويب آمنة"
+  },
+  "desc": {
+   "en": "Reading a number from a path, escaping a visitor's text, and Markdown that cannot run scripts.",
+   "ar": "قراءة رقم من المسار، وتهريب نص الزائر، وMarkdown لا يشغّل سكربتًا."
+  },
+  "code": "use std.server\n\nfn main() {\n    // A path with a variable, as a site reads /posts/42.\n    print(server.match_path(\"/posts/:id\", \"/posts/42\"))\n    // Text from a visitor goes into HTML escaped...\n    print(server.escape(\"<script>alert('hi')</script>\"))\n    // ...or as Markdown, which is just as safe.\n    print(server.markdown(\"# Hello\\n\\nSome **bold** text, a [link](https://example.com) and a [trap](javascript:alert(1)).\"))\n    let page = server.html(200, \"<p>{server.escape(\"Tom & Jerry\")}</p>\")\n    print(page.status, page.body)\n}\n",
+  "output": "Some([\"id\": \"42\"])\n&lt;script&gt;alert(&#39;hi&#39;)&lt;/script&gt;\n<h1>Hello</h1>\n<p>Some <strong>bold</strong> text, a <a href=\"https://example.com\">link</a> and a <a href=\"#\">trap</a>.</p>\n\n200 <p>Tom &amp; Jerry</p>\n"
+ },
+ {
   "key": "dates",
   "title": {
    "en": "Dates",

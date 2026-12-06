@@ -581,6 +581,122 @@
    }
   }
  ],
+ "08-web": [
+  {
+   "id": "web-post-id",
+   "mode": "function",
+   "title": {
+    "en": "The number in the path",
+    "ar": "الرقم في المسار"
+   },
+   "task": {
+    "en": "Complete `post_id`: if `path` is `/posts/` followed by a number, such as `/posts/42`, return that number; for any other path, return `-1`.",
+    "ar": "أكمل الدالة `post_id`: إن كان `path` هو `/posts/` يليه رقم، مثل `/posts/42`، فأرجع ذلك الرقم؛ ولأي مسار آخر أرجع `-1`."
+   },
+   "starter": "use std.server\n\nfn post_id(path: String) -> Int {\n    return -1\n}\n",
+   "solution": "use std.server\n\nfn post_id(path: String) -> Int {\n    return match server.match_path(\"/posts/:id\", path) {\n        Some(parts) => parts[\"id\"].parse_int().unwrap_or(-1)\n        None => -1\n    }\n}\n",
+   "cases": [
+    {
+     "expr": "post_id(\"/posts/42\")",
+     "expect": "42"
+    },
+    {
+     "expr": "post_id(\"/posts/abc\")",
+     "expect": "-1"
+    },
+    {
+     "expr": "post_id(\"/posts/42/edit\")",
+     "expect": "-1"
+    },
+    {
+     "expr": "post_id(\"/about\")",
+     "expect": "-1"
+    }
+   ],
+   "hints": {
+    "en": [
+     "`server.match_path(\"/posts/:id\", path)` gives `Some(parts)`, where `parts[\"id\"]` is the text after `/posts/`, or `None`.",
+     "`text.parse_int()` gives `Some(number)` or `None`; `.unwrap_or(-1)` turns `None` into `-1`."
+    ],
+    "ar": [
+     "`server.match_path(\"/posts/:id\", path)` تعطي `Some(parts)`، و`parts[\"id\"]` هو النص بعد `/posts/`، أو `None`.",
+     "`text.parse_int()` تعطي `Some(number)` أو `None`، و`.unwrap_or(-1)` تجعل `None` هي `-1`."
+    ]
+   }
+  },
+  {
+   "id": "web-escape-list",
+   "mode": "function",
+   "title": {
+    "en": "A safe list of names",
+    "ar": "قائمة أسماء آمنة"
+   },
+   "task": {
+    "en": "Complete `names_list`: return an HTML list, `<ul>`, with one `<li>` for each name and no spaces or new lines. The names come from visitors, so each one must be escaped: `<b>` in a name is shown, not used.",
+    "ar": "أكمل الدالة `names_list`: أرجع قائمة HTML، `<ul>`، فيها `<li>` لكل اسم، دون مسافات أو أسطر جديدة. الأسماء من الزوار، فيجب أن يُهرَّب كل اسم: `<b>` في الاسم يُعرض ولا يُستعمل."
+   },
+   "starter": "use std.server\n\nfn names_list(names: List<String>) -> String {\n    return \"<ul></ul>\"\n}\n",
+   "solution": "use std.server\n\nfn names_list(names: List<String>) -> String {\n    var html = \"<ul>\"\n    for name in names {\n        html = html + \"<li>{server.escape(name)}</li>\"\n    }\n    return html + \"</ul>\"\n}\n",
+   "cases": [
+    {
+     "expr": "names_list([\"Lina\", \"Omar\"])",
+     "expect": "<ul><li>Lina</li><li>Omar</li></ul>"
+    },
+    {
+     "expr": "names_list([\"<b>x</b>\", \"A & B\"])",
+     "expect": "<ul><li>&lt;b&gt;x&lt;/b&gt;</li><li>A &amp; B</li></ul>"
+    },
+    {
+     "expr": "names_list([])",
+     "expect": "<ul></ul>"
+    }
+   ],
+   "hints": {
+    "en": [
+     "Start with `var html = \"<ul>\"`, add to it in a `for` loop, and end with `\"</ul>\"`.",
+     "`server.escape(name)` turns `<` into `&lt;` and `&` into `&amp;`: put it inside the `<li>`."
+    ],
+    "ar": [
+     "ابدأ بـ `var html = \"<ul>\"`، وأضف إليه في حلقة `for`، واختم بـ `\"</ul>\"`.",
+     "`server.escape(name)` تجعل `<` هي `&lt;` و`&` هي `&amp;`: ضعها داخل `<li>`."
+    ]
+   }
+  },
+  {
+   "id": "web-post-html",
+   "mode": "function",
+   "title": {
+    "en": "A post as HTML",
+    "ar": "منشور بصيغة HTML"
+   },
+   "task": {
+    "en": "Complete `post_html`: return the `title` in an `<h1>`, escaped, followed by the `body` turned from Markdown into HTML. A visitor wrote both, so neither may run a script.",
+    "ar": "أكمل الدالة `post_html`: أرجع العنوان `title` في `<h1>` مهرَّبًا، يليه النص `body` محوَّلًا من Markdown إلى HTML. كتبهما زائر، فلا يجوز أن يشغّل أيٌّ منهما سكربتًا."
+   },
+   "starter": "use std.server\n\nfn post_html(title: String, body: String) -> String {\n    return \"\"\n}\n",
+   "solution": "use std.server\n\nfn post_html(title: String, body: String) -> String {\n    return \"<h1>{server.escape(title)}</h1>\" + server.markdown(body)\n}\n",
+   "cases": [
+    {
+     "expr": "post_html(\"Hello\", \"Some **bold** text\")",
+     "expect": "<h1>Hello</h1><p>Some <strong>bold</strong> text</p>"
+    },
+    {
+     "expr": "post_html(\"<i>me</i>\", \"[click](javascript:alert(1))\")",
+     "expect": "<h1>&lt;i&gt;me&lt;/i&gt;</h1><p><a href=\"#\">click</a></p>"
+    }
+   ],
+   "hints": {
+    "en": [
+     "The title is plain text: `server.escape(title)`. The body is Markdown: `server.markdown(body)`.",
+     "`server.markdown` already makes the body safe, and it ends with a new line; join the two parts with `+`."
+    ],
+    "ar": [
+     "العنوان نص عادي: `server.escape(title)`. والنص Markdown: `server.markdown(body)`.",
+     "`server.markdown` تجعل النص آمنًا من نفسها، وتنتهي بسطر جديد؛ اجمع الجزأين بـ `+`."
+    ]
+   }
+  }
+ ],
  "09-ai": [
   {
    "id": "ai-closest",

@@ -4,6 +4,15 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Documentation
+
+- The web lesson has exercises, solved in the browser: the number in a
+  path (`server.match_path`), a safe list of names (`server.escape`) and a
+  post as HTML (`server.markdown`). The playground gallery has a new
+  example, "Safe web pages".
+
 ## [1.29.0] - 2026-12-06
 
 ### Added
