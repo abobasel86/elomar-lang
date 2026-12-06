@@ -189,8 +189,63 @@ fn match_path(pattern: &str, path: &str) -> Option<Vec<(String, String)>> {
     Some(vars)
 }
 
+/// `server.markdown(text)`: Markdown as HTML that is safe to put in a page.
+/// HTML written in the text is shown as text, not used, and a link or image
+/// whose address is not `http:`, `https:`, `mailto:` or relative (such as
+/// `javascript:`) points to `#` instead.
+fn markdown(source: &str) -> String {
+    use pulldown_cmark::{CowStr, Event, Options, Parser, Tag};
+    fn safe(url: CowStr<'_>) -> CowStr<'_> {
+        let lower = url.trim().to_ascii_lowercase();
+        let scheme_end = lower.find(':');
+        let relative = match scheme_end {
+            None => true,
+            Some(i) => lower[..i].contains(['/', '?', '#']),
+        };
+        if relative
+            || ["http:", "https:", "mailto:"]
+                .iter()
+                .any(|s| lower.starts_with(s))
+        {
+            url
+        } else {
+            CowStr::Borrowed("#")
+        }
+    }
+    let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES;
+    let events = Parser::new_ext(source, options).map(|event| match event {
+        Event::Html(html) | Event::InlineHtml(html) => Event::Text(html),
+        Event::Start(Tag::Link {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => Event::Start(Tag::Link {
+            link_type,
+            dest_url: safe(dest_url),
+            title,
+            id,
+        }),
+        Event::Start(Tag::Image {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => Event::Start(Tag::Image {
+            link_type,
+            dest_url: safe(dest_url),
+            title,
+            id,
+        }),
+        other => other,
+    });
+    let mut out = String::new();
+    pulldown_cmark::html::push_html(&mut out, events);
+    out
+}
+
 /// `server.text`, `html`, `json`, `redirect`, `form`, `cookies`,
-/// `with_cookie`, `escape` and `match_path`.
+/// `with_cookie`, `escape`, `markdown` and `match_path`.
 pub(crate) fn helper(func: &str, args: &[Value], span: Span) -> Result<Value, RuntimeError> {
     let status = match args.first() {
         Some(Value::Int(n)) => *n,
@@ -215,6 +270,7 @@ pub(crate) fn helper(func: &str, args: &[Value], span: Span) -> Result<Value, Ru
         }
         "with_cookie" => return with_cookie(args, span),
         "escape" => Value::str(escape(text(&args[0]))),
+        "markdown" => Value::str(markdown(text(&args[0]))),
         "match_path" => match match_path(text(&args[0]), text(&args[1])) {
             Some(parts) => Value::some(text_map(parts)),
             None => Value::none(),

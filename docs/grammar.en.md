@@ -945,6 +945,7 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
 | `server.with_cookie(reply, name, value[, life])` | `HttpResponse`: `reply` with a cookie added; `life` is a `Duration` |
 | `server.static(req, folder)` | `Option<HttpResponse>`: the file under `folder` that the request asks for (`fs` effect) |
 | `server.escape(text)` | `String`: `text` with `&`, `<`, `>`, `"` and `'` turned into HTML entities |
+| `server.markdown(text)` | `String`: the Markdown `text` as safe HTML |
 | `server.render(file, values)` | `String`: the template in `file` filled from `values: Map<String, String>` (`fs` effect) |
 | `server.match_path(pattern, path)` | `Option<Map<String, String>>`: the variables (`:name`) of `path` if it has the shape of `pattern` |
 
@@ -968,6 +969,10 @@ listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept co
   the server sends the file itself, checking `filesystem_read` again.
 - `escape` (since 1.23) makes a text safe as an element's content or a quoted attribute value. Use it on every text
   from outside (a form, the path, the database) that goes into HTML.
+- `markdown` (since 1.29) follows CommonMark, with tables and `~~strikethrough~~`. HTML written in the text is
+  escaped, not used, and a link or image whose address is not `http:`, `https:`, `mailto:` or relative (no scheme)
+  gets the address `#`, so text from visitors cannot run scripts. The result is HTML: put it in a template with
+  `{{{name}}}`.
 - `render` (since 1.24) reads `file`, which must be inside `filesystem_read`, on every call. `{{name}}` is replaced by
   `values[name]` escaped as by `escape`, and `{{{name}}}` by the value as it is; a name is letters, digits and `_`, with
   spaces allowed around it. A `{{` not followed by a name and `}}` stays as it is. A name missing from `values`, a file

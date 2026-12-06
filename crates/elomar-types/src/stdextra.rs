@@ -388,7 +388,7 @@ impl Checker {
     }
 }
 
-pub(crate) const SERVER_FUNCTIONS: [&str; 12] = [
+pub(crate) const SERVER_FUNCTIONS: [&str; 13] = [
     "serve",
     "text",
     "html",
@@ -399,6 +399,7 @@ pub(crate) const SERVER_FUNCTIONS: [&str; 12] = [
     "with_cookie",
     "static",
     "escape",
+    "markdown",
     "render",
     "match_path",
 ];
@@ -491,7 +492,7 @@ impl Checker {
                 self.typed_args(&what, args, &[http_request_ty(), Ty::Str], span);
                 Ty::option(http_reply_ty())
             }
-            "escape" => {
+            "escape" | "markdown" => {
                 self.typed_args(&what, args, &[Ty::Str], span);
                 Ty::Str
             }

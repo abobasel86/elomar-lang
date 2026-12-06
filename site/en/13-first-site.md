@@ -22,7 +22,7 @@ cd mysite
 elomar test
 ```
 
-`elomar test` ends with `test result: ok. 16 passed; 0 failed`: the site
+`elomar test` ends with `test result: ok. 17 passed; 0 failed`: the site
 already signs up, logs in, limits wrong passwords, ends old sessions and
 keeps posts, and its tests say so. Now start it:
 
@@ -33,6 +33,8 @@ elomar run src/main.elo
 Open `http://127.0.0.1:8080` in your browser. Make an account (any name, a
 password of 8 characters or more), then follow **اكتب منشورًا** ("write a
 post"), give it a title and a few lines, and press **انشر** ("publish").
+The text can use Markdown: `**bold**`, `*italic*`, `- lists` and
+`[links](https://example.com)`.
 The post gets its own page, `/posts/1`, and shows on the home page and on
 your public page. Stop the site with `Ctrl+C` when you want; the accounts
 and posts are kept in `data/site.db`, so they are there the next time.
@@ -97,7 +99,7 @@ show the date yet:
 ---- اختبار_تاريخ_المنشور ----
 error[R0004]: assertion failed
 ...
-test result: FAILED. 16 passed; 1 failed
+test result: FAILED. 17 passed; 1 failed
 ```
 
 Now make it pass. Three small changes in `src/site.elo` and one in
@@ -116,10 +118,11 @@ Now make it pass. Three small changes in `src/site.elo` and one in
    ```
 
 3. The values given to the template get the date, written with
-   `time.format_as` (`وقت.نسق_بصيغة`):
+   `time.format_as` (`وقت.نسق_بصيغة`), after the text (which
+   `خادم.ماركداون` turns from Markdown into HTML):
 
    ```elomar
-   "body": م.body, "date": وقت.نسق_بصيغة(م.at, "YYYY-MM-DD")])
+   "body": خادم.ماركداون(م.body), "date": وقت.نسق_بصيغة(م.at, "YYYY-MM-DD")])
    ```
 
 4. And `templates/post.html` shows it after the writer's name:
@@ -130,7 +133,7 @@ Now make it pass. Three small changes in `src/site.elo` and one in
 
    (`في` means "on".)
 
-Run `elomar test` again: `17 passed; 0 failed`. Restart the site and open
+Run `elomar test` again: `18 passed; 0 failed`. Restart the site and open
 a post: the date is under the title. This is the way to change the site
 every time: a test that fails, the change, and every test passing.
 

@@ -6,6 +6,16 @@ change the language.
 
 ## [Unreleased]
 
+### Added
+
+- **`server.markdown(text)`** (Arabic: `خادم.ماركداون`): Markdown as HTML
+  that is safe to put in a page. HTML written in the text is shown as text,
+  and links and images whose address is not `http:`, `https:`, `mailto:` or
+  relative point to `#`. Headings, emphasis, lists, links, quotes, code,
+  tables and strikethrough.
+- The posts of `examples/login` and `elomar new --web` are Markdown, shown
+  with `server.markdown` (17 tests).
+
 ### Documentation
 
 - A new lesson, "A website in ten minutes" (`13-first-site`), in English and

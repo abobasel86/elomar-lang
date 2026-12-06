@@ -1,0 +1,13 @@
+// Markdown as safe HTML: the same text in both engines.
+استخدم قياسي.خادم
+
+دالة main() {
+    اطبع(خادم.ماركداون("# عنوان\n\nنص **عريض** و*مائل* و`شيفرة`."))
+    اطبع(server.markdown("- أول\n- ثاني\n\n1. واحد\n2. اثنان"))
+    اطبع(server.markdown("> اقتباس\n\n[رابط](https://example.com) و[داخلي](/posts/1) و~~محذوف~~"))
+    // HTML المكتوب يُعرض نصًا، والروابط الخطرة تصير #.
+    اطبع(server.markdown("<script>alert(1)</script>\n\nنص <b>هنا</b>"))
+    اطبع(server.markdown("[اضغط](javascript:alert(1)) و![صورة](JavaScript:x) و[بريد](mailto:a@b.c)"))
+    اطبع(server.markdown("```\nlet x = 1 < 2\n```"))
+    اطبع(server.markdown("[a](javascript&#58;alert(1)) <javascript:alert(1)> [b](data:text/html,x) [c](#top) <img src=x onerror=alert(1)>"))
+}

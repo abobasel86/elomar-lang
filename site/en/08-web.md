@@ -125,7 +125,7 @@ To start a site of your own from it, one command makes the project (since
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 16 passed
+elomar test                 # 17 passed
 elomar run src/main.elo     # then open http://127.0.0.1:8080
 ```
 
@@ -232,6 +232,35 @@ request, without restarting the site. In Arabic it is `خادم.قالب`. The
 `--web` site and `examples/login` keep their pages in `templates/`.
 
 {% endraw %}
+## Markdown {#markdown}
+
+`server.markdown(text)` (Arabic: `خادم.ماركداون`, since 1.29) turns
+Markdown into HTML you can put in a page: headings (`#`), **bold**
+(`**bold**`), *italic*, lists, links, quotes (`>`), code, tables and
+~~strikethrough~~. It is made for text that visitors write, so it is safe
+like a template's {% raw %}`{{value}}`{% endraw %}: HTML written in the text is
+shown as text, and a link or image whose address is not `http:`, `https:`,
+`mailto:` or a path on your site (`javascript:`, for example) points to `#`.
+
+```elomar
+use std.server
+
+fn main() {
+    print(server.markdown("# Hello\n\nSome **bold** text and a [link](https://example.com)."))
+    print(server.markdown("Hi <script>alert(1)</script> and [click](javascript:alert(1))"))
+}
+```
+
+```text
+<h1>Hello</h1>
+<p>Some <strong>bold</strong> text and a <a href="https://example.com">link</a>.</p>
+
+<p>Hi &lt;script&gt;alert(1)&lt;/script&gt; and <a href="#">click</a></p>
+```
+
+Put the result in a template with three braces, {% raw %}`{{{body}}}`{% endraw %},
+because it is HTML already.
+
 ## Paths with variables {#paths}
 
 A page for each post or each member has the variable in its path:
@@ -366,10 +395,10 @@ request deletes it; anyone else gets `403`.
 
 Each part uses what the lessons above show: the posts are a table, the
 page of one post comes from `server.match_path("/posts/:id", req.path)`
-and `parse_int`, and it is filled from `templates/post.html`, so a title or
-text with `<script>` in it is shown, not run. The lines of a post stay as
-they were written, through `white-space: pre-wrap` in `public/style.css`.
-Deleting checks the writer in the SQL itself:
+and `parse_int`, and it is filled from `templates/post.html`, so a title
+with `<script>` in it is shown, not run. The text is Markdown, turned into
+HTML by [`server.markdown`](#markdown). Deleting checks the writer in the
+SQL itself:
 
 ```elomar
 use std.db

@@ -7,6 +7,12 @@ other: ar/news.html
 
 # What's new
 
+## Markdown in posts
+
+- **`server.markdown(text)`** turns Markdown into HTML that is safe to put
+  in a page, even when visitors wrote it. In Arabic: `خادم.ماركداون`. The
+  posts of `--web` sites use it. See [Markdown](08-web.html#markdown).
+
 ## A new lesson: a website in ten minutes
 
 - [A website in ten minutes](13-first-site.html) builds a site with accounts

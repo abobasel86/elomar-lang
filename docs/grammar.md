@@ -929,6 +929,7 @@ listen = ["127.0.0.1:8080"]     # منع افتراضي؛ "0.0.0.0:8080" للا�
 | `server.with_cookie(reply, name, value[, life])` | `HttpResponse`: الرد `reply` مضافًا إليه ملف ارتباط؛ و`life` مدة `Duration` |
 | `server.static(req, folder)` | `Option<HttpResponse>`: الملف الذي يطلبه الطلب داخل `folder` (أثر `fs`) |
 | `server.escape(text)` | `String`: النص `text` بعد تحويل `&` و`<` و`>` و`"` و`'` إلى ما يقابلها في HTML |
+| `server.markdown(text)` | `String`: نص Markdown `text` بصيغة HTML آمنة |
 | `server.render(file, values)` | `String`: القالب في `file` مملوءًا من `values: Map<String, String>` (أثر `fs`) |
 | `server.match_path(pattern, path)` | `Option<Map<String, String>>`: متغيرات `path` (`:name`) إن كان على شكل `pattern` |
 
@@ -950,6 +951,9 @@ listen = ["127.0.0.1:8080"]     # منع افتراضي؛ "0.0.0.0:8080" للا�
   آخر (صورة) يكون `body` فيه فارغًا ويرسل الخادم الملف نفسه بعد أن يفحص `filesystem_read` مرة أخرى.
 - `escape` (منذ 1.23) تجعل النص آمنًا محتوى لعنصر أو قيمة خاصية بين علامتي تنصيص. استعملها مع كل نص من الخارج (نموذج أو
   مسار أو قاعدة بيانات) يدخل HTML.
+- `markdown` (منذ 1.29) تتبع CommonMark، مع الجداول و`~~المشطوب~~`. وHTML المكتوب في النص يُهرَّب ولا يُستعمل، والرابط أو
+  الصورة التي عنوانها ليس `http:` ولا `https:` ولا `mailto:` ولا نسبيًا (بلا مخطط) يصير عنوانها `#`، فلا يشغّل نص الزوار
+  سكربتًا. والناتج HTML، فضعه في القالب بـ `{{{name}}}`.
 - `render` (منذ 1.24) تقرأ `file`، ويجب أن يكون داخل `filesystem_read`، في كل استدعاء. وتُستبدل `{{name}}` بـ`values[name]`
   مهرَّبة كما في `escape`، و`{{{name}}}` بالقيمة كما هي؛ والاسم حروف وأرقام و`_`، وتُسمح المسافات حوله. و`{{` التي لا
   يتبعها اسم و`}}` تبقى كما هي. والاسم الغائب عن `values`، والملف خارج `filesystem_read`، والملف الذي تتعذر قراءته خطأ

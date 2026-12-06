@@ -221,3 +221,14 @@
     ليكن رد = site.عالج(قاعدة, طلب("POST", "/register", "", "name=zaid&password=12345678"))
     تأكد(رد.headers["Set-Cookie"].contains("Max-Age=2592000"))
 }
+
+دالة اختبار_المنشور_بماركداون() {
+    ليكن قاعدة = افتح()
+    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=noor&password=12345678")))
+    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=md&body=%2A%2A%D8%B9%D8%B1%D9%8A%D8%B6%2A%2A%0A%0A%5B%D8%B1%D8%A7%D8%A8%D8%B7%5D%28javascript%3Aalert%281%29%29"))
+    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body
+    تأكد(صفحة.contains("<strong>عريض</strong>"))
+    // الروابط الخطرة لا تصل إلى الصفحة.
+    تأكد(صفحة.contains("<a href=\"#\">رابط</a>"))
+    تأكد(!صفحة.contains("javascript:"))
+}

@@ -114,7 +114,7 @@ fn main() {
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 16 passed
+elomar test                 # 17 passed
 elomar run src/main.elo     # ثم افتح http://127.0.0.1:8080
 ```
 
@@ -204,6 +204,31 @@ elomar run src/main.elo     # ثم افتح http://127.0.0.1:8080
 و`examples/login` صفحاتهما في `templates/`.
 
 {% endraw %}
+## Markdown {#markdown}
+
+`server.markdown(text)` (وبالعربية `خادم.ماركداون`، منذ 1.29) تحوّل Markdown إلى HTML تضعه في الصفحة: العناوين (`#`)،
+والعريض (`**عريض**`)، والمائل، والقوائم، والروابط، والاقتباس (`>`)، والشيفرة، والجداول، والمشطوب. وهي مصنوعة للنص الذي
+يكتبه الزوار، فهي آمنة كـ {% raw %}`{{value}}`{% endraw %} في القالب: HTML المكتوب في النص يُعرض نصًا، والرابط أو الصورة
+التي عنوانها ليس `http:` ولا `https:` ولا `mailto:` ولا مسارًا في موقعك (`javascript:` مثلًا) تشير إلى `#`.
+
+```elomar
+استخدم قياسي.خادم
+
+دالة رئيسية() {
+    اطبع(خادم.ماركداون("# أهلًا\n\nنص **عريض** و[رابط](https://example.com)."))
+    اطبع(خادم.ماركداون("مرحبًا <script>alert(1)</script> و[اضغط](javascript:alert(1))"))
+}
+```
+
+```text
+<h1>أهلًا</h1>
+<p>نص <strong>عريض</strong> و<a href="https://example.com">رابط</a>.</p>
+
+<p>مرحبًا &lt;script&gt;alert(1)&lt;/script&gt; و<a href="#">اضغط</a></p>
+```
+
+وضع الناتج في القالب بثلاثة أقواس، {% raw %}`{{{body}}}`{% endraw %}، لأنه HTML جاهز.
+
 ## مسارات فيها متغيرات {#paths}
 
 صفحة لكل منشور أو لكل عضو يكون المتغير في مسارها: `/posts/42` و`/u/لينا`. و`server.match_path(pattern, path)` (بالعربية
@@ -319,8 +344,8 @@ elomar run src/main.elo     # ثم افتح http://127.0.0.1:8080
 ولا يرى زر الحذف إلا الكاتب، ولا يحذف المنشورَ إلا طلبُه؛ وغيره يأخذ `403`.
 
 وكل جزء مما في الأقسام السابقة: المنشورات جدول، وصفحة المنشور من `server.match_path("/posts/:id", req.path)` و`parse_int`،
-ويملؤها `templates/post.html`، فالعنوان أو النص الذي فيه `<script>` يُعرض ولا يُشغَّل. وتبقى أسطر المنشور كما كُتبت
-بـ`white-space: pre-wrap` في `public/style.css`. والحذف يتحقق من الكاتب في SQL نفسها:
+ويملؤها `templates/post.html`، فالعنوان الذي فيه `<script>` يُعرض ولا يُشغَّل. والنص Markdown، يحوّله
+[`server.markdown`](#markdown) إلى HTML. والحذف يتحقق من الكاتب في SQL نفسها:
 
 ```elomar
 استخدم قياسي.بيانات
