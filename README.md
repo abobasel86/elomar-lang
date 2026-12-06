@@ -221,9 +221,9 @@ invalid answers and rate limits simulated by the mock.
 
 ## Learn
 
-The **[tutorial](https://abobasel86.github.io/elomar-lang/)** has twelve short
+The **[tutorial](https://abobasel86.github.io/elomar-lang/)** has thirteen short
 lessons in English and Arabic, from a first program to web servers, AI and
-using every processor core, and a reference page with every function and
+using every processor core, a website with accounts and posts built step by step, and a reference page with every function and
 method.
 Most lessons end with exercises you solve in the browser: press **Check**
 and your answer is tested on several cases, with hints and the solution

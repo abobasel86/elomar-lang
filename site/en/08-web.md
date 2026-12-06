@@ -135,6 +135,7 @@ what it needs: listening on `127.0.0.1:8080`, reading `public/` (its
 stylesheet) and `templates/`, and writing in `data/`, where the accounts
 are kept (`data/site.db`), so they stay after you stop the site. Change the
 pages in `templates/` and `src/site.elo` and keep `elomar test` passing.
+[A website in ten minutes](13-first-site.html) walks through it step by step.
 
 ## Stylesheets and images {#static}
 

@@ -4,6 +4,15 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Documentation
+
+- A new lesson, "A website in ten minutes" (`13-first-site`), in English and
+  Arabic: `elomar new --web`, changing a template and the stylesheet,
+  adding the date of each post with a test written first, and publishing
+  behind HTTPS.
+
 ## [1.28.0] - 2026-12-06
 
 ### Added

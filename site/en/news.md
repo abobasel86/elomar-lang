@@ -7,6 +7,12 @@ other: ar/news.html
 
 # What's new
 
+## A new lesson: a website in ten minutes
+
+- [A website in ten minutes](13-first-site.html) builds a site with accounts
+  and posts step by step: make it, change its look, add the date of each
+  post with a test first, and put it on the internet.
+
 ## 1.28: Posts by members, and cookies that last
 
 - The `elomar new --web` site and `examples/login` are now a small blog:

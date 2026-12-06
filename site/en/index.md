@@ -6,7 +6,7 @@ lang: en
 
 # The Elomar-Lang tutorial
 
-Twelve short lessons. Each one has programs you can copy into a file and run
+Thirteen short lessons. Each one has programs you can copy into a file and run
 with `elomar run`. No programming experience is needed for the first five.
 Most lessons end with exercises you solve right on the page: write your
 answer, press **Check**, and see whether it works.
