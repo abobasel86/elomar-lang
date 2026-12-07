@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Pages of posts
+## 1.31: Pages of posts
 
 - In `--web` sites, the home page and each member's page show 10 posts at a
   time, with links to newer and older ones, so no post is out of reach. See
@@ -388,7 +388,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.30** | Members edit their own posts in `--web` sites; exercises for the web lesson |
+| **1.31** | Posts in pages of 10 in `--web` sites |
+| 1.30 | Members edit their own posts in `--web` sites; exercises for the web lesson |
 | 1.29 | `server.markdown`; Markdown in posts; the lesson "A website in ten minutes" |
 | 1.28 | Posts by members in `--web` sites; `server.with_cookie` with a lifetime |
 | 1.27 | `--web` sites end sessions after 30 days; changing a password |
