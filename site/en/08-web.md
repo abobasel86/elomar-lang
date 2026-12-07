@@ -125,7 +125,7 @@ To start a site of your own from it, one command makes the project (since
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 20 passed
+elomar test                 # 21 passed
 elomar run src/main.elo     # then open http://127.0.0.1:8080
 ```
 
@@ -428,6 +428,34 @@ fn main() {
         }
         Err(e) => print(e.message())
     }
+}
+```
+
+## A feed of posts {#feed}
+
+Since 1.32 a `--web` site has an [Atom](https://www.rfc-editor.org/rfc/rfc4287)
+feed at `/feed.xml` with the latest 20 posts. Readers follow it in a feed
+reader (Thunderbird, for one) and hear of every new post. The head of
+every page points to it:
+`<link rel="alternate" type="application/atom+xml" href="/feed.xml">`.
+
+The feed is XML text sent with its type, `application/atom+xml`, in a
+response the site builds itself. Three things are worth a look:
+
+- **Every value is escaped** with `server.escape`, so a title like
+  `A & <b>` does not break the file. The post's HTML from `server.markdown`
+  is escaped once more inside `<content type="html">`, as Atom asks.
+- **Links are absolute**, since a feed reader does not know your site's
+  address: they are built from the `host` header, with `https` when the
+  `x-forwarded-proto` header says so (an HTTPS proxy sets it,
+  [as in publishing](#deploy)).
+- **Times are in RFC 3339**, written by `time.format_as`:
+
+```elomar
+use std.time
+
+fn main() {
+    print(time.format_as(time.make(2026, 12, 7, 10, 30), "YYYY-MM-DDTHH:mm:ssZ"))    // 2026-12-07T10:30:00Z
 }
 ```
 

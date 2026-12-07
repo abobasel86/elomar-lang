@@ -114,7 +114,7 @@ fn main() {
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 20 passed
+elomar test                 # 21 passed
 elomar run src/main.elo     # ثم افتح http://127.0.0.1:8080
 ```
 
@@ -372,6 +372,28 @@ elomar run src/main.elo     # ثم افتح http://127.0.0.1:8080
         }
         فشل(خ) => اطبع(خ.الرسالة())
     }
+}
+```
+
+## خلاصة المنشورات {#feed}
+
+ومنذ 1.32 في موقع `--web` خلاصة [Atom](https://www.rfc-editor.org/rfc/rfc4287) على `/feed.xml` فيها أحدث 20 منشورًا، يتابعها
+القرّاء في برامج الخلاصات (مثل Thunderbird) فيعرفون بكل منشور جديد. وفي رأس كل صفحة سطر يدل عليها:
+`<link rel="alternate" type="application/atom+xml" href="/feed.xml">`.
+
+والخلاصة نص XML يُرسل بنوعه، `application/atom+xml`، في رد تبنيه بنفسك. وفيها ثلاثة أشياء تستحق الانتباه:
+
+- **كل قيمة تُهرَّب** بـ `server.escape`، فالعنوان `A & <b>` لا يكسر الملف. ونص المنشور HTML من `server.markdown` يُهرَّب
+  مرة أخرى داخل `<content type="html">`، كما يطلب Atom.
+- **الروابط كاملة**، فبرنامج القارئ لا يعرف عنوان موقعك: تُبنى من ترويسة `host`، وبـ `https` إن قالت ترويسة
+  `x-forwarded-proto` ذلك (يضعها وكيل HTTPS، [كما في النشر](#deploy)).
+- **الأوقات بصيغة RFC 3339**، ويكتبها `time.format_as` (بالعربية `وقت.نسق_بصيغة`):
+
+```elomar
+استخدم قياسي.وقت
+
+دالة main() {
+    اطبع(وقت.نسق_بصيغة(وقت.اصنع(2026, 12, 7, 10, 30), "YYYY-MM-DDTHH:mm:ssZ"))    // 2026-12-07T10:30:00Z
 }
 ```
 

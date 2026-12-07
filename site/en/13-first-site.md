@@ -22,7 +22,7 @@ cd mysite
 elomar test
 ```
 
-`elomar test` ends with `test result: ok. 20 passed; 0 failed`: the site
+`elomar test` ends with `test result: ok. 21 passed; 0 failed`: the site
 already signs up, logs in, limits wrong passwords, ends old sessions and
 keeps and edits posts, and its tests say so. Now start it:
 
@@ -99,7 +99,7 @@ show the date yet:
 ---- اختبار_تاريخ_المنشور ----
 error[R0004]: assertion failed
 ...
-test result: FAILED. 20 passed; 1 failed
+test result: FAILED. 21 passed; 1 failed
 ```
 
 Now make it pass. Three small changes in `src/site.elo` and one in
@@ -133,7 +133,7 @@ Now make it pass. Three small changes in `src/site.elo` and one in
 
    (`في` means "on".)
 
-Run `elomar test` again: `21 passed; 0 failed`. Restart the site and open
+Run `elomar test` again: `22 passed; 0 failed`. Restart the site and open
 a post: the date is under the title. This is the way to change the site
 every time: a test that fails, the change, and every test passing.
 

@@ -4,6 +4,15 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- `examples/login` and `elomar new --web` sites have an Atom feed of the
+  latest 20 posts at `/feed.xml`, linked from the head of every page.
+  Titles, names and the posts' HTML are escaped, and links are absolute,
+  from the `host` and `x-forwarded-proto` headers (21 tests).
+
 ## [1.31.0] - 2026-12-07
 
 ### Added

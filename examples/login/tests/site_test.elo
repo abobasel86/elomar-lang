@@ -301,3 +301,28 @@
     تأكد(عضو.contains(">p1</a>"))
     تأكد(عضو.contains("href=\"/u/rana?page=2\""))
 }
+
+دالة اختبار_خلاصة_المنشورات() {
+    ليكن قاعدة = افتح()
+    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=%3Cmay%3E&password=12345678")))
+    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=first&body=one"))
+    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=A+%26+%3Cb%3E&body=%2A%2Atwo%2A%2A"))
+    ليكن خلاصة = site.عالج(قاعدة, { الطريقة: "GET", المسار: "/feed.xml", الاستعلام: [:], الترويسات: ["host": "example.com", "x-forwarded-proto": "https"], المحتوى: "" })
+    تأكد_تساوي(خلاصة.status, 200)
+    تأكد(خلاصة.headers["Content-Type"].starts_with("application/atom+xml"))
+    ليكن xml = خلاصة.body
+    تأكد(xml.starts_with("<?xml version=\"1.0\" encoding=\"utf-8\"?>"))
+    تأكد(xml.contains("<feed xmlns=\"http://www.w3.org/2005/Atom\">"))
+    تأكد(xml.contains("<link rel=\"self\" href=\"https://example.com/feed.xml\"/>"))
+    // الأحدث أولًا، والروابط كاملة.
+    تأكد(xml.index_of("/posts/2").unwrap_or(-1) < xml.index_of("/posts/1").unwrap_or(-1))
+    تأكد(xml.contains("<id>https://example.com/posts/1</id>"))
+    // كل شيء مهرَّب: العنوان والاسم والنص (HTML داخل XML).
+    تأكد(xml.contains("<title>A &amp; &lt;b&gt;</title>"))
+    تأكد(xml.contains("<name>&lt;may&gt;</name>"))
+    تأكد(xml.contains("&lt;strong&gt;two&lt;/strong&gt;"))
+    تأكد(!xml.contains("<b>"))
+    تأكد(!xml.contains("<strong>"))
+    // وفي رأس كل صفحة رابط لها.
+    تأكد(site.عالج(قاعدة, طلب("GET", "/", "", "")).body.contains("href=\"/feed.xml\""))
+}

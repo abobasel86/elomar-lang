@@ -7,6 +7,11 @@ other: ar/news.html
 
 # What's new
 
+## A feed of posts
+
+- `--web` sites have an Atom feed at `/feed.xml`, so readers follow new
+  posts in a feed reader. See [A feed of posts](08-web.html#feed).
+
 ## 1.31: Pages of posts
 
 - In `--web` sites, the home page and each member's page show 10 posts at a
