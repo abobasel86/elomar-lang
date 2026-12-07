@@ -4,6 +4,15 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- The home page and member pages of `examples/login` and `elomar new --web`
+  sites show 10 posts at a time, with "newer" and "older" links
+  (`/?page=2`); a page number that is not a positive number shows the first
+  page (20 tests).
+
 ## [1.30.0] - 2026-12-07
 
 ### Added

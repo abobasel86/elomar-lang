@@ -7,6 +7,12 @@ other: ar/news.html
 
 # What's new
 
+## Pages of posts
+
+- In `--web` sites, the home page and each member's page show 10 posts at a
+  time, with links to newer and older ones, so no post is out of reach. See
+  [Posts by members](08-web.html#posts).
+
 ## 1.30: Editing posts
 
 - In `--web` sites, members edit their own posts at `/posts/1/edit`, and
