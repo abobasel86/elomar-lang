@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## A feed of posts
+## 1.32: A feed of posts
 
 - `--web` sites have an Atom feed at `/feed.xml`, so readers follow new
   posts in a feed reader. See [A feed of posts](08-web.html#feed).
@@ -393,7 +393,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.31** | Posts in pages of 10 in `--web` sites |
+| **1.32** | An Atom feed of posts (`/feed.xml`) in `--web` sites |
+| 1.31 | Posts in pages of 10 in `--web` sites |
 | 1.30 | Members edit their own posts in `--web` sites; exercises for the web lesson |
 | 1.29 | `server.markdown`; Markdown in posts; the lesson "A website in ten minutes" |
 | 1.28 | Posts by members in `--web` sites; `server.with_cookie` with a lifetime |
