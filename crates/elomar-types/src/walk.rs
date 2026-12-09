@@ -98,7 +98,9 @@ pub(crate) fn exprs(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
                 exprs(v, f);
             }
         }
-        ExprKind::Match { scrutinee, arms } => {
+        ExprKind::Match {
+            scrutinee, arms, ..
+        } => {
             exprs(scrutinee, f);
             for arm in arms {
                 match &mut arm.body {

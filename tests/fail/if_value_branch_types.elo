@@ -1,0 +1,5 @@
+// expect: E2001
+fn main() {
+    let x = if true { 1 } else { "one" }
+    print(x)
+}

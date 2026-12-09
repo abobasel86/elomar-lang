@@ -145,8 +145,13 @@ impl Checker {
             }
             StmtKind::Block(b) => self.check_block(b),
             StmtKind::Expr(e) => {
-                if let ExprKind::Match { scrutinee, arms } = &mut e.kind {
-                    self.check_match(scrutinee, arms, e.span, None, false);
+                if let ExprKind::Match {
+                    scrutinee,
+                    arms,
+                    from_if,
+                } = &mut e.kind
+                {
+                    self.check_match(scrutinee, arms, e.span, None, false, *from_if);
                     return;
                 }
                 let ty = self.check_expr(e, None);
@@ -594,8 +599,13 @@ impl Checker {
                     }
                 }
             }
-            ExprKind::Match { scrutinee, arms } => {
-                self.check_match(scrutinee, arms, span, hint_resolved.as_ref(), true)
+            ExprKind::Match {
+                scrutinee,
+                arms,
+                from_if,
+            } => {
+                let from_if = *from_if;
+                self.check_match(scrutinee, arms, span, hint_resolved.as_ref(), true, from_if)
             }
         }
     }
@@ -1527,8 +1537,15 @@ impl Checker {
         span: Span,
         hint: Option<&Ty>,
         value_needed: bool,
+        from_if: bool,
     ) -> Ty {
-        let st = self.check_expr(scrutinee, None);
+        // An `if` used as a value: its condition is checked as any `if`'s.
+        let st = if from_if {
+            self.check_condition(scrutinee);
+            Ty::Bool
+        } else {
+            self.check_expr(scrutinee, None)
+        };
         let result = value_needed.then(|| hint.cloned().unwrap_or_else(|| self.subst.fresh()));
         for arm in arms.iter_mut() {
             self.push_scope();
@@ -1540,8 +1557,14 @@ impl Checker {
                         self.check_expr_against(e, &r);
                     }
                     None => {
-                        if let ExprKind::Match { scrutinee, arms } = &mut e.kind {
-                            self.check_match(scrutinee, arms, e.span, None, false);
+                        if let ExprKind::Match {
+                            scrutinee,
+                            arms,
+                            from_if,
+                        } = &mut e.kind
+                        {
+                            let from_if = *from_if;
+                            self.check_match(scrutinee, arms, e.span, None, false, from_if);
                         } else {
                             self.check_expr(e, None);
                         }
@@ -1552,8 +1575,25 @@ impl Checker {
                     if let Some(r) = &result
                         && !block_diverges(b)
                     {
-                        let r = r.clone();
-                        self.expect_ty(&r, &Ty::Unit, b.span);
+                        if from_if {
+                            self.push(
+                                Diagnostic::error(
+                                    "E2001",
+                                    b.span,
+                                    Text::new(
+                                        "a branch of an `if` used as a value must be one expression, `{ value }`",
+                                        "فرع `if` المستخدمة كقيمة يجب أن يكون تعبيرًا واحدًا، `{ value }`",
+                                    ),
+                                )
+                                .with_hint(Text::new(
+                                    "compute the value before the `if` with `let`, or end the branch with `return`",
+                                    "احسب القيمة قبل `if` بـ `let`، أو اختم الفرع بـ `return`",
+                                )),
+                            );
+                        } else {
+                            let r = r.clone();
+                            self.expect_ty(&r, &Ty::Unit, b.span);
+                        }
                     }
                 }
             }

@@ -1191,7 +1191,9 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                     captured: Rc::new(captured),
                 }))
             }
-            ExprKind::Match { scrutinee, arms } => {
+            ExprKind::Match {
+                scrutinee, arms, ..
+            } => {
                 let v = self.eval(scrutinee)?;
                 for arm in arms {
                     let mut bindings = Vec::new();

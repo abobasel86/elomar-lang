@@ -25,6 +25,18 @@ fn main() {
 Conditions must be `Bool`. Combine them with `&&` (and), `||` (or) and `!`
 (not).
 
+Where a value is expected, `if ... else ...` gives one (since 1.35): each
+branch is one value in braces, and `else` is required.
+
+```elomar
+fn main() {
+    let age = 20
+    let group = if age >= 18 { "adult" } else { "minor" }
+    print(group)
+    print(if age % 2 == 0 { "even" } else { "odd" })
+}
+```
+
 ## match: choosing between many cases
 
 ```elomar
@@ -40,8 +52,8 @@ fn main() {
 ```
 
 `_` matches anything else. A `match` must cover every case; the checker
-tells you when one is missing. Use `match` on a `Bool` to choose between two
-values:
+tells you when one is missing. A `match` on a `Bool` chooses between two
+values too, as `if ... else ...` does:
 
 ```elomar
 fn main() {

@@ -376,6 +376,9 @@ pub enum ExprKind {
     Match {
         scrutinee: Box<Expr>,
         arms: Vec<MatchArm>,
+        /// Written as `if c { a } else { b }` where a value is expected (since
+        /// 1.35): the arms are `true` and `false`. Only messages differ.
+        from_if: bool,
     },
     /// `await future`
     Await(Box<Expr>),

@@ -210,7 +210,9 @@ primary     = INT | FLOAT | DURATION | STRING | "true" | "false" | IDENT
             | "[" , ( ":" | expr , ":" , expr , { "," , expr , ":" , expr } , [ "," ] ) , "]"
             | "{" , [ field , { ( "," | NEWLINE ) , field } ] , "}"
             | "match" , expr , "{" , { arm , ( "," | SEP ) } , "}"
+            | if_expr
             | lambda ;
+if_expr     = "if" , expr , block , "else" , ( block | if_expr ) ;   (* since 1.35 *)
 lambda      = ( "||" | "|" , [ lparam , { "," , lparam } ] , "|" ) , ( block | expr ) ;
 lparam      = IDENT , [ ":" , type ] ;
 field       = IDENT , [ ":" , expr ] ;           (* { name } is shorthand for { name: name } *)
@@ -222,7 +224,7 @@ pattern     = "_" | IDENT | IDENT , "(" , pattern , ")"
 
 - A statement that ends with `}` needs no separator after it.
 - In **statement position**, `{` starts a block. In **expression position**, it starts a record. A `match` arm or a lambda body that starts with `{` is a block. To return a record, write `( { ... } )`.
-- `if` is a statement, not an expression. To choose between two values, use `match` on a `Bool`.
+- At the start of a statement, `if` is a statement, as before. Where a value is expected (since 1.35), `if c { a } else { b }` is an expression: `let kind = if n % 2 == 0 { "even" } else { "odd" }`. It means `match c { true => a, false => b }`, so both branches have one type (`E2001`) and the condition must be a `Bool` (`E2003`). `else` is required (`E0102`), and `else if` chains. A branch is one expression in braces; a branch with statements must end with `return`, `break` or `continue`, like a block arm of a `match`.
 
 ---
 
@@ -1381,7 +1383,7 @@ Every message is available in Arabic and English (`elomar --lang ar ...` or `ELO
 | `E0006` | Invalid number suffix (allowed: `ms`, `s`, `m` and `h` after an integer) |
 | `E0007` | Unclosed `{` inside a string, or an empty `{}` (for a literal brace write `\{`) |
 | `E0101` | Unexpected token (expected such-and-such) |
-| `E0102` | Expected an expression |
+| `E0102` | Expected an expression; an `if` used as a value without `else` |
 | `E0103` | Feature not supported (type arguments for a non-generic function, `all` or `timeout` as a value) |
 | `E0104` | Invalid assignment target |
 | `E0105` | `var` at file level |

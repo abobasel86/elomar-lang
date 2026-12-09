@@ -4,6 +4,19 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- **`if ... else ...` as a value**: where a value is expected,
+  `let kind = if n % 2 == 0 { "even" } else { "odd" }` (Arabic:
+  `إذا ... وإلا ...`). It means a `match` on the condition, so both branches
+  have one type and the condition is a `Bool`; `else` is required
+  (`E0102`), and `else if` chains. A branch is one expression in braces, or
+  a block that ends with `return`, `break` or `continue`. At the start of
+  a statement, `if` is a statement as before, so every program keeps its
+  meaning.
+
 ## [1.34.0] - 2026-12-09
 
 ### Added

@@ -7,6 +7,13 @@ other: ar/news.html
 
 # What's new
 
+## `if ... else ...` gives a value
+
+- Where a value is expected, `if` now gives one:
+  `let kind = if n % 2 == 0 { "even" } else { "odd" }`, and in Arabic
+  `ليكن نوعه = إذا ع % 2 == 0 { "زوجي" } وإلا { "فردي" }`. `else` is
+  required, and `else if` chains. See [if and else](03-control.html).
+
 ## 1.34: Posting limits
 
 - In `--web` sites, each member may write 5 posts and 20 comments an hour,

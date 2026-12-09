@@ -186,7 +186,9 @@ fn each_expr<'p, F: FnMut(&'p Expr) + ?Sized>(e: &'p Expr, f: &mut F) {
                 each_expr(v, f);
             }
         }
-        ExprKind::Match { scrutinee, arms } => {
+        ExprKind::Match {
+            scrutinee, arms, ..
+        } => {
             each_expr(scrutinee, f);
             for arm in arms {
                 match &arm.body {

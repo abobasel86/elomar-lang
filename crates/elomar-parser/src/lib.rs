@@ -1019,6 +1019,84 @@ impl Parser {
 
     // ----- expressions -----------------------------------------------------
 
+    /// `if c { a } else { b }` where a value is expected (since 1.35). It
+    /// becomes `match c { true => a, false => b }`, so it is checked and run
+    /// as a `match`: both branches have one type. A branch that is one
+    /// expression gives its value; a branch with statements must end
+    /// (`return`, `break`, `continue`), as a block arm of a `match` must.
+    /// `else if` chains; `else` is required.
+    fn if_expr(&mut self) -> PResult<Expr> {
+        let start = self.expect(TokenKind::If)?;
+        let cond = self.expr()?;
+        let then = self.block()?;
+        if !self.eat(&TokenKind::Else) {
+            return Err(Diagnostic::error(
+                "E0102",
+                start.to(self.prev_span()),
+                Text::new(
+                    "an `if` used as a value needs an `else`",
+                    "`if` المستخدمة كقيمة تحتاج إلى `else`",
+                ),
+            )
+            .with_hint(Text::new(
+                "add `else { ... }` with the value when the condition is false",
+                "أضف `else { ... }` بالقيمة حين يكون الشرط خاطئًا",
+            )));
+        }
+        let otherwise = if self.at(&TokenKind::If) {
+            ArmBody::Expr(self.if_expr()?)
+        } else {
+            Self::branch(self.block()?)
+        };
+        let then_span = then.span;
+        let else_span = match &otherwise {
+            ArmBody::Expr(e) => e.span,
+            ArmBody::Block(b) => b.span,
+        };
+        let arm = |value: bool, body: ArmBody, span: Span| MatchArm {
+            pattern: Pattern {
+                kind: PatternKind::Bool(value),
+                span,
+            },
+            body,
+            span,
+        };
+        Ok(Expr {
+            kind: ExprKind::Match {
+                scrutinee: Box::new(cond),
+                arms: vec![
+                    arm(true, Self::branch(then), then_span),
+                    arm(false, otherwise, else_span),
+                ],
+                from_if: true,
+            },
+            span: start.to(self.prev_span()),
+        })
+    }
+
+    /// A branch of an `if` expression: `{ value }` gives the value; any other
+    /// block stays a block.
+    fn branch(block: Block) -> ArmBody {
+        if let [
+            Stmt {
+                kind: StmtKind::Expr(_),
+                ..
+            },
+        ] = block.stmts.as_slice()
+        {
+            let mut stmts = block.stmts;
+            if let Some(Stmt {
+                kind: StmtKind::Expr(e),
+                ..
+            }) = stmts.pop()
+            {
+                return ArmBody::Expr(e);
+            }
+            unreachable!("checked above");
+        }
+        ArmBody::Block(block)
+    }
+
     /// Parses the `{expr}` parts of an interpolated string token.
     fn interpolation(&mut self, span: Span, parts: Vec<StrPart>) -> Vec<InterpPart> {
         let mut out = Vec::new();
@@ -1319,20 +1397,7 @@ impl Parser {
                     span,
                 });
             }
-            TokenKind::If => {
-                return Err(Diagnostic::error(
-                    "E0102",
-                    span,
-                    Text::new(
-                        "`if` is a statement and cannot be used as a value",
-                        "`if` جملة ولا يمكن استخدامها كقيمة",
-                    ),
-                )
-                .with_hint(Text::new(
-                    "use `match` on a `Bool` to choose between two values",
-                    "استخدم `match` على قيمة `Bool` للاختيار بين قيمتين",
-                )));
-            }
+            TokenKind::If => return self.if_expr(),
             _ => {
                 return Err(Diagnostic::error(
                     "E0102",
@@ -1496,6 +1561,7 @@ impl Parser {
             kind: ExprKind::Match {
                 scrutinee: Box::new(scrutinee),
                 arms,
+                from_if: false,
             },
             span: start.to(end),
         })
@@ -1797,7 +1863,9 @@ mod tests {
             }
             ExprKind::Field { target, name } => format!("(. {} {})", sexp(target), name.name),
             ExprKind::Index { target, index } => format!("([] {} {})", sexp(target), sexp(index)),
-            ExprKind::Match { scrutinee, arms } => {
+            ExprKind::Match {
+                scrutinee, arms, ..
+            } => {
                 format!("(match {} {})", sexp(scrutinee), arms.len())
             }
             ExprKind::Duration(ms) => format!("{ms}ms"),
@@ -1857,6 +1925,34 @@ mod tests {
         assert_eq!(sexp(&first_expr("7 div 2 % 3")), "(% (div 7 2) 3)");
         assert_eq!(sexp(&first_expr("0..n + 1")), "(.. 0 (+ n 1))");
         assert_eq!(sexp(&first_expr("a < b == c > d")), "(== (< a b) (> c d))");
+    }
+
+    #[test]
+    fn if_as_a_value() {
+        // A `match` on the condition, with a `true` and a `false` arm.
+        let stmts = main_stmts("fn main() {\nlet x = if a { 1 } else if b { 2 } else { 3 }\n}");
+        let StmtKind::Let { value, .. } = &stmts[0].kind else {
+            panic!("expected let");
+        };
+        let ExprKind::Match { arms, from_if, .. } = &value.kind else {
+            panic!("expected match, got {value:?}");
+        };
+        assert!(*from_if);
+        assert_eq!(arms.len(), 2);
+        assert_eq!(arms[0].pattern.kind, PatternKind::Bool(true));
+        let ArmBody::Expr(chained) = &arms[1].body else {
+            panic!("expected the `else if` as an expression");
+        };
+        assert!(matches!(
+            chained.kind,
+            ExprKind::Match { from_if: true, .. }
+        ));
+        // `else` is required.
+        let (_, diags) = parse("fn main() {\nlet x = if a { 1 }\n}");
+        assert_eq!(diags[0].code, "E0102");
+        // At the start of a statement, `if` stays a statement.
+        let stmts = main_stmts("fn main() {\nif a { f() }\n}");
+        assert!(matches!(stmts[0].kind, StmtKind::If { .. }));
     }
 
     #[test]

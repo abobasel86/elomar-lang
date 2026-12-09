@@ -564,7 +564,9 @@ fn compile_lambda<'p>(
 /// the tree walker reads its value before running `e`.
 fn may_assign(e: &Expr) -> bool {
     match &e.kind {
-        ExprKind::Match { scrutinee, arms } => {
+        ExprKind::Match {
+            scrutinee, arms, ..
+        } => {
             may_assign(scrutinee)
                 || arms.iter().any(|a| match &a.body {
                     ArmBody::Block(_) => true,
@@ -1166,7 +1168,9 @@ impl<'p> Compiler<'p, '_> {
                     index.span,
                 );
             }
-            ExprKind::Match { scrutinee, arms } => {
+            ExprKind::Match {
+                scrutinee, arms, ..
+            } => {
                 let src = self.operand(scrutinee)?;
                 let mut ends = Vec::new();
                 for arm in arms {

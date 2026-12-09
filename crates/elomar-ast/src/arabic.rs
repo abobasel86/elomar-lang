@@ -1073,7 +1073,9 @@ impl Resolver {
                 self.expr(target);
                 self.expr(index);
             }
-            ExprKind::Match { scrutinee, arms } => {
+            ExprKind::Match {
+                scrutinee, arms, ..
+            } => {
                 self.expr(scrutinee);
                 for arm in arms {
                     self.push();

@@ -1,0 +1,39 @@
+// `if ... else ...` as a value (since 1.35).
+
+fn sign(n: Int) -> String {
+    return if n > 0 { "positive" } else if n < 0 { "negative" } else { "zero" }
+}
+
+fn first_times_ten(xs: List<Int>) -> Int {
+    // A branch that returns does not need a value.
+    let v = if xs.is_empty() { return -1 } else { xs[0] }
+    return v * 10
+}
+
+fn main() {
+    let x = 7
+    print(if x % 2 == 0 { "even" } else { "odd" })
+    print(sign(-3), sign(0), sign(4))
+    print(first_times_ten([]), first_times_ten([5]))
+    var total = 0
+    for i in 0..5 {
+        total += if i > 2 { 10 } else { 1 }
+    }
+    print(total)
+    print("{if x > 5 { "big" } else { "small" }}")
+    let r = { size: if x > 5 { 2 } else { 1 } }
+    print(r.size)
+    let label = if x > 3 {
+        "more than three"
+    } else {
+        "three or less"
+    }
+    print(label)
+    let f = |n: Int| if n < 0 { -n } else { n }
+    print([-2, 3].map(f))
+    let o: Option<Int> = if x > 0 { Some(x) } else { None }
+    print(o)
+    if x > 3 {
+        print("as a statement, as before")
+    }
+}

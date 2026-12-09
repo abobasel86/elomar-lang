@@ -637,6 +637,26 @@ mod tests {
     }
 
     #[test]
+    fn if_as_a_value() {
+        assert_eq!(
+            fmt("let k=if x>2{\"big\"}else if x<0{\"neg\"}else{\"small\"}
+let n = if ok {
+1
+} else {
+2
+}
+"),
+            "let k = if x > 2 { \"big\" } else if x < 0 { \"neg\" } else { \"small\" }
+let n = if ok {
+    1
+} else {
+    2
+}
+"
+        );
+    }
+
+    #[test]
     fn records_lists_maps_and_ranges() {
         assert_eq!(
             fmt(
