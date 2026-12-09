@@ -125,7 +125,7 @@ To start a site of your own from it, one command makes the project (since
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 22 passed
+elomar test                 # 23 passed
 elomar run src/main.elo     # then open http://127.0.0.1:8080
 ```
 
@@ -446,6 +446,28 @@ DELETE FROM comments WHERE id = :id
 ```
 
 Deleting a post deletes its comments too.
+
+### Posting limits {#limits}
+
+Since 1.34 each member may write 5 posts and 20 comments an hour, just as
+[logins are limited](#attempts), so one account cannot flood the site.
+More gets `429` with the form as they wrote it, to send a little later.
+The count comes from the same tables, since every post and comment keeps
+its time in the `at` column, and the numbers are constants at the top of
+`src/site.elo` (`حد_المنشورات` and `حد_التعليقات`) for you to change.
+
+To change the status of a response you already have, change its field; a
+field of a variable may be changed:
+
+```elomar
+use std.server
+
+fn main() {
+    var resp = server.html(200, "<p>Too many, try again soon.</p>")
+    resp.status = 429
+    print(resp.status)    // 429
+}
+```
 
 ## A feed of posts {#feed}
 

@@ -4,6 +4,15 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- Members of `examples/login` and `elomar new --web` sites may write 5
+  posts and 20 comments an hour; more gets `429`, with the form as they
+  wrote it. The limits are constants at the top of `src/site.elo`
+  (23 tests).
+
 ## [1.33.0] - 2026-12-09
 
 ### Added

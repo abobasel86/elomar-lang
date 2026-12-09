@@ -7,6 +7,12 @@ other: ar/news.html
 
 # What's new
 
+## Posting limits
+
+- In `--web` sites, each member may write 5 posts and 20 comments an hour,
+  so one account cannot flood the site. See
+  [Posting limits](08-web.html#limits).
+
 ## 1.33: Comments
 
 - In `--web` sites, members comment under posts; the comment's writer or

@@ -19,7 +19,7 @@ cd mysite
 elomar test
 ```
 
-ينتهي `elomar test` بـ `test result: ok. 22 passed; 0 failed`: فالموقع من أول لحظة يسجّل الأعضاء ويُدخلهم، ويحدّ كلمات المرور
+ينتهي `elomar test` بـ `test result: ok. 23 passed; 0 failed`: فالموقع من أول لحظة يسجّل الأعضاء ويُدخلهم، ويحدّ كلمات المرور
 الخاطئة، وينهي الجلسات القديمة، ويحفظ المنشورات ويعدّلها، واختباراته تشهد بذلك. والآن شغّله:
 
 ```bash
@@ -85,7 +85,7 @@ elomar run src/main.elo
 ---- اختبار_تاريخ_المنشور ----
 error[R0004]: assertion failed
 ...
-test result: FAILED. 22 passed; 1 failed
+test result: FAILED. 23 passed; 1 failed
 ```
 
 والآن اجعله ينجح. ثلاثة تغييرات صغيرة في `src/site.elo` وواحد في `templates/post.html`:
@@ -115,7 +115,7 @@ test result: FAILED. 22 passed; 1 failed
    {% raw %}{{author}}</a> في {{date}}</p>{% endraw %}
    ```
 
-شغّل `elomar test` مرة أخرى: `23 passed; 0 failed`. أعد تشغيل الموقع وافتح منشورًا: التاريخ تحت العنوان. وهكذا تغيّر الموقع
+شغّل `elomar test` مرة أخرى: `24 passed; 0 failed`. أعد تشغيل الموقع وافتح منشورًا: التاريخ تحت العنوان. وهكذا تغيّر الموقع
 كل مرة: اختبار يفشل، ثم التغيير، ثم كل الاختبارات ناجحة.
 
 ## 5. انشره على الإنترنت
