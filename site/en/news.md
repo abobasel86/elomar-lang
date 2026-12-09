@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Posting limits
+## 1.34: Posting limits
 
 - In `--web` sites, each member may write 5 posts and 20 comments an hour,
   so one account cannot flood the site. See
@@ -404,7 +404,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.33** | Comments on posts in `--web` sites |
+| **1.34** | Posting limits in `--web` sites: 5 posts and 20 comments an hour |
+| 1.33 | Comments on posts in `--web` sites |
 | 1.32 | An Atom feed of posts (`/feed.xml`) in `--web` sites |
 | 1.31 | Posts in pages of 10 in `--web` sites |
 | 1.30 | Members edit their own posts in `--web` sites; exercises for the web lesson |
