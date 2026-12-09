@@ -7,6 +7,11 @@ other: ar/news.html
 
 # What's new
 
+## Comments
+
+- In `--web` sites, members comment under posts; the comment's writer or
+  the post's writer may delete it. See [Comments](08-web.html#comments).
+
 ## 1.32: A feed of posts
 
 - `--web` sites have an Atom feed at `/feed.xml`, so readers follow new

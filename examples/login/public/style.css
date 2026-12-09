@@ -78,6 +78,21 @@ button {
   border-radius: 0.375rem;
 }
 
+.comment {
+  padding: 0.25rem 0.75rem;
+  margin-block: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: #fff;
+  white-space: pre-line;
+}
+
+.comment form {
+  padding: 0;
+  border: 0;
+  white-space: normal;
+}
+
 .post blockquote {
   margin-inline: 0;
   padding-inline-start: 1rem;

@@ -114,7 +114,7 @@ fn main() {
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 21 passed
+elomar test                 # 22 passed
 elomar run src/main.elo     # ثم افتح http://127.0.0.1:8080
 ```
 
@@ -374,6 +374,19 @@ elomar run src/main.elo     # ثم افتح http://127.0.0.1:8080
     }
 }
 ```
+
+### التعليقات {#comments}
+
+ومنذ 1.33 يعلّق الأعضاء تحت كل منشور (حتى 2000 حرف)، ومن لم يدخل يقرأ التعليقات ويرى رابطًا للدخول. والتعليق نص عادي
+يُهرَّب بـ `server.escape`، لا Markdown، وأسطره تبقى بـ `white-space: pre-line` في `style.css`. ويحذف التعليقَ كاتبُه أو
+كاتبُ المنشور الذي تحته، وفي SQL نفسها:
+
+```sql
+DELETE FROM comments WHERE id = :id
+  AND (author = :name OR post IN (SELECT id FROM posts WHERE author = :name))
+```
+
+وحذف المنشور يحذف تعليقاته معه.
 
 ## خلاصة المنشورات {#feed}
 

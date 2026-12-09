@@ -16,6 +16,7 @@
 //   ونص المنشور Markdown، يحوّله `خادم.ماركداون` إلى HTML آمن.
 // - تعرض الرئيسية وصفحة كل عضو 10 منشورات في الصفحة، والأقدم في ?page=2 وما بعدها.
 // - أحدث 20 منشورًا في خلاصة Atom على /feed.xml، يتابعها القرّاء في برامج الخلاصات.
+// - يعلّق الأعضاء تحت كل منشور، ويحذف التعليقَ كاتبُه أو كاتب المنشور.
 استخدم قياسي.خادم
 استخدم قياسي.بيانات
 استخدم قياسي.تشفير
@@ -37,11 +38,13 @@
 نوع مقال = { title: نص, author: نص, body: نص }
 /// منشور في خلاصة Atom.
 نوع مدخل = { id: صحيح, title: نص, author: نص, body: نص, at: صحيح, edited: صحيح }
-/// منشور في استمارة التعديل.
+/// تعليق تحت منشور.
+نوع تعليق = { id: صحيح, author: نص, body: نص }
+/// منشور في استمارة التعديل، أو تحت تعليق جديد.
 نوع مسودة = { title: نص, author: نص, body: نص }
 
 عام دالة جهز(قاعدة: قاعدة_بيانات) -> نتيجة<صحيح, خطأ_بيانات> !{بيانات} {
-    ليكن جاهز = بيانات.شغل(قاعدة, "CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS failures (name TEXT NOT NULL, at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY, author TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, edited INTEGER NOT NULL DEFAULT 0)")
+    ليكن جاهز = بيانات.شغل(قاعدة, "CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS failures (name TEXT NOT NULL, at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY, author TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, edited INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, post INTEGER NOT NULL, author TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)")
     // في قواعد ما قبل 1.27 ليس لجدول sessions عمود at، فيُضاف هنا وتنتهي جلساتها
     // القديمة. وإن كان العمود موجودًا فشل الأمر، ولا بأس.
     بيانات.شغل(قاعدة, "ALTER TABLE sessions ADD COLUMN at INTEGER NOT NULL DEFAULT 0")
@@ -72,6 +75,14 @@
     إذا طلب.الطريقة == "POST" {
         طابق خادم.طابق_مسار("/posts/:id/edit", طلب.المسار) {
             قيمة(أجزاء) => أرجع عدل_منشورا(قاعدة, طلب, أجزاء["id"])
+            لاشيء => {}
+        }
+        طابق خادم.طابق_مسار("/posts/:id/comments", طلب.المسار) {
+            قيمة(أجزاء) => أرجع علق(قاعدة, طلب, أجزاء["id"])
+            لاشيء => {}
+        }
+        طابق خادم.طابق_مسار("/comments/:id/delete", طلب.المسار) {
+            قيمة(أجزاء) => أرجع احذف_تعليقا(قاعدة, طلب, أجزاء["id"])
             لاشيء => {}
         }
         طابق خادم.طابق_مسار("/posts/:id/delete", طلب.المسار) {
@@ -345,10 +356,74 @@
     إذا عدل > 0 {
         محتوى = محتوى + "<p class=\"meta\">عُدّل في {وقت.نسق_بصيغة(عدل, "YYYY-MM-DD")}</p>"
     }
-    إذا المستخدم(قاعدة, طلب) == قيمة(م.author) {
+    ليكن قارئ = المستخدم(قاعدة, طلب)
+    إذا قارئ == قيمة(م.author) {
         محتوى = محتوى + "<p><a href=\"/posts/{id}/edit\">عدّل المنشور</a></p><form method=\"post\" action=\"/posts/{id}/delete\"><button>احذف المنشور</button></form>"
     }
-    أرجع صفحة_كاملة(م.title, محتوى)
+    أرجع صفحة_كاملة(م.title, محتوى + التعليقات(قاعدة, id, م.author, قارئ, ""))
+}
+
+/// تعليقات المنشور، كلٌّ باسم كاتبه، ونصها نص عادي مهرَّب (أسطره تبقى). وزر الحذف
+/// لكاتب التعليق ولكاتب المنشور. واستمارة التعليق لمن دخل، وفوقها `رسالة` إن وُجدت.
+دالة التعليقات(قاعدة: قاعدة_بيانات, id: صحيح, كاتب_المنشور: نص, قارئ: اختياري<نص>, رسالة: نص) -> نص {
+    ليكن تعليقات = طابق بيانات.استعلم<تعليق>(قاعدة, "SELECT id, author, body FROM comments WHERE post = :post ORDER BY id", { post: id }) {
+        نجاح(ت) => ت
+        فشل(_) => []
+    }
+    متغير html = "<section class=\"comments\"><h2>التعليقات ({تعليقات.طول})</h2>"
+    لكل ت في تعليقات {
+        html = html + "<div class=\"comment\"><p class=\"meta\"><a href=\"/u/{ترميز.ترميز_رابط(ت.author)}\">{خادم.آمن(ت.author)}</a></p><p>{خادم.آمن(ت.body)}</p>"
+        إذا قارئ == قيمة(ت.author) || قارئ == قيمة(كاتب_المنشور) {
+            html = html + "<form method=\"post\" action=\"/comments/{ت.id}/delete\"><button>احذف التعليق</button></form>"
+        }
+        html = html + "</div>"
+    }
+    طابق قارئ {
+        قيمة(_) => {
+            إذا !رسالة.فارغ() {
+                html = html + "<p class=\"error\">{رسالة}</p>"
+            }
+            html = html + "<form method=\"post\" action=\"/posts/{id}/comments\"><label>تعليقك <textarea name=\"body\" rows=\"3\" maxlength=\"2000\" required></textarea></label><button>علّق</button></form>"
+        }
+        لاشيء => {
+            html = html + "<p><a href=\"/login\">ادخل</a> لتعلّق.</p>"
+        }
+    }
+    أرجع html + "</section>"
+}
+
+/// يضيف تعليق العضو (من 1 إلى 2000 حرف) تحت المنشور، ثم يعود إلى المنشور.
+دالة علق(قاعدة: قاعدة_بيانات, طلب: طلب_ويب, رقم: نص) -> رد_ويب {
+    ليكن اسم = طابق المستخدم(قاعدة, طلب) {
+        قيمة(ا) => ا
+        لاشيء => أرجع خادم.حول("/login")
+    }
+    ليكن id = رقم.حلل_صحيح().القيمة_أو(0)
+    ليكن م = طابق بيانات.استعلم_واحدا<مسودة>(قاعدة, "SELECT title, author, body FROM posts WHERE id = :id", { id: id }) {
+        نجاح(قيمة(م)) => م
+        _ => أرجع خادم.صفحة(404, "<p>لا يوجد منشور هنا</p>")
+    }
+    ليكن نصه = خادم.نموذج(طلب).اجلب_أو("body", "").شذب()
+    إذا نصه.فارغ() || نصه.طول > 2000 {
+        ليكن رد = صفحة_كاملة(م.title, التعليقات(قاعدة, id, م.author, قيمة(اسم), "اكتب تعليقًا حتى 2000 حرف."))
+        أرجع { الحالة: 422, الترويسات: رد.الترويسات, المحتوى: رد.المحتوى }
+    }
+    بيانات.شغل(قاعدة, "INSERT INTO comments (post, author, body, at) VALUES (:post, :author, :body, :now)", { post: id, author: اسم, body: نصه, now: وقت.الآن() })
+    أرجع خادم.حول("/posts/{id}")
+}
+
+/// يحذف التعليقَ كاتبُه أو كاتبُ المنشور الذي تحته؛ ولغيرهما 403.
+دالة احذف_تعليقا(قاعدة: قاعدة_بيانات, طلب: طلب_ويب, رقم: نص) -> رد_ويب {
+    ليكن اسم = طابق المستخدم(قاعدة, طلب) {
+        قيمة(ا) => ا
+        لاشيء => أرجع خادم.حول("/login")
+    }
+    ليكن id = رقم.حلل_صحيح().القيمة_أو(0)
+    ليكن منشور = بيانات.استعلم_واحدا<صحيح>(قاعدة, "SELECT post FROM comments WHERE id = :id", { id: id }).القيمة_أو(لاشيء).القيمة_أو(0)
+    أرجع طابق بيانات.شغل(قاعدة, "DELETE FROM comments WHERE id = :id AND (author = :name OR post IN (SELECT id FROM posts WHERE author = :name))", { id: id, name: اسم }) {
+        نجاح(1) => خادم.حول("/posts/{منشور}")
+        _ => خادم.صفحة(403, "<p>لا تستطيع حذف هذا التعليق</p>")
+    }
 }
 
 /// استمارة التعديل، معبّأة بالمنشور. لكاتبه وحده؛ ولغيره 403.
@@ -432,10 +507,16 @@
         لاشيء => أرجع خادم.حول("/login")
     }
     ليكن id = رقم.حلل_صحيح().القيمة_أو(0)
-    أرجع طابق بيانات.شغل(قاعدة, "DELETE FROM posts WHERE id = :id AND author = :name", { id: id, name: اسم }) {
-        نجاح(1) => خادم.حول("/")
-        _ => خادم.صفحة(403, "<p>لا تستطيع حذف هذا المنشور</p>")
+    ليكن حذف = طابق بيانات.شغل(قاعدة, "DELETE FROM posts WHERE id = :id AND author = :name", { id: id, name: اسم }) {
+        نجاح(1) => صح
+        _ => خطأ
     }
+    إذا !حذف {
+        أرجع خادم.صفحة(403, "<p>لا تستطيع حذف هذا المنشور</p>")
+    }
+    // وتُحذف تعليقاته معه.
+    بيانات.شغل(قاعدة, "DELETE FROM comments WHERE post = :id", { id: id })
+    أرجع خادم.حول("/")
 }
 
 دالة الكلمة_مرة_أخرى(حالة: صحيح, رسالة: نص) -> رد_ويب {

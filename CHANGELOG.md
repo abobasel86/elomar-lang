@@ -4,6 +4,15 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- Members of `examples/login` and `elomar new --web` sites comment under
+  posts, as plain text that is escaped. The comment's writer or the post's
+  writer may delete it (`403` for anyone else), and deleting a post
+  deletes its comments (22 tests).
+
 ## [1.32.0] - 2026-12-07
 
 ### Added

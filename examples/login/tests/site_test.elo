@@ -326,3 +326,38 @@
     // وفي رأس كل صفحة رابط لها.
     تأكد(site.عالج(قاعدة, طلب("GET", "/", "", "")).body.contains("href=\"/feed.xml\""))
 }
+
+دالة اختبار_التعليقات() {
+    ليكن قاعدة = افتح()
+    ليكن كاتب = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=salma&password=12345678")))
+    ليكن قارئ = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=%3Ckhalid%3E&password=12345678")))
+    ليكن ثالث = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=nada&password=12345678")))
+    site.عالج(قاعدة, طلب("POST", "/new", كاتب, "title=hi&body=there"))
+    // من لم يدخل يقرأ ولا يعلّق.
+    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body.contains("التعليقات (0)"))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/comments", "", "body=x")).status, 303)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/comments", قارئ, "body=")).status, 422)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/9/comments", قارئ, "body=x")).status, 404)
+    ليكن رد = site.عالج(قاعدة, طلب("POST", "/posts/1/comments", قارئ, "body=%3Cscript%3Ealert(1)%3C%2Fscript%3E"))
+    تأكد_تساوي(رد.status, 303)
+    تأكد_تساوي(رد.headers["Location"], "/posts/1")
+    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body
+    تأكد(صفحة.contains("التعليقات (1)"))
+    تأكد(صفحة.contains("&lt;script&gt;alert(1)&lt;/script&gt;"))
+    تأكد(صفحة.contains("&lt;khalid&gt;"))
+    تأكد(!صفحة.contains("<script>"))
+    // زر الحذف لكاتب التعليق ولكاتب المنشور، لا لغيرهما.
+    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", قارئ, "")).body.contains("/comments/1/delete"))
+    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", كاتب, "")).body.contains("/comments/1/delete"))
+    تأكد(!site.عالج(قاعدة, طلب("GET", "/posts/1", ثالث, "")).body.contains("/comments/1/delete"))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/comments/1/delete", ثالث, "")).status, 403)
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/comments/1/delete", كاتب, "")).status, 303)
+    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body.contains("التعليقات (0)"))
+    // وصاحب التعليق يحذفه، وحذف المنشور يحذف تعليقاته.
+    // (SQLite يعيد الرقم 1 بعد حذف التعليق الوحيد.)
+    site.عالج(قاعدة, طلب("POST", "/posts/1/comments", ثالث, "body=two"))
+    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/comments/1/delete", ثالث, "")).status, 303)
+    site.عالج(قاعدة, طلب("POST", "/posts/1/comments", ثالث, "body=three"))
+    site.عالج(قاعدة, طلب("POST", "/posts/1/delete", كاتب, ""))
+    تأكد_تساوي(بيانات.استعلم_واحدا<صحيح>(قاعدة, "SELECT COUNT(*) FROM comments"), نجاح(قيمة(0)))
+}

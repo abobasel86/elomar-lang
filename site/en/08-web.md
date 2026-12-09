@@ -125,7 +125,7 @@ To start a site of your own from it, one command makes the project (since
 ```bash
 elomar new mysite --web
 cd mysite
-elomar test                 # 21 passed
+elomar test                 # 22 passed
 elomar run src/main.elo     # then open http://127.0.0.1:8080
 ```
 
@@ -430,6 +430,22 @@ fn main() {
     }
 }
 ```
+
+### Comments {#comments}
+
+Since 1.33 members comment under every post (up to 2,000 characters);
+visitors who have not logged in read the comments and see a link to log
+in. A comment is plain text escaped with `server.escape`, not Markdown,
+and its lines are kept by `white-space: pre-line` in `style.css`. The
+comment's writer or the post's writer deletes it, checked in the SQL
+itself:
+
+```sql
+DELETE FROM comments WHERE id = :id
+  AND (author = :name OR post IN (SELECT id FROM posts WHERE author = :name))
+```
+
+Deleting a post deletes its comments too.
 
 ## A feed of posts {#feed}
 
