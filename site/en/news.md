@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Comments
+## 1.33: Comments
 
 - In `--web` sites, members comment under posts; the comment's writer or
   the post's writer may delete it. See [Comments](08-web.html#comments).
@@ -398,7 +398,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.32** | An Atom feed of posts (`/feed.xml`) in `--web` sites |
+| **1.33** | Comments on posts in `--web` sites |
+| 1.32 | An Atom feed of posts (`/feed.xml`) in `--web` sites |
 | 1.31 | Posts in pages of 10 in `--web` sites |
 | 1.30 | Members edit their own posts in `--web` sites; exercises for the web lesson |
 | 1.29 | `server.markdown`; Markdown in posts; the lesson "A website in ten minutes" |
