@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## `if ... else ...` gives a value
+## 1.35: `if ... else ...` gives a value
 
 - Where a value is expected, `if` now gives one:
   `let kind = if n % 2 == 0 { "even" } else { "odd" }`, and in Arabic
@@ -411,7 +411,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.34** | Posting limits in `--web` sites: 5 posts and 20 comments an hour |
+| **1.35** | `if ... else ...` gives a value |
+| 1.34 | Posting limits in `--web` sites: 5 posts and 20 comments an hour |
 | 1.33 | Comments on posts in `--web` sites |
 | 1.32 | An Atom feed of posts (`/feed.xml`) in `--web` sites |
 | 1.31 | Posts in pages of 10 in `--web` sites |
