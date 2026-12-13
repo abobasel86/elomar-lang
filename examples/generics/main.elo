@@ -10,9 +10,10 @@ enum Tree<T> {
 fn insert(t: Tree<Int>, x: Int) -> Tree<Int> {
     return match t {
         Tree.Leaf => Tree.Node(Tree.Leaf, x, Tree.Leaf)
-        Tree.Node(l, v, r) => match x < v {
-            true => Tree.Node(insert(l, x), v, r)
-            false => Tree.Node(l, v, insert(r, x))
+        Tree.Node(l, v, r) => if x < v {
+            Tree.Node(insert(l, x), v, r)
+        } else {
+            Tree.Node(l, v, insert(r, x))
         }
     }
 }

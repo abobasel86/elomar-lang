@@ -94,10 +94,7 @@ A function that can fail returns `Result<T, E>`: `Ok(value)` or
 ```elomar
 fn parse_age(text: String) -> Result<Int, String> {
     return match text.parse_int() {
-        Some(n) => match n >= 0 {
-            true => Ok(n)
-            false => Err("age cannot be negative")
-        }
+        Some(n) => if n >= 0 { Ok(n) } else { Err("age cannot be negative") }
         None => Err("'{text}' is not a number")
     }
 }

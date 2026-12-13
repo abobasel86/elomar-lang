@@ -93,10 +93,7 @@ fn main() {
 ```elomar
 fn parse_age(text: String) -> Result<Int, String> {
     return match text.parse_int() {
-        Some(n) => match n >= 0 {
-            true => Ok(n)
-            false => Err("العمر لا يكون سالبًا")
-        }
+        Some(n) => if n >= 0 { Ok(n) } else { Err("العمر لا يكون سالبًا") }
         None => Err("'{text}' ليس عددًا")
     }
 }

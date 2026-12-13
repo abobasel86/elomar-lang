@@ -6,13 +6,7 @@ type طالب = {
 }
 
 fn التقدير(الدرجة: Int) -> String {
-    return match الدرجة >= 90 {
-        true => "ممتاز"
-        false => match الدرجة >= 75 {
-            true => "جيد جدًا"
-            false => "مقبول"
-        }
-    }
+    return if الدرجة >= 90 { "ممتاز" } else if الدرجة >= 75 { "جيد جدًا" } else { "مقبول" }
 }
 
 fn main() {

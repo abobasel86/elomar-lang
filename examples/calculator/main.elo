@@ -7,10 +7,7 @@ fn apply(op: String, a: Float, b: Float) -> Result<Float, String> {
         "+" => Ok(a + b)
         "-" => Ok(a - b)
         "*" => Ok(a * b)
-        "/" => match b == 0 {
-            true => Err("cannot divide by zero")
-            false => Ok(a / b)
-        }
+        "/" => if b == 0 { Err("cannot divide by zero") } else { Ok(a / b) }
         _ => Err("unknown operation " + op)
     }
 }

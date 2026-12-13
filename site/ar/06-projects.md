@@ -33,10 +33,7 @@ school/
 ```elomar
 // src/grading.elo
 pub fn level(grade: Int) -> String {
-    return match grade >= 90 {
-        true => "ممتاز"
-        false => "استمر"
-    }
+    return if grade >= 90 { "ممتاز" } else { "استمر" }
 }
 ```
 

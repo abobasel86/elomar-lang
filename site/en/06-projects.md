@@ -34,10 +34,7 @@ other files:
 ```elomar
 // src/grading.elo
 pub fn level(grade: Int) -> String {
-    return match grade >= 90 {
-        true => "excellent"
-        false => "keep going"
-    }
+    return if grade >= 90 { "excellent" } else { "keep going" }
 }
 ```
 
