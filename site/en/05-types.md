@@ -21,10 +21,17 @@ fn describe(s: Student) -> String {
 fn main() {
     let lina: Student = { name: "Lina", grade: 91 }
     print(describe(lina))
-    let better = { name: lina.name, grade: lina.grade + 5 }
-    print(better)
+    let better = { ...lina, grade: lina.grade + 5 }
+    print(better)    // { name: "Lina", grade: 96 }
+    print(lina)      // { name: "Lina", grade: 91 }
 }
 ```
+
+`{ ...lina, grade: 96 }` (since 1.36) copies a record and gives some of its
+fields other values; the first record stays as it was. Only fields the
+record has may be named, so a typo is an error before the program runs.
+`...` comes first, and where `{` opens a block, as in a lambda or a `match`
+arm, put the record in parentheses: `|s| ({ ...s, grade: 100 })`.
 
 ## Enums: one of several kinds
 

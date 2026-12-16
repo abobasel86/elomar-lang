@@ -4,6 +4,16 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- **Copying a record with other values**: `{ ...lina, grade: 96 }` is a copy
+  of `lina` with another `grade`; `lina` does not change. The result has
+  the type of the copied record, so only its fields may be named, each with
+  a value of its type. `...` comes first and takes one record. Arabic field
+  names of module records work as elsewhere: `{ ...رد, الحالة: 429 }`.
+
 ## [1.35.0] - 2026-12-13
 
 ### Added

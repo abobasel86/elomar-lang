@@ -456,16 +456,16 @@ The count comes from the same tables, since every post and comment keeps
 its time in the `at` column, and the numbers are constants at the top of
 `src/site.elo` (`حد_المنشورات` and `حد_التعليقات`) for you to change.
 
-To change the status of a response you already have, change its field; a
-field of a variable may be changed:
+To change the status of a response you already have, copy it with another
+[status](05-types.html) (since 1.36):
 
 ```elomar
 use std.server
 
 fn main() {
-    var resp = server.html(200, "<p>Too many, try again soon.</p>")
-    resp.status = 429
-    print(resp.status)    // 429
+    let resp = server.html(200, "<p>Too many, try again soon.</p>")
+    let limited = { ...resp, status: 429 }
+    print(limited.status)    // 429
 }
 ```
 

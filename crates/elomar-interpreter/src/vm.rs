@@ -305,6 +305,12 @@ enum Op<'p> {
         start: R,
         names: u32,
     },
+    /// The record in `start`, with the values after it in the fields `names`.
+    Update {
+        dst: R,
+        start: R,
+        names: u32,
+    },
     Map {
         dst: R,
         start: R,
@@ -579,6 +585,9 @@ fn may_assign(e: &Expr) -> bool {
         }),
         ExprKind::Tuple(items) | ExprKind::List(items) => items.iter().any(may_assign),
         ExprKind::Variant { args, .. } => args.iter().any(may_assign),
+        ExprKind::Update { base, fields } => {
+            may_assign(base) || fields.iter().any(|f| may_assign(&f.value))
+        }
         ExprKind::Record(fields) => fields.iter().any(|f| may_assign(&f.value)),
         ExprKind::Unary { expr, .. }
         | ExprKind::Await(expr)
@@ -1065,6 +1074,20 @@ impl<'p> Compiler<'p, '_> {
                 let start = self.exprs_into(items.iter())?;
                 let n = items.len() as u32;
                 self.emit(Op::List { dst, start, n }, span);
+            }
+            ExprKind::Update { base, fields } => {
+                let start = self.alloc_n(fields.len() + 1);
+                self.expr_into(base, start)?;
+                for (i, f) in fields.iter().enumerate() {
+                    self.expr_into(&f.value, start + 1 + i as R)?;
+                }
+                let names: Rc<[Rc<str>]> = fields
+                    .iter()
+                    .map(|f| Rc::from(f.name.name.as_str()))
+                    .collect();
+                self.code.records.push(names);
+                let names = self.code.records.len() as u32 - 1;
+                self.emit(Op::Update { dst, start, names }, span);
             }
             ExprKind::Record(fields) => {
                 let start = self.exprs_into(fields.iter().map(|f| &f.value))?;
@@ -2015,6 +2038,16 @@ impl<'p> Interpreter<'p, '_> {
             Op::Tuple { dst, start, n } => {
                 let items = self.take_args(base, start, n);
                 reg!(dst) = Value::Tuple(Rc::new(items));
+            }
+            Op::Update { dst, start, names } => {
+                let names = &code.records[names as usize];
+                let from = base + start as usize;
+                let mut values = self.vm.stack[from..from + 1 + names.len()]
+                    .iter_mut()
+                    .map(|v| std::mem::replace(v, Value::Unit));
+                let mut record = values.next().expect("the copied record");
+                crate::set_fields(&mut record, names.iter().map(|n| &**n).zip(values));
+                reg!(dst) = record;
             }
             Op::Record { dst, start, names } => {
                 let names = &code.records[names as usize];

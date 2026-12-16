@@ -7,6 +7,12 @@ other: ar/news.html
 
 # What's new
 
+## Copying a record with other values
+
+- `{ ...lina, grade: 96 }` is a copy of the record `lina` with another
+  `grade`, and `lina` stays as it was. A field the record does not have is
+  an error before the program runs. See [Records](05-types.html).
+
 ## 1.35: `if ... else ...` gives a value
 
 - Where a value is expected, `if` now gives one:

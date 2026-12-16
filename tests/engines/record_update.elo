@@ -1,0 +1,60 @@
+// `{ ...record, field: value }`: a copy with other values in some fields
+// (since 1.36).
+
+type Player = { name: String, score: Int, level: Float }
+type Team = { title: String, captain: Player }
+type Pair<T> = { left: T, right: T }
+
+fn won(p: Player, points: Int) -> Player {
+    return { ...p, score: p.score + points }
+}
+
+fn say(text: String) -> Int {
+    print("ran", text)
+    return text.length
+}
+
+fn swap_left<T>(p: Pair<T>, left: T) -> Pair<T> {
+    return { ...p, left }
+}
+
+fn main() {
+    let lina = { name: "Lina", score: 10, level: 1.5 }
+    let after = won(lina, 5)
+    print(lina)
+    print(after)
+    // A whole number in a `Float` field, as in any record.
+    print({ ...lina, level: 2 })
+    // The shorthand, several lines, and a comma at the end.
+    let name = "Omar"
+    let omar = {
+        ...after
+        name
+        score: 0,
+    }
+    print(omar)
+    // A record inside a record.
+    let team = { title: "Red", captain: lina }
+    let next = { ...team, captain: { ...team.captain, name: "Sara" } }
+    print(team.captain.name, next.captain.name, next.title)
+    // The record first, then the values, in the order written.
+    let made = { ...{ a: say("base"), b: 0, c: 0 }, c: say("c!"), b: say("b") }
+    print(made)
+    // The variable itself, and one changed later: the copy stays.
+    var r = { n: 1, list: [1] }
+    let old = r
+    r = { ...r, n: r.n + 1 }
+    r.list.push(2)
+    print(old, r)
+    print({ ...r })
+    print(swap_left({ left: 1, right: 2 }, 9), swap_left({ left: "a", right: "b" }, "z"))
+    // Where `{` opens a block, parentheses give the record.
+    let scores = [lina, omar].map(|p| ({ ...p, score: p.score + 1 }))
+    print(scores.map(|p| p.score))
+    let best = if lina.score > 5 { ({ ...lina, level: 9.0 }) } else { lina }
+    print(best == lina, best.level)
+    print(match lina.score {
+        10 => ({ ...lina, score: 11 })
+        _ => lina
+    })
+}

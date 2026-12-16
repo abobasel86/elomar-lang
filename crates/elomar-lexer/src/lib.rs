@@ -81,6 +81,8 @@ pub enum TokenKind {
     Dot,
     DotDot,
     DotDotEq,
+    /// `...`, before the record that `{ ...r, field: value }` copies.
+    DotDotDot,
     Comma,
     Colon,
     Semi,
@@ -164,6 +166,7 @@ impl TokenKind {
             Dot => ".",
             DotDot => "..",
             DotDotEq => "..=",
+            DotDotDot => "...",
             Comma => ",",
             Colon => ":",
             Semi => ";",
@@ -783,6 +786,7 @@ impl<'a> Lexer<'a> {
         let next2 = self.peek_at(2);
         let (kind, len) = match (c, next) {
             ('.', Some('.')) if next2 == Some('=') => (DotDotEq, 3),
+            ('.', Some('.')) if next2 == Some('.') => (DotDotDot, 3),
             ('.', Some('.')) => (DotDot, 2),
             ('=', Some('=')) => (EqEq, 2),
             ('=', Some('>')) => (FatArrow, 2),
@@ -1044,6 +1048,7 @@ mod tests {
     fn ranges_are_not_floats() {
         assert_eq!(kinds("0..10"), vec![Int(0), DotDot, Int(10), Eof]);
         assert_eq!(kinds("1..=3"), vec![Int(1), DotDotEq, Int(3), Eof]);
+        assert_eq!(kinds("...r"), vec![DotDotDot, Ident("r".into()), Eof]);
         assert_eq!(kinds("2.5e3"), vec![Float(2500.0), Eof]);
         assert_eq!(kinds("1_000"), vec![Int(1000), Eof]);
     }

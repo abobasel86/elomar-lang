@@ -436,6 +436,19 @@ const MODULES: &[&str] = &[
     "std.json",
 ];
 
+/// Puts `values` in the named fields of `record`, which has them (checked).
+/// Other holders of the record keep the old one (copy-on-write).
+pub(crate) fn set_fields<'n>(record: &mut Value, values: impl Iterator<Item = (&'n str, Value)>) {
+    let Value::Record(fields) = record else {
+        unreachable!("checked record")
+    };
+    let fields = Rc::make_mut(fields);
+    for (name, value) in values {
+        let field = fields.iter_mut().find(|(n, _)| &**n == name);
+        field.expect("checked field").1 = value;
+    }
+}
+
 /// Follows `steps` from `slot` to the value they name, copying shared
 /// lists, maps and records on the way (copy-on-write). With
 /// `insert_missing_key`, a missing key at the last step is added.
@@ -1057,6 +1070,16 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                     out.push(self.eval(item)?);
                 }
                 Value::list(out)
+            }
+            ExprKind::Update { base, fields } => {
+                let mut record = self.eval(base)?;
+                let mut values = Vec::with_capacity(fields.len());
+                for field in fields {
+                    values.push(self.eval(&field.value)?);
+                }
+                let names = fields.iter().map(|f| f.name.name.as_str());
+                set_fields(&mut record, names.zip(values));
+                record
             }
             ExprKind::Record(fields) => {
                 let mut out = Vec::with_capacity(fields.len());

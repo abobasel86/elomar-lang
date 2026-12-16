@@ -209,6 +209,7 @@ primary     = INT | FLOAT | DURATION | STRING | "true" | "false" | IDENT
             | "[" , [ expr , { "," , expr } , [ "," ] ] , "]"
             | "[" , ( ":" | expr , ":" , expr , { "," , expr , ":" , expr } , [ "," ] ) , "]"
             | "{" , [ field , { ( "," | NEWLINE ) , field } ] , "}"
+            | "{" , "..." , expr , { ( "," | NEWLINE ) , field } , [ "," ] , "}"   (* since 1.36 *)
             | "match" , expr , "{" , { arm , ( "," | SEP ) } , "}"
             | if_expr
             | lambda ;
@@ -224,6 +225,7 @@ pattern     = "_" | IDENT | IDENT , "(" , pattern , ")"
 
 - A statement that ends with `}` needs no separator after it.
 - In **statement position**, `{` starts a block. In **expression position**, it starts a record. A `match` arm or a lambda body that starts with `{` is a block. To return a record, write `( { ... } )`.
+- `{ ...r, age: 31 }` (since 1.36) is a copy of the record `r` with another value in `age`; `r` itself does not change. The result has the type of `r`, so a field must be one that `r` has (`E1007`), with a value of its type (`E2001`), given once (`E1002`). `...` takes one record (`E2001` for another value) and comes first (`E0101`). `r` is evaluated first, then the values in the order written. The shorthand works: `{ ...r, age }`.
 - At the start of a statement, `if` is a statement, as before. Where a value is expected (since 1.35), `if c { a } else { b }` is an expression: `let kind = if n % 2 == 0 { "even" } else { "odd" }`. It means `match c { true => a, false => b }`, so both branches have one type (`E2001`) and the condition must be a `Bool` (`E2003`). `else` is required (`E0102`), and `else if` chains. A branch is one expression in braces; a branch with statements must end with `return`, `break` or `continue`, like a block arm of a `match`.
 
 ---

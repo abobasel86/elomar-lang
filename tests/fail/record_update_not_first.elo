@@ -1,0 +1,6 @@
+// expect: E0101
+type P = { name: String, age: Int }
+fn main() {
+    let p: P = { name: "Lina", age: 30 }
+    print({ age: 31, ...p })
+}

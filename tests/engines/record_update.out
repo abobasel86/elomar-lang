@@ -1,0 +1,15 @@
+{ name: "Lina", score: 10, level: 1.5 }
+{ name: "Lina", score: 15, level: 1.5 }
+{ name: "Lina", score: 10, level: 2.0 }
+{ name: "Omar", score: 0, level: 1.5 }
+Lina Sara Red
+ran base
+ran c!
+ran b
+{ a: 4, b: 1, c: 2 }
+{ n: 1, list: [1] } { n: 2, list: [1, 2] }
+{ n: 2, list: [1, 2] }
+{ left: 9, right: 2 } { left: "z", right: "b" }
+[11, 1]
+false 9.0
+{ name: "Lina", score: 11, level: 1.5 }

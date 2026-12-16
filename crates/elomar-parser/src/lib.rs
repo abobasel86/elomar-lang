@@ -1398,6 +1398,21 @@ impl Parser {
                 });
             }
             TokenKind::If => return self.if_expr(),
+            // `{ ...r }` where `{` opens a block: a statement, an arm, a branch.
+            TokenKind::DotDotDot => {
+                return Err(Diagnostic::error(
+                    "E0102",
+                    span,
+                    Text::new(
+                        "expected an expression, found `...`",
+                        "المتوقع تعبير، لكن وُجد `...`",
+                    ),
+                )
+                .with_hint(Text::new(
+                    "`{` opens a block here; to give a record, write `({ ...record, field: value })`",
+                    "القوس `{` يفتح كتلة هنا؛ لإعطاء سجل اكتب `({ ...record, field: value })`",
+                )));
+            }
             _ => {
                 return Err(Diagnostic::error(
                     "E0102",
@@ -1490,12 +1505,46 @@ impl Parser {
     }
 
     /// `{ name: "Lina", age }` — fields separated by `,` or line breaks;
-    /// a bare name is shorthand for `name: name`.
+    /// a bare name is shorthand for `name: name`. `{ ...base, age: 5 }` copies
+    /// the record `base` with other values in some fields.
     fn record_literal(&mut self) -> PResult<Expr> {
         let start = self.expect(TokenKind::LBrace)?;
         let mut fields = Vec::new();
+        let mut base = None;
         self.skip_newlines();
+        if self.eat(&TokenKind::DotDotDot) {
+            base = Some(Box::new(self.expr()?));
+            let sep = self.eat(&TokenKind::Comma) | self.at(&TokenKind::Newline);
+            self.skip_newlines();
+            if !sep && !self.at(&TokenKind::RBrace) {
+                self.expect(TokenKind::RBrace)?;
+            }
+        }
         while !self.at(&TokenKind::RBrace) {
+            if self.at(&TokenKind::DotDotDot) {
+                let diag = Diagnostic::error(
+                    "E0101",
+                    self.span(),
+                    Text::new(
+                        "`...` copies one record, and it comes first",
+                        "`...` تنسخ سجلًا واحدًا، ومكانها أول السجل",
+                    ),
+                )
+                .with_hint(Text::new(
+                    "write `{ ...record, field: value }`",
+                    "اكتب `{ ...record, field: value }`",
+                ));
+                self.diags.push(diag);
+                // Read past it, so that this is the only error.
+                self.bump();
+                self.expr()?;
+                let sep = self.eat(&TokenKind::Comma) | self.at(&TokenKind::Newline);
+                self.skip_newlines();
+                if !sep {
+                    break;
+                }
+                continue;
+            }
             let name = self.ident()?;
             let value = if self.eat(&TokenKind::Colon) {
                 self.expr()?
@@ -1514,7 +1563,10 @@ impl Parser {
         }
         let end = self.expect(TokenKind::RBrace)?;
         Ok(Expr {
-            kind: ExprKind::Record(fields),
+            kind: match base {
+                Some(base) => ExprKind::Update { base, fields },
+                None => ExprKind::Record(fields),
+            },
             span: start.to(end),
         })
     }
@@ -1817,6 +1869,14 @@ mod tests {
             ExprKind::List(items) => {
                 format!("[{}]", items.iter().map(sexp).collect::<Vec<_>>().join(" "))
             }
+            ExprKind::Update { base, fields } => format!(
+                "{{...{}{}}}",
+                sexp(base),
+                fields
+                    .iter()
+                    .map(|f| format!(" {}:{}", f.name.name, sexp(&f.value)))
+                    .collect::<String>()
+            ),
             ExprKind::Record(fields) => format!(
                 "{{{}}}",
                 fields
@@ -1953,6 +2013,21 @@ mod tests {
         // At the start of a statement, `if` stays a statement.
         let stmts = main_stmts("fn main() {\nif a { f() }\n}");
         assert!(matches!(stmts[0].kind, StmtKind::If { .. }));
+    }
+
+    #[test]
+    fn record_update() {
+        assert_eq!(
+            sexp(&first_expr("f({ ...p, age: 1 + 2, name })")),
+            "(call f {...p age:(+ 1 2) name:name})"
+        );
+        assert_eq!(
+            sexp(&first_expr("f({\n...p.q\nage: 1\n})")),
+            "(call f {...(. p q) age:1})"
+        );
+        let (_, diags) = parse("fn main() {\nf({ age: 1, ...p })\n}");
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].code, "E0101");
     }
 
     #[test]

@@ -1,0 +1,6 @@
+// expect: E0102
+type P = { name: String, age: Int }
+fn main() {
+    let p: P = { name: "Lina", age: 30 }
+    print(if p.age > 3 { { ...p, age: 1 } } else { p })
+}

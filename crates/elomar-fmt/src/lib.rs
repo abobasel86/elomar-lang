@@ -245,6 +245,7 @@ fn starts_operand(prev: Option<&TokenKind>) -> bool {
                         | Else
                         | DotDot
                         | DotDotEq
+                        | DotDotDot
                 )
         }
     }
@@ -428,7 +429,7 @@ impl<'a> Printer<'a> {
             _ => {}
         }
         match p {
-            LParen | LBracket | Dot | DotDot | DotDotEq => return false,
+            LParen | LBracket | Dot | DotDot | DotDotEq | DotDotDot => return false,
             LBrace => return !in_effects,
             Bang if *c == LBrace => return false,
             // Function types: `fn(Int) -> Int`.
@@ -653,6 +654,14 @@ let n = if ok {
     2
 }
 "
+        );
+    }
+
+    #[test]
+    fn record_update() {
+        assert_eq!(
+            fmt("let q={... p,age:5}\nlet r = {\n...-p . q\nage : 1\n}\n"),
+            "let q = { ...p, age: 5 }\nlet r = {\n    ...-p.q\n    age: 1\n}\n"
         );
     }
 

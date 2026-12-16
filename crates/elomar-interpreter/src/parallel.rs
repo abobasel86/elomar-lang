@@ -153,6 +153,12 @@ fn each_expr<'p, F: FnMut(&'p Expr) + ?Sized>(e: &'p Expr, f: &mut F) {
                 each_expr(x, f);
             }
         }
+        ExprKind::Update { base, fields } => {
+            each_expr(base, f);
+            for x in fields {
+                each_expr(&x.value, f);
+            }
+        }
         ExprKind::Record(fields) => {
             for x in fields {
                 each_expr(&x.value, f);

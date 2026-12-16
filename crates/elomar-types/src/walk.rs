@@ -65,6 +65,12 @@ pub(crate) fn exprs(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
                 exprs(x, f);
             }
         }
+        ExprKind::Update { base, fields } => {
+            exprs(base, f);
+            for x in fields {
+                exprs(&mut x.value, f);
+            }
+        }
         ExprKind::Record(fields) => {
             for x in fields {
                 exprs(&mut x.value, f);

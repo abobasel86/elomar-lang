@@ -1039,6 +1039,12 @@ impl Resolver {
                     self.expr(i);
                 }
             }
+            ExprKind::Update { base, fields } => {
+                self.expr(base);
+                for f in fields {
+                    self.expr(&mut f.value);
+                }
+            }
             ExprKind::Record(fields) => {
                 for f in fields {
                     self.expr(&mut f.value);

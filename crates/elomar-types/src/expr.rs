@@ -447,6 +447,7 @@ impl Checker {
                 }
                 Ty::list(elem)
             }
+            ExprKind::Update { base, fields } => self.check_update(base, fields, hint),
             ExprKind::Record(fields) => {
                 let hint_fields = match hint_resolved {
                     Some(Ty::Record(f)) => f,
@@ -1453,6 +1454,61 @@ impl Checker {
     }
 
     // ----- fields ----------------------------------------------------------
+
+    /// `{ ...base, field: value }`: a record of the type of `base`. Each field
+    /// is one that `base` has, and its value has that field's type.
+    fn check_update(&mut self, base: &mut Expr, fields: &mut [FieldInit], hint: Option<&Ty>) -> Ty {
+        let t = self.check_expr(base, hint);
+        let base_ty = match self.subst.shallow(&t) {
+            Ty::Record(own) => Some(own),
+            Ty::Error => None,
+            Ty::Var(_) => {
+                self.cannot_infer(base.span);
+                None
+            }
+            other => {
+                let shown = self.subst.show(&other);
+                self.error(
+                    "E2001",
+                    base.span,
+                    Text::new(
+                        format!("`...` copies a record, found `{shown}`"),
+                        format!("`...` تنسخ سجلًا، لكن وُجد `{shown}`"),
+                    ),
+                );
+                None
+            }
+        };
+        let Some(own) = base_ty else {
+            for field in fields {
+                self.check_expr(&mut field.value, None);
+            }
+            return Ty::Error;
+        };
+        let mut seen: Vec<String> = Vec::new();
+        for field in fields {
+            self.std_field(&own, &mut field.name);
+            if seen.contains(&field.name.name) {
+                self.error(
+                    "E1002",
+                    field.name.span,
+                    Text::new(
+                        format!("field `{}` is given twice", field.name.name),
+                        format!("الحقل `{}` مذكور مرتين", field.name.name),
+                    ),
+                );
+                continue;
+            }
+            seen.push(field.name.name.clone());
+            let want = self.field_type(&t, &field.name);
+            if matches!(want, Ty::Error) {
+                self.check_expr(&mut field.value, None);
+            } else {
+                self.check_expr_against(&mut field.value, &want);
+            }
+        }
+        t
+    }
 
     fn field_type(&mut self, t: &Ty, name: &Ident) -> Ty {
         let resolved = self.subst.shallow(t);

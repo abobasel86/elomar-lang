@@ -345,6 +345,12 @@ pub enum ExprKind {
     Name(String),
     List(Vec<Expr>),
     Record(Vec<FieldInit>),
+    /// `{ ...base, field: value }`: a copy of the record `base` with other
+    /// values in some of its fields (since 1.36).
+    Update {
+        base: Box<Expr>,
+        fields: Vec<FieldInit>,
+    },
     Unary {
         op: UnaryOp,
         expr: Box<Expr>,
