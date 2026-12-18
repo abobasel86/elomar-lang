@@ -1,18 +1,18 @@
 {
-    "version": "1.35.0",
+    "version": "1.36.0",
     "description": "A statically typed programming language with AI built in, in English and Arabic",
     "homepage": "https://abobasel86.github.io/elomar-lang/",
     "license": "MIT|Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/abobasel86/elomar-lang/releases/download/v1.35.0/elomar-1.35.0-x86_64-pc-windows-msvc.zip",
-            "hash": "e2e89a6166f6e0cce1dad186dcc60e0919770a50acc35e3e0878dd8eb3d62676",
-            "extract_dir": "elomar-1.35.0-x86_64-pc-windows-msvc"
+            "url": "https://github.com/abobasel86/elomar-lang/releases/download/v1.36.0/elomar-1.36.0-x86_64-pc-windows-msvc.zip",
+            "hash": "85580aa7b38580ed5f68ef0e3339fcdbeb034d8f1be73d3eb8899a9c5766ae5a",
+            "extract_dir": "elomar-1.36.0-x86_64-pc-windows-msvc"
         },
         "arm64": {
-            "url": "https://github.com/abobasel86/elomar-lang/releases/download/v1.35.0/elomar-1.35.0-aarch64-pc-windows-msvc.zip",
-            "hash": "0f181a20435a99ba4ccb58cdf95cb67407fd8a0a32f1cb4b32ddc5762cf06b32",
-            "extract_dir": "elomar-1.35.0-aarch64-pc-windows-msvc"
+            "url": "https://github.com/abobasel86/elomar-lang/releases/download/v1.36.0/elomar-1.36.0-aarch64-pc-windows-msvc.zip",
+            "hash": "ee20629e7baef88041898a269e491709d01abb63953f31ba6979f07f92d3cece",
+            "extract_dir": "elomar-1.36.0-aarch64-pc-windows-msvc"
         }
     },
     "bin": "elomar.exe",
