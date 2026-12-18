@@ -165,6 +165,9 @@ pub struct FnDecl {
 pub struct Param {
     pub name: Ident,
     pub ty: TypeExpr,
+    /// `b: Int = 2` (since 1.36): a constant used when a call leaves the
+    /// parameter out.
+    pub default: Option<Expr>,
 }
 
 /// `!{io, net}`

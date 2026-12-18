@@ -13,6 +13,12 @@ change the language.
   the type of the copied record, so only its fields may be named, each with
   a value of its type. `...` comes first and takes one record. Arabic field
   names of module records work as elsewhere: `{ ...رد, الحالة: 429 }`.
+- **Default values for parameters**: `fn order(item: String, count: Int = 1)`
+  lets a call leave `count` out, by position or by name. A default is a
+  constant (a number, text, `true`, `None`, `[]`, a record of constants,
+  ...), checked once against its parameter; parameters with defaults come
+  last. Methods in an `impl` may have them, trait methods may not, and
+  signatures in errors and the editor show them.
 
 ## [1.35.0] - 2026-12-13
 

@@ -879,6 +879,9 @@ impl Resolver {
         }
         for p in &mut f.params {
             self.ty(&mut p.ty);
+            if let Some(d) = &mut p.default {
+                self.expr(d);
+            }
             self.value(&p.name.name);
         }
         if let Some(ret) = &mut f.ret {

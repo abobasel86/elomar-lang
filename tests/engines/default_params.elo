@@ -1,0 +1,77 @@
+// Default values for parameters (since 1.36).
+
+type Options = { width: Int, fill: String }
+
+fn greet(name: String, greeting: String = "Hello", times: Int = 1) -> String {
+    return "{greeting}, {name}! ".repeat(times).trim()
+}
+
+fn pad(text: String, opts: Options = { width: 6, fill: "." }) -> String {
+    var out = text
+    while out.length < opts.width {
+        out = out + opts.fill
+    }
+    return out
+}
+
+fn scale(x: Float, by: Float = 2) -> Float {
+    return x * by
+}
+
+fn first_or<T>(xs: List<T>, fallback: Option<T> = None) -> Option<T> {
+    return match xs.first() {
+        Some(x) => Some(x)
+        None => fallback
+    }
+}
+
+fn total(xs: List<Int> = [], start: Int = -1) -> Int {
+    var sum = start
+    for x in xs {
+        sum += x
+    }
+    return sum
+}
+
+trait Describe {
+    fn describe(self) -> String
+}
+
+type Dog = { name: String }
+
+impl Describe for Dog {
+    fn describe(self) -> String {
+        return "dog {self.name}"
+    }
+}
+
+impl Dog {
+    fn bark(self, loud: Bool = false) -> String {
+        return if loud { "WOOF" } else { "woof" }
+    }
+}
+
+fn show<T: Describe>(x: T, prefix: String = "*") -> String {
+    return "{prefix} {x.describe()}"
+}
+
+fn wait(ms: Duration = 5ms) -> Duration {
+    return ms
+}
+
+fn main() {
+    print(greet("Lina"))
+    print(greet("Omar", "Welcome"))
+    print(greet("Sara", times: 2))
+    print(greet(times: 3, name: "Ali", greeting: "Hi"))
+    print(pad("ab"), pad("ab", { width: 4, fill: "-" }))
+    print(scale(1.5), scale(1.5, 3))
+    print(first_or([1, 2]), first_or([7], None), first_or([], Some("x")))
+    print(total(), total([1, 2, 3]), total(start: 10))
+    let rex = { name: "Rex" }
+    print(rex.bark(), rex.bark(true), rex.bark(loud: true))
+    print(show(rex), show(rex, prefix: ">"))
+    print(wait())
+    let f = greet
+    print(f("Huda", "Hey", 1))
+}

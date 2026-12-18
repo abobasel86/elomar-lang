@@ -1,0 +1,8 @@
+// expect: E0101
+trait T {
+    fn m(self, n: Int = 1) -> Int
+}
+
+fn main() {
+    print(1)
+}

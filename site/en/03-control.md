@@ -143,6 +143,22 @@ fn main() {
 }
 ```
 
+A parameter can have a default value (since 1.36), used when a call leaves
+it out. Parameters with defaults come last, and a default is a constant,
+such as a number, text, `None` or `[]`:
+
+```elomar
+fn order(item: String, count: Int = 1, size: String = "medium") -> String {
+    return "{count} x {item} ({size})"
+}
+
+fn main() {
+    print(order("tea"))                  // 1 x tea (medium)
+    print(order("coffee", 2))            // 2 x coffee (medium)
+    print(order("juice", size: "large")) // 1 x juice (large)
+}
+```
+
 ### Arabic names
 
 Your own names can be Arabic:

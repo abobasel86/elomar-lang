@@ -658,6 +658,14 @@ let n = if ok {
     }
 
     #[test]
+    fn default_values() {
+        assert_eq!(
+            fmt("fn f(a:Int,b:Int=-2,c:List<Int> =[])->Int{\nreturn a\n}\n"),
+            "fn f(a: Int, b: Int = -2, c: List<Int> = []) -> Int {\n    return a\n}\n"
+        );
+    }
+
+    #[test]
     fn record_update() {
         assert_eq!(
             fmt("let q={... p,age:5}\nlet r = {\n...-p . q\nage : 1\n}\n"),

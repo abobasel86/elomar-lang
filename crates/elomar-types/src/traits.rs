@@ -491,6 +491,7 @@ impl Checker {
                             name: dict_name(p, tr, &m.name),
                             span,
                         },
+                        default: None,
                         ty: TypeExpr {
                             kind: TypeExprKind::Named {
                                 name: Ident {
@@ -715,6 +716,9 @@ impl Checker {
         args: &mut Vec<Arg>,
         span: Span,
     ) {
+        // After a named argument (a default value filled in, say), the
+        // implementations are passed by name too.
+        let named = args.iter().any(|a| a.name.is_some());
         for (p, tr) in bounds {
             let Some((_, t)) = map.iter().find(|(n, _)| n == p) else {
                 continue;
@@ -812,15 +816,18 @@ impl Checker {
                     for (m, n) in methods.iter().zip(&names) {
                         exprs.push(self.bound_method_value(tr, m, n, &resolved, span));
                     }
-                    for value in exprs {
-                        args.push(Arg { name: None, value });
+                    for (m, value) in methods.iter().zip(exprs) {
+                        args.push(Arg {
+                            name: named.then(|| dict_arg(p, tr, m, span)),
+                            value,
+                        });
                     }
                     continue;
                 }
             };
-            for n in names {
+            for (m, n) in methods.iter().zip(names) {
                 args.push(Arg {
-                    name: None,
+                    name: named.then(|| dict_arg(p, tr, m, span)),
                     value: Expr {
                         kind: ExprKind::Name(n),
                         span,
@@ -828,5 +835,13 @@ impl Checker {
                 });
             }
         }
+    }
+}
+
+/// The name of the parameter that takes the implementation of `m`.
+fn dict_arg(p: &str, tr: &str, m: &str, span: Span) -> Ident {
+    Ident {
+        name: dict_name(p, tr, m),
+        span,
     }
 }

@@ -114,7 +114,7 @@ impl Checker {
                 if n == "self" {
                     "self".to_string()
                 } else {
-                    format!("{n}: {}", show(t))
+                    format!("{n}: {}{}", show(t), crate::expr::default_suffix(sig, n))
                 }
             })
             .collect();

@@ -1177,7 +1177,7 @@ impl Checker {
         &mut self,
         name: &str,
         sig: &FnSig,
-        args: &mut [Arg],
+        args: &mut Vec<Arg>,
         span: Span,
         callee_span: Span,
     ) -> Ty {
@@ -1248,13 +1248,36 @@ impl Checker {
                 }
             }
         }
-        if args.len() != sig.params.len() || filled.contains(&false) {
+        // A parameter left out takes its default value, by name.
+        for (j, (pname, ty)) in sig.params.iter().enumerate() {
+            if filled[j] {
+                continue;
+            }
+            let Some((_, d)) = sig.defaults.iter().find(|(n, _)| n == pname) else {
+                continue;
+            };
+            filled[j] = true;
+            if !is_constant(d) {
+                continue; // E2010 was reported on the function.
+            }
+            let mut value = d.clone();
+            at_span(&mut value, span);
+            self.check_expr(&mut value, Some(ty));
+            args.push(Arg {
+                name: Some(Ident {
+                    name: pname.clone(),
+                    span,
+                }),
+                value,
+            });
+        }
+        if args.len() > sig.params.len() || filled.contains(&false) {
             self.wrong_arg_count(name, &sig.params.len().to_string(), args.len(), span);
             if let Some(d) = self.diags.last_mut() {
                 let list: Vec<String> = sig
                     .params
                     .iter()
-                    .map(|(n, t)| format!("{n}: {}", self.subst.show(t)))
+                    .map(|(n, t)| format!("{n}: {}{}", self.subst.show(t), default_suffix(sig, n)))
                     .collect();
                 d.hint = Some(Text::new(
                     format!("signature: {name}({})", list.join(", ")),
@@ -2022,4 +2045,111 @@ fn contains_break(block: &Block) -> bool {
             .any(|a| matches!(&a.body, ArmBody::Block(b) if contains_break(b))),
         _ => false,
     })
+}
+
+/// Whether `e` may be a parameter's default value: a literal, `None`,
+/// `Some(c)`, or a list, map, tuple or record of such.
+pub(crate) fn is_constant(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Int(_)
+        | ExprKind::Float(_)
+        | ExprKind::Str(_)
+        | ExprKind::Bool(_)
+        | ExprKind::Duration(_) => true,
+        ExprKind::Name(n) => n == "None",
+        ExprKind::Unary {
+            op: UnaryOp::Neg,
+            expr,
+        } => matches!(expr.kind, ExprKind::Int(_) | ExprKind::Float(_)),
+        ExprKind::Tuple(items) | ExprKind::List(items) => items.iter().all(is_constant),
+        ExprKind::Map(entries) => entries
+            .iter()
+            .all(|(k, v)| is_constant(k) && is_constant(v)),
+        ExprKind::Record(fields) => fields.iter().all(|f| is_constant(&f.value)),
+        ExprKind::Call {
+            callee,
+            type_args,
+            args,
+        } => {
+            matches!(&callee.kind, ExprKind::Name(n) if n == "Some")
+                && type_args.is_empty()
+                && args.len() == 1
+                && args[0].name.is_none()
+                && is_constant(&args[0].value)
+        }
+        _ => false,
+    }
+}
+
+/// Gives a copied default value (a constant) the span of the call.
+fn at_span(e: &mut Expr, span: Span) {
+    e.span = span;
+    match &mut e.kind {
+        ExprKind::Unary { expr, .. } => at_span(expr, span),
+        ExprKind::Tuple(items) | ExprKind::List(items) => {
+            items.iter_mut().for_each(|x| at_span(x, span))
+        }
+        ExprKind::Map(entries) => entries.iter_mut().for_each(|(k, v)| {
+            at_span(k, span);
+            at_span(v, span);
+        }),
+        ExprKind::Record(fields) => fields.iter_mut().for_each(|f| {
+            f.name.span = span;
+            at_span(&mut f.value, span);
+        }),
+        ExprKind::Call { callee, args, .. } => {
+            at_span(callee, span);
+            args.iter_mut().for_each(|a| at_span(&mut a.value, span));
+        }
+        _ => {}
+    }
+}
+
+/// ` = 2` for a parameter with a default value, as signatures show it.
+pub(crate) fn default_suffix(sig: &FnSig, param: &str) -> String {
+    match sig.defaults.iter().find(|(n, _)| n == param) {
+        Some((_, d)) if is_constant(d) => format!(" = {}", show_constant(d)),
+        _ => String::new(),
+    }
+}
+
+/// A constant (see [`is_constant`]) as Elomar code.
+fn show_constant(e: &Expr) -> String {
+    let list = |items: &[Expr]| {
+        items
+            .iter()
+            .map(show_constant)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    match &e.kind {
+        ExprKind::Int(n) => n.to_string(),
+        ExprKind::Float(x) => format!("{x:?}"),
+        ExprKind::Str(s) => format!("{s:?}"),
+        ExprKind::Bool(b) => b.to_string(),
+        ExprKind::Duration(ms) => format!("{ms}ms"),
+        ExprKind::Name(n) => n.clone(),
+        ExprKind::Unary { expr, .. } => format!("-{}", show_constant(expr)),
+        ExprKind::Tuple(items) => format!("({})", list(items)),
+        ExprKind::List(items) => format!("[{}]", list(items)),
+        ExprKind::Map(entries) if entries.is_empty() => "[:]".into(),
+        ExprKind::Map(entries) => format!(
+            "[{}]",
+            entries
+                .iter()
+                .map(|(k, v)| format!("{}: {}", show_constant(k), show_constant(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        ExprKind::Record(fields) => format!(
+            "{{ {} }}",
+            fields
+                .iter()
+                .map(|f| format!("{}: {}", f.name.name, show_constant(&f.value)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        ExprKind::Call { args, .. } => format!("Some({})", show_constant(&args[0].value)),
+        _ => "...".into(),
+    }
 }

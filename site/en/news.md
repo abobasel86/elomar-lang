@@ -13,6 +13,12 @@ other: ar/news.html
   `grade`, and `lina` stays as it was. A field the record does not have is
   an error before the program runs. See [Records](05-types.html).
 
+## Default values for parameters
+
+- `fn order(item: String, count: Int = 1)`: a call may leave `count` out,
+  so `order("tea")` is `order("tea", 1)`. See
+  [Calling with names](03-control.html).
+
 ## 1.35: `if ... else ...` gives a value
 
 - Where a value is expected, `if` now gives one:

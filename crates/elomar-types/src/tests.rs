@@ -1067,6 +1067,21 @@ fn agent_run() {
 // ----- editor information (elomar lsp) ------------------------------------------------
 
 #[test]
+fn hover_shows_default_values() {
+    let src = "fn greet(name: String, times: Int = 1, end: Option<Float> = None) -> String {\n  return name\n}\nfn main() {\n  print(greet(\"a\"))\n}";
+    let (mut program, diags) = elomar_parser::parse(src);
+    assert!(diags.is_empty());
+    let (diags, info) = crate::analyze(&mut program, CheckOptions::default());
+    assert!(diags.is_empty(), "{diags:#?}");
+    let at = src.find("greet(\"a").unwrap() as u32;
+    let hover = info.hovers.iter().find(|h| h.span.start == at).unwrap();
+    assert_eq!(
+        hover.text,
+        "fn greet(name: String, times: Int = 1, end: Option<Float> = None) -> String"
+    );
+}
+
+#[test]
 fn analyze_records_hovers_and_definitions() {
     let src = "trait Describe {\n  fn describe(self) -> String\n}\ntype P = { x: Int }\nimpl Describe for P {\n  fn describe(self) -> String {\n    return to_string(self.x)\n  }\n}\nfn twice(n: Int) -> Int {\n  return n * 2\n}\nfn main() {\n  var count = twice(3)\n  let p: P = { x: count }\n  print(p.describe(), p.x)\n}";
     let (mut program, diags) = elomar_parser::parse(src);

@@ -109,6 +109,8 @@ struct FnSig {
     /// Trait bounds: (type parameter, trait full name).
     bounds: Vec<(String, String)>,
     params: Vec<(String, Ty)>,
+    /// Default values (`b: Int = 2`), by parameter name: constants.
+    defaults: Vec<(String, Expr)>,
     ret: Ty,
     declared: Option<(BTreeSet<String>, Span)>,
     is_pub: bool,
@@ -835,7 +837,28 @@ impl Checker {
             }
             self.type_params = type_params.clone();
             let mut params: Vec<(String, Ty)> = Vec::new();
+            let mut defaults: Vec<(String, Expr)> = Vec::new();
             for p in &f.params {
+                if let Some(d) = &p.default {
+                    // Kept even when wrong, so that calls do not report it too.
+                    defaults.push((p.name.name.clone(), d.clone()));
+                    if !expr::is_constant(d) {
+                        self.push(
+                            Diagnostic::error(
+                                "E2010",
+                                d.span,
+                                Text::new(
+                                    "a default value must be a constant: a number, text, `true`, `None`, `[]`, ...",
+                                    "القيمة الافتراضية يجب أن تكون ثابتة: عدد أو نص أو `true` أو `None` أو `[]` ...",
+                                ),
+                            )
+                            .with_hint(Text::new(
+                                "compute other values in the function: take an `Option` and use `x.unwrap_or(...)`",
+                                "احسب غيرها داخل الدالة: خذ `Option` واستعمل `x.unwrap_or(...)`",
+                            )),
+                        );
+                    }
+                }
                 let ty = self.lower_type(&p.ty);
                 if params.iter().any(|(n, _)| n == &p.name.name) {
                     self.error(
@@ -880,6 +903,7 @@ impl Checker {
                 name.clone(),
                 FnSig {
                     params,
+                    defaults,
                     ret,
                     declared,
                     type_params: f.type_params.iter().map(|t| t.name.clone()).collect(),
@@ -977,6 +1001,12 @@ impl Checker {
         self.note_fn(f.name.span, &f.name.name);
         self.loop_depth = 0;
         self.push_scope();
+        // A default value is checked once, here, against its parameter.
+        for (p, (_, ty)) in f.params.iter_mut().zip(&sig.params) {
+            if let Some(d) = p.default.as_mut().filter(|d| expr::is_constant(d)) {
+                self.check_expr_against(d, ty);
+            }
+        }
         for (p, (_, ty)) in f.params.iter().zip(&sig.params) {
             self.declare(&p.name, ty.clone(), false, true);
         }

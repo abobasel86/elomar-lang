@@ -373,6 +373,20 @@ impl Parser {
             while !self.at(&TokenKind::RBrace) {
                 let mstart = self.span();
                 let (is_async, mname, type_params, _, params, ret, effects) = self.fn_header()?;
+                if let Some(d) = params.iter().find_map(|p| p.default.as_ref()) {
+                    return Err(Diagnostic::error(
+                        "E0101",
+                        d.span,
+                        Text::new(
+                            "a trait method's parameters have no default values",
+                            "معاملات دوال الواجهة ليس لها قيم افتراضية",
+                        ),
+                    )
+                    .with_hint(Text::new(
+                        "give the default in a function of your own that calls the method",
+                        "ضع القيمة الافتراضية في دالة تكتبها أنت تستدعي هذه الدالة",
+                    )));
+                }
                 if let Some(tp) = type_params.first() {
                     return Err(not_yet(
                         tp.span,
@@ -623,12 +637,43 @@ impl Parser {
                         span,
                     },
                     ty,
+                    default: None,
                 });
             } else {
                 let pname = self.ident()?;
                 self.expect(TokenKind::Colon)?;
                 let ty = self.type_expr()?;
-                params.push(Param { name: pname, ty });
+                let default = if self.eat(&TokenKind::Eq) {
+                    Some(self.expr()?)
+                } else {
+                    None
+                };
+                let after_default = params.iter().any(|p: &Param| p.default.is_some());
+                if default.is_none() && after_default {
+                    return Err(Diagnostic::error(
+                        "E0101",
+                        pname.span,
+                        Text::new(
+                            format!(
+                                "`{}` needs a default value, as the parameters before it have",
+                                pname.name
+                            ),
+                            format!(
+                                "المعامل `{}` يحتاج قيمة افتراضية، كالمعاملات التي قبله",
+                                pname.name
+                            ),
+                        ),
+                    )
+                    .with_hint(Text::new(
+                        "parameters with default values come last",
+                        "المعاملات ذات القيم الافتراضية تأتي في الآخر",
+                    )));
+                }
+                params.push(Param {
+                    name: pname,
+                    ty,
+                    default,
+                });
             }
             if !self.eat(&TokenKind::Comma) {
                 break;
@@ -2027,6 +2072,19 @@ mod tests {
         );
         let (_, diags) = parse("fn main() {\nf({ age: 1, ...p })\n}");
         assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].code, "E0101");
+    }
+
+    #[test]
+    fn default_values() {
+        let program = parse_ok("fn f(a: Int, b: Int = 2, c: List<Int> = []) {\n}");
+        let Item::Fn(f) = &program.items[0] else {
+            panic!("expected fn");
+        };
+        assert!(f.params[0].default.is_none());
+        assert_eq!(sexp(f.params[1].default.as_ref().unwrap()), "2");
+        assert_eq!(sexp(f.params[2].default.as_ref().unwrap()), "[]");
+        let (_, diags) = parse("fn f(a: Int = 1, b: Int) {\n}");
         assert_eq!(diags[0].code, "E0101");
     }
 

@@ -1,0 +1,9 @@
+// expect: E2002
+fn f(a: Int, b: Int = 2) -> Int {
+    return a + b
+}
+
+fn main() {
+    let g = f
+    print(g(1))
+}

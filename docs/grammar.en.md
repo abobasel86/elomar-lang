@@ -177,7 +177,7 @@ const_decl  = "let" , IDENT , [ ":" , type ] , "=" , expr ;
 fn_decl     = [ "pub" ] , [ "async" ] , "fn" , IDENT , [ "<" , IDENT , { "," , IDENT } , ">" ] ,
               "(" , [ param , { "," , param } , [ "," ] ] , ")" ,
               [ "->" , type ] , [ effects ] , block ;
-param       = IDENT , ":" , type ;
+param       = IDENT , ":" , type , [ "=" , expr ] ;   (* default value since 1.36 *)
 effects     = "!" , "{" , [ IDENT , { "," , IDENT } ] , "}" ;
 
 type        = path , [ "<" , type , { "," , type } , ">" ]   (* `students.Student` *)
@@ -226,6 +226,7 @@ pattern     = "_" | IDENT | IDENT , "(" , pattern , ")"
 - A statement that ends with `}` needs no separator after it.
 - In **statement position**, `{` starts a block. In **expression position**, it starts a record. A `match` arm or a lambda body that starts with `{` is a block. To return a record, write `( { ... } )`.
 - `{ ...r, age: 31 }` (since 1.36) is a copy of the record `r` with another value in `age`; `r` itself does not change. The result has the type of `r`, so a field must be one that `r` has (`E1007`), with a value of its type (`E2001`), given once (`E1002`). `...` takes one record (`E2001` for another value) and comes first (`E0101`). `r` is evaluated first, then the values in the order written. The shorthand works: `{ ...r, age }`.
+- `fn greet(name: String, times: Int = 1)` (since 1.36): a call that leaves `times` out, by position or by name, passes `1`: `greet("Lina")`, `greet("Lina", 2)`, `greet(name: "Lina", times: 3)`. A default value is a constant: a number (`-2` too), text without `{...}`, `true`/`false`, a duration, `None`, `Some(c)`, or a list, map (`[:]`), tuple or record of constants; anything else is `E2010`. It is checked against the parameter's type (`E2001`), and an `Int` is a `Float` for a `Float` parameter. Parameters with defaults come last (`E0101`). They apply to calls of the function by its name, methods in an `impl` included; a trait method's parameters have none (`E0101`), and a function used as a value takes every argument (`E2002`). Signatures in errors and the editor show them: `f(a: Int, b: Int = 2)`.
 - At the start of a statement, `if` is a statement, as before. Where a value is expected (since 1.35), `if c { a } else { b }` is an expression: `let kind = if n % 2 == 0 { "even" } else { "odd" }`. It means `match c { true => a, false => b }`, so both branches have one type (`E2001`) and the condition must be a `Bool` (`E2003`). `else` is required (`E0102`), and `else if` chains. A branch is one expression in braces; a branch with statements must end with `return`, `break` or `continue`, like a block arm of a `match`.
 
 ---
@@ -1425,7 +1426,7 @@ Every message is available in Arabic and English (`elomar --lang ar ...` or `ELO
 | `E2007` | A path does not return a value |
 | `E2008` | Type could not be inferred |
 | `E2009` | Non-exhaustive `match` |
-| `E2010` | Error in named arguments |
+| `E2010` | Error in named arguments; a default value that is not a constant |
 | `E2011` | Invalid `main` signature |
 | `E2012` | Value cannot be iterated |
 | `E2013` | `await` outside an `async fn` |
