@@ -7,13 +7,13 @@ other: ar/news.html
 
 # What's new
 
-## Copying a record with other values
+## 1.36: Copying a record with other values
 
 - `{ ...lina, grade: 96 }` is a copy of the record `lina` with another
   `grade`, and `lina` stays as it was. A field the record does not have is
   an error before the program runs. See [Records](05-types.html).
 
-## Default values for parameters
+## 1.36: Default values for parameters
 
 - `fn order(item: String, count: Int = 1)`: a call may leave `count` out,
   so `order("tea")` is `order("tea", 1)`. See
@@ -423,7 +423,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.35** | `if ... else ...` gives a value |
+| **1.36** | Copying a record with other values; default values for parameters |
+| 1.35 | `if ... else ...` gives a value |
 | 1.34 | Posting limits in `--web` sites: 5 posts and 20 comments an hour |
 | 1.33 | Comments on posts in `--web` sites |
 | 1.32 | An Atom feed of posts (`/feed.xml`) in `--web` sites |

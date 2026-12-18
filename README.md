@@ -53,7 +53,7 @@ The model's answer is checked against `Ticket` before your code sees it, a
 failure is a value you must handle, and `"mock"` runs offline; switch to
 OpenAI or Claude in `elomar.toml` without changing the code.
 
-> **Project status: v1.35.0, stable.** Programs written for 1.0 keep working in
+> **Project status: v1.36.0, stable.** Programs written for 1.0 keep working in
 > every 1.x version: see [`docs/stability.md`](docs/stability.md).
 > A working interpreter for the language, typed AI calls (an offline **mock**
 > provider, **OpenAI** and **Anthropic Claude**), agents with MCP, a standard
@@ -456,6 +456,7 @@ cargo run --profile fuzzing -p elomar-fuzz -- --seconds 60
 40. ✅ v1.33: comments on posts in `--web` sites.
 41. ✅ v1.34: posting limits (5 posts and 20 comments an hour) in `--web` sites.
 42. ✅ v1.35: `if ... else ...` gives a value where a value is expected.
+43. ✅ v1.36: copying a record with other values (`{ ...r, age: 31 }`) and default values for parameters.
 
 ## Editors
 
