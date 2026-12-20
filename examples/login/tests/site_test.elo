@@ -1,388 +1,388 @@
-// شغّلها من examples/login بـ `elomar test`: يُستدعى الموقع بطلبات تُبنى هنا،
-// فلا حاجة إلى شبكة.
-استخدم app.site
-استخدم قياسي.بيانات
+// Run these from examples/login with `elomar test`: the site is called with
+// requests built here, so no network is needed.
+use app.site
+use std.db
 
-دالة افتح() -> قاعدة_بيانات {
-    ليكن قاعدة = طابق بيانات.افتح(":memory:") {
-        نجاح(ق) => ق
-        فشل(خ) => {
-            تأكد(خطأ, خ.الرسالة())
-            أرجع افتح()
+fn open_db() -> Db {
+    let conn = match db.open(":memory:") {
+        Ok(c) => c
+        Err(e) => {
+            assert(false, e.message())
+            return open_db()
         }
     }
-    تأكد(site.جهز(قاعدة).is_ok())
-    أرجع قاعدة
+    assert(site.setup(conn).is_ok())
+    return conn
 }
 
-دالة طلب(طريقة: نص, مسار: نص, جلسة: نص, محتوى: نص) -> طلب_ويب {
-    متغير ترويسات: قاموس<نص, نص> = [:]
-    إذا !جلسة.فارغ() {
-        ترويسات["cookie"] = "session={جلسة}"
+fn request(method: String, path: String, session: String, body: String) -> HttpRequest {
+    var headers: Map<String, String> = [:]
+    if !session.is_empty() {
+        headers["cookie"] = "session={session}"
     }
-    أرجع { الطريقة: طريقة, المسار: مسار, الاستعلام: [:], الترويسات: ترويسات, المحتوى: محتوى }
+    return { method: method, path: path, query: [:], headers: headers, body: body }
 }
 
-/// معرّف الجلسة الذي يضعه الرد، أو "" إن لم يضع شيئًا أو حذفها.
-دالة جلسة_من(رد: رد_ويب) -> نص {
-    ليكن سطر = رد.الترويسات.اجلب_أو("Set-Cookie", "")
-    إذا !سطر.يبدأ_ب("session=") {
-        أرجع ""
+/// The session id the response sets, or "" if it sets none or deletes it.
+fn session_of(res: HttpResponse) -> String {
+    let line = res.headers.get_or("Set-Cookie", "")
+    if !line.starts_with("session=") {
+        return ""
     }
-    أرجع سطر.اقتطع(8, سطر.موقع(";").القيمة_أو(سطر.طول))
+    return line.slice(8, line.index_of(";").unwrap_or(line.length))
 }
 
-دالة اختبار_التسجيل_والخروج_والدخول() {
-    ليكن قاعدة = افتح()
-    ليكن رد = site.عالج(قاعدة, طلب("POST", "/register", "", "name=%D9%84%D9%8A%D9%86%D8%A7&password=12345678"))
-    تأكد_تساوي(رد.status, 303)
-    ليكن جلسة = جلسة_من(رد)
-    تأكد_تساوي(جلسة.طول, 64)
-    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", جلسة, "")), قيمة("لينا"))
-    تأكد(site.عالج(قاعدة, طلب("GET", "/", جلسة, "")).body.contains("أهلًا لينا"))
+fn test_register_logout_and_login() {
+    let conn = open_db()
+    let res = site.handle(conn, request("POST", "/register", "", "name=Jos%C3%A9&password=12345678"))
+    assert_eq(res.status, 303)
+    let session = session_of(res)
+    assert_eq(session.length, 64)
+    assert_eq(site.current_user(conn, request("GET", "/", session, "")), Some("José"))
+    assert(site.handle(conn, request("GET", "/", session, "")).body.contains("Hello, José"))
 
-    ليكن خروج = site.عالج(قاعدة, طلب("POST", "/logout", جلسة, ""))
-    تأكد(خروج.headers["Set-Cookie"].contains("Max-Age=0"))
-    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", جلسة, "")), لاشيء)
+    let logout = site.handle(conn, request("POST", "/logout", session, ""))
+    assert(logout.headers["Set-Cookie"].contains("Max-Age=0"))
+    assert_eq(site.current_user(conn, request("GET", "/", session, "")), None)
 
-    ليكن دخول = site.عالج(قاعدة, طلب("POST", "/login", "", "name=لينا&password=12345678"))
-    تأكد_تساوي(دخول.status, 303)
-    تأكد(جلسة_من(دخول) != جلسة)
+    let login = site.handle(conn, request("POST", "/login", "", "name=José&password=12345678"))
+    assert_eq(login.status, 303)
+    assert(session_of(login) != session)
 }
 
-دالة اختبار_كلمة_خاطئة_واسم_مجهول() {
-    ليكن قاعدة = افتح()
-    site.عالج(قاعدة, طلب("POST", "/register", "", "name=omar&password=correct-horse"))
-    ليكن خطأ_كلمة = site.عالج(قاعدة, طلب("POST", "/login", "", "name=omar&password=wrong-horse"))
-    ليكن مجهول = site.عالج(قاعدة, طلب("POST", "/login", "", "name=nobody&password=correct-horse"))
-    تأكد_تساوي(خطأ_كلمة.status, 401)
-    تأكد_تساوي(مجهول.status, 401)
-    تأكد_تساوي(خطأ_كلمة.body, مجهول.body)
-    تأكد_تساوي(جلسة_من(خطأ_كلمة), "")
+fn test_wrong_password_and_unknown_name() {
+    let conn = open_db()
+    site.handle(conn, request("POST", "/register", "", "name=omar&password=correct-horse"))
+    let wrong = site.handle(conn, request("POST", "/login", "", "name=omar&password=wrong-horse"))
+    let unknown = site.handle(conn, request("POST", "/login", "", "name=nobody&password=correct-horse"))
+    assert_eq(wrong.status, 401)
+    assert_eq(unknown.status, 401)
+    assert_eq(wrong.body, unknown.body)
+    assert_eq(session_of(wrong), "")
 }
 
-دالة اختبار_الاسم_لا_يتكرر_ويُفحص() {
-    ليكن قاعدة = افتح()
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/register", "", "name=sara&password=12345678")).status, 303)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/register", "", "name=sara&password=87654321")).status, 409)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/register", "", "name=&password=12345678")).status, 422)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/register", "", "name=ali&password=short")).status, 422)
+fn test_names_are_unique_and_checked() {
+    let conn = open_db()
+    assert_eq(site.handle(conn, request("POST", "/register", "", "name=sara&password=12345678")).status, 303)
+    assert_eq(site.handle(conn, request("POST", "/register", "", "name=sara&password=87654321")).status, 409)
+    assert_eq(site.handle(conn, request("POST", "/register", "", "name=&password=12345678")).status, 422)
+    assert_eq(site.handle(conn, request("POST", "/register", "", "name=ali&password=short")).status, 422)
 }
 
-دالة اختبار_كلمات_المرور_لا_تُحفظ() {
-    ليكن قاعدة = افتح()
-    site.عالج(قاعدة, طلب("POST", "/register", "", "name=lina&password=12345678"))
-    ليكن مخزن = بيانات.استعلم_واحدا<نص>(قاعدة, "SELECT hash FROM users WHERE name = 'lina'")
-    تأكد(مخزن.القيمة_أو(لاشيء).القيمة_أو("").يبدأ_ب("$argon2id$"))
+fn test_passwords_are_not_stored() {
+    let conn = open_db()
+    site.handle(conn, request("POST", "/register", "", "name=lina&password=12345678"))
+    let stored = db.query_one<String>(conn, "SELECT hash FROM users WHERE name = 'lina'")
+    assert(stored.unwrap_or(None).unwrap_or("").starts_with("$argon2id$"))
 }
 
-دالة اختبار_الجلسة_المزورة_لا_أحد() {
-    ليكن قاعدة = افتح()
-    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", "made-up", "")), لاشيء)
-    تأكد(site.عالج(قاعدة, طلب("GET", "/", "made-up", "")).body.contains("/login"))
+fn test_forged_session_is_nobody() {
+    let conn = open_db()
+    assert_eq(site.current_user(conn, request("GET", "/", "made-up", "")), None)
+    assert(site.handle(conn, request("GET", "/", "made-up", "")).body.contains("/login"))
 }
 
-دالة اختبار_ملف_التنسيق() {
-    ليكن قاعدة = افتح()
-    ليكن رد = site.عالج(قاعدة, طلب("GET", "/style.css", "", ""))
-    تأكد_تساوي(رد.status, 200)
-    تأكد(رد.headers["Content-Type"].يبدأ_ب("text/css"))
-    تأكد(site.عالج(قاعدة, طلب("GET", "/", "", "")).body.contains("/style.css"))
-    // لا يخرج طلب من مجلد public.
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/../elomar.toml", "", "")).status, 404)
+fn test_stylesheet() {
+    let conn = open_db()
+    let res = site.handle(conn, request("GET", "/style.css", "", ""))
+    assert_eq(res.status, 200)
+    assert(res.headers["Content-Type"].starts_with("text/css"))
+    assert(site.handle(conn, request("GET", "/", "", "")).body.contains("/style.css"))
+    // No request gets out of the public folder.
+    assert_eq(site.handle(conn, request("GET", "/../elomar.toml", "", "")).status, 404)
 }
 
-دالة اختبار_الأسماء_لا_تحقن_HTML() {
-    ليكن قاعدة = افتح()
-    ليكن رد = site.عالج(قاعدة, طلب("POST", "/register", "", "name=%3Cscript%3E&password=12345678"))
-    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/", جلسة_من(رد), "")).body
-    تأكد(صفحة.contains("&lt;script&gt;"))
-    تأكد(!صفحة.contains("<script>"))
+fn test_names_cannot_inject_html() {
+    let conn = open_db()
+    let res = site.handle(conn, request("POST", "/register", "", "name=%3Cscript%3E&password=12345678"))
+    let page = site.handle(conn, request("GET", "/", session_of(res), "")).body
+    assert(page.contains("&lt;script&gt;"))
+    assert(!page.contains("<script>"))
 }
 
-دالة اختبار_الصفحات_من_القوالب() {
-    ليكن قاعدة = افتح()
-    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/login", "", "")).body
-    تأكد(صفحة.يبدأ_ب("<!doctype html>"))
-    تأكد(صفحة.contains("<title>الدخول</title>"))
-    تأكد(صفحة.contains("<form method=\"post\" action=\"/login\">"))
+fn test_pages_come_from_templates() {
+    let conn = open_db()
+    let page = site.handle(conn, request("GET", "/login", "", "")).body
+    assert(page.starts_with("<!doctype html>"))
+    assert(page.contains("<title>Log in</title>"))
+    assert(page.contains("<form method=\"post\" action=\"/login\">"))
 }
 
-دالة اختبار_صفحة_العضو() {
-    ليكن قاعدة = افتح()
-    ليكن رد = site.عالج(قاعدة, طلب("POST", "/register", "", "name=%D9%84%D9%8A%D9%86%D8%A7&password=12345678"))
-    // الرابط في الصفحة الخاصة يرمّز الاسم، والخادم يفك ترميز المسار.
-    تأكد(site.عالج(قاعدة, طلب("GET", "/", جلسة_من(رد), "")).body.contains("/u/%D9%84%D9%8A%D9%86%D8%A7"))
-    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/u/لينا", "", ""))
-    تأكد_تساوي(صفحة.status, 200)
-    تأكد(صفحة.body.contains("<h1>لينا</h1>"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/u/nobody", "", "")).status, 404)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/u/لينا/more", "", "")).status, 404)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/register", "", "name=a%2Fb&password=12345678")).status, 422)
+fn test_member_page() {
+    let conn = open_db()
+    let res = site.handle(conn, request("POST", "/register", "", "name=Jos%C3%A9&password=12345678"))
+    // The link on the private page encodes the name, and the server decodes the path.
+    assert(site.handle(conn, request("GET", "/", session_of(res), "")).body.contains("/u/Jos%C3%A9"))
+    let page = site.handle(conn, request("GET", "/u/José", "", ""))
+    assert_eq(page.status, 200)
+    assert(page.body.contains("<h1>José</h1>"))
+    assert_eq(site.handle(conn, request("GET", "/u/nobody", "", "")).status, 404)
+    assert_eq(site.handle(conn, request("GET", "/u/José/more", "", "")).status, 404)
+    assert_eq(site.handle(conn, request("POST", "/register", "", "name=a%2Fb&password=12345678")).status, 422)
 }
 
-دالة اختبار_المحاولات_محدودة() {
-    ليكن قاعدة = افتح()
-    site.عالج(قاعدة, طلب("POST", "/register", "", "name=huda&password=12345678"))
-    // دخول صحيح يمحو ما قبله من المحاولات الفاشلة.
-    site.عالج(قاعدة, طلب("POST", "/login", "", "name=huda&password=wrong-pass"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=huda&password=12345678")).status, 303)
-    لكل _ في 0..5 {
-        تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=huda&password=wrong-pass")).status, 401)
+fn test_attempts_are_limited() {
+    let conn = open_db()
+    site.handle(conn, request("POST", "/register", "", "name=huda&password=12345678"))
+    // A successful login clears the failed attempts before it.
+    site.handle(conn, request("POST", "/login", "", "name=huda&password=wrong-pass"))
+    assert_eq(site.handle(conn, request("POST", "/login", "", "name=huda&password=12345678")).status, 303)
+    for _ in 0..5 {
+        assert_eq(site.handle(conn, request("POST", "/login", "", "name=huda&password=wrong-pass")).status, 401)
     }
-    // بعد 5 محاولات فاشلة يُرفض الاسم، ولو كانت كلمة المرور صحيحة.
-    ليكن مرفوض = site.عالج(قاعدة, طلب("POST", "/login", "", "name=huda&password=12345678"))
-    تأكد_تساوي(مرفوض.status, 429)
-    تأكد_تساوي(جلسة_من(مرفوض), "")
-    // ولا يمس ذلك الأسماء الأخرى.
-    site.عالج(قاعدة, طلب("POST", "/register", "", "name=amal&password=12345678"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=amal&password=12345678")).status, 303)
+    // After 5 failed attempts the name is refused, even with the right password.
+    let refused = site.handle(conn, request("POST", "/login", "", "name=huda&password=12345678"))
+    assert_eq(refused.status, 429)
+    assert_eq(session_of(refused), "")
+    // Other names are not affected.
+    site.handle(conn, request("POST", "/register", "", "name=amal&password=12345678"))
+    assert_eq(site.handle(conn, request("POST", "/login", "", "name=amal&password=12345678")).status, 303)
 }
 
-دالة اختبار_الجلسة_تنتهي() {
-    ليكن قاعدة = افتح()
-    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=nour&password=12345678")))
-    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", جلسة, "")), قيمة("nour"))
-    // كأن الدخول كان قبل 31 يومًا.
-    بيانات.شغل(قاعدة, "UPDATE sessions SET at = at - 31 * 24 * 60 * 60 * 1000")
-    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", جلسة, "")), لاشيء)
-    // والدخول من جديد يحذف الجلسة المنتهية.
-    site.عالج(قاعدة, طلب("POST", "/login", "", "name=nour&password=12345678"))
-    تأكد_تساوي(بيانات.استعلم_واحدا<صحيح>(قاعدة, "SELECT COUNT(*) FROM sessions"), نجاح(قيمة(1)))
+fn test_session_expires() {
+    let conn = open_db()
+    let session = session_of(site.handle(conn, request("POST", "/register", "", "name=nour&password=12345678")))
+    assert_eq(site.current_user(conn, request("GET", "/", session, "")), Some("nour"))
+    // As if the login was 31 days ago.
+    db.execute(conn, "UPDATE sessions SET at = at - 31 * 24 * 60 * 60 * 1000")
+    assert_eq(site.current_user(conn, request("GET", "/", session, "")), None)
+    // Logging in again deletes the expired session.
+    site.handle(conn, request("POST", "/login", "", "name=nour&password=12345678"))
+    assert_eq(db.query_one<Int>(conn, "SELECT COUNT(*) FROM sessions"), Ok(Some(1)))
 }
 
-دالة اختبار_تغيير_كلمة_المرور() {
-    ليكن قاعدة = افتح()
-    ليكن هنا = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=rami&password=12345678")))
-    ليكن هناك = جلسة_من(site.عالج(قاعدة, طلب("POST", "/login", "", "name=rami&password=12345678")))
-    // من لم يدخل يُحوَّل إلى الدخول.
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/password", "", "")).status, 303)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/password", "", "current=12345678&new=abcdefgh")).status, 303)
-    تأكد(site.عالج(قاعدة, طلب("GET", "/password", هنا, "")).body.contains("action=\"/password\""))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/password", هنا, "current=wrong-pass&new=abcdefgh")).status, 401)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/password", هنا, "current=12345678&new=short")).status, 422)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/password", هنا, "current=12345678&new=abcdefgh")).status, 200)
-    // تبقى هذه الجلسة، وتُغلق الأخرى.
-    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", هنا, "")), قيمة("rami"))
-    تأكد_تساوي(site.المستخدم(قاعدة, طلب("GET", "/", هناك, "")), لاشيء)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=rami&password=12345678")).status, 401)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/login", "", "name=rami&password=abcdefgh")).status, 303)
+fn test_change_password() {
+    let conn = open_db()
+    let here = session_of(site.handle(conn, request("POST", "/register", "", "name=rami&password=12345678")))
+    let there = session_of(site.handle(conn, request("POST", "/login", "", "name=rami&password=12345678")))
+    // Visitors who are not logged in are sent to the login page.
+    assert_eq(site.handle(conn, request("GET", "/password", "", "")).status, 303)
+    assert_eq(site.handle(conn, request("POST", "/password", "", "current=12345678&new=abcdefgh")).status, 303)
+    assert(site.handle(conn, request("GET", "/password", here, "")).body.contains("action=\"/password\""))
+    assert_eq(site.handle(conn, request("POST", "/password", here, "current=wrong-pass&new=abcdefgh")).status, 401)
+    assert_eq(site.handle(conn, request("POST", "/password", here, "current=12345678&new=short")).status, 422)
+    assert_eq(site.handle(conn, request("POST", "/password", here, "current=12345678&new=abcdefgh")).status, 200)
+    // This session stays, and the other one is closed.
+    assert_eq(site.current_user(conn, request("GET", "/", here, "")), Some("rami"))
+    assert_eq(site.current_user(conn, request("GET", "/", there, "")), None)
+    assert_eq(site.handle(conn, request("POST", "/login", "", "name=rami&password=12345678")).status, 401)
+    assert_eq(site.handle(conn, request("POST", "/login", "", "name=rami&password=abcdefgh")).status, 303)
 }
 
-دالة اختبار_المنشورات() {
-    ليكن قاعدة = افتح()
-    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=%D9%84%D9%8A%D9%86%D8%A7&password=12345678")))
-    // من لم يدخل لا يكتب.
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/new", "", "")).status, 303)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/new", "", "title=a&body=b")).status, 303)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=&body=b")).status, 422)
-    ليكن رد = site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=%D8%A3%D9%88%D9%84+%D9%85%D9%86%D8%B4%D9%88%D8%B1&body=%D8%B3%D8%B7%D8%B1%0A%D8%B3%D8%B7%D8%B1"))
-    تأكد_تساوي(رد.status, 303)
-    تأكد_تساوي(رد.headers["Location"], "/posts/1")
-    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/posts/1", "", ""))
-    تأكد_تساوي(صفحة.status, 200)
-    تأكد(صفحة.body.contains("<h1>أول منشور</h1>"))
-    تأكد(صفحة.body.contains("سطر\nسطر"))
-    // يظهر في الرئيسية وفي صفحة كاتبه.
-    تأكد(site.عالج(قاعدة, طلب("GET", "/", "", "")).body.contains("<a href=\"/posts/1\">أول منشور</a>"))
-    تأكد(site.عالج(قاعدة, طلب("GET", "/u/لينا", "", "")).body.contains("/posts/1"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/2", "", "")).status, 404)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/abc", "", "")).status, 404)
+fn test_posts() {
+    let conn = open_db()
+    let session = session_of(site.handle(conn, request("POST", "/register", "", "name=Jos%C3%A9&password=12345678")))
+    // Visitors who are not logged in cannot write.
+    assert_eq(site.handle(conn, request("GET", "/new", "", "")).status, 303)
+    assert_eq(site.handle(conn, request("POST", "/new", "", "title=a&body=b")).status, 303)
+    assert_eq(site.handle(conn, request("POST", "/new", session, "title=&body=b")).status, 422)
+    let res = site.handle(conn, request("POST", "/new", session, "title=First+post&body=line%0Aline"))
+    assert_eq(res.status, 303)
+    assert_eq(res.headers["Location"], "/posts/1")
+    let page = site.handle(conn, request("GET", "/posts/1", "", ""))
+    assert_eq(page.status, 200)
+    assert(page.body.contains("<h1>First post</h1>"))
+    assert(page.body.contains("line\nline"))
+    // It shows on the home page and on its author's page.
+    assert(site.handle(conn, request("GET", "/", "", "")).body.contains("<a href=\"/posts/1\">First post</a>"))
+    assert(site.handle(conn, request("GET", "/u/José", "", "")).body.contains("/posts/1"))
+    assert_eq(site.handle(conn, request("GET", "/posts/2", "", "")).status, 404)
+    assert_eq(site.handle(conn, request("GET", "/posts/abc", "", "")).status, 404)
 }
 
-دالة اختبار_لا_يحذف_المنشور_إلا_كاتبه() {
-    ليكن قاعدة = افتح()
-    ليكن كاتب = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=sami&password=12345678")))
-    ليكن آخر = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=dana&password=12345678")))
-    site.عالج(قاعدة, طلب("POST", "/new", كاتب, "title=hi&body=there"))
-    // زر الحذف لكاتبه وحده.
-    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", كاتب, "")).body.contains("/posts/1/delete"))
-    تأكد(!site.عالج(قاعدة, طلب("GET", "/posts/1", آخر, "")).body.contains("/posts/1/delete"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/delete", "", "")).status, 303)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/delete", آخر, "")).status, 403)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).status, 200)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/delete", كاتب, "")).status, 303)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).status, 404)
+fn test_only_the_author_deletes_a_post() {
+    let conn = open_db()
+    let author = session_of(site.handle(conn, request("POST", "/register", "", "name=sami&password=12345678")))
+    let other = session_of(site.handle(conn, request("POST", "/register", "", "name=dana&password=12345678")))
+    site.handle(conn, request("POST", "/new", author, "title=hi&body=there"))
+    // Only the author sees the delete button.
+    assert(site.handle(conn, request("GET", "/posts/1", author, "")).body.contains("/posts/1/delete"))
+    assert(!site.handle(conn, request("GET", "/posts/1", other, "")).body.contains("/posts/1/delete"))
+    assert_eq(site.handle(conn, request("POST", "/posts/1/delete", "", "")).status, 303)
+    assert_eq(site.handle(conn, request("POST", "/posts/1/delete", other, "")).status, 403)
+    assert_eq(site.handle(conn, request("GET", "/posts/1", "", "")).status, 200)
+    assert_eq(site.handle(conn, request("POST", "/posts/1/delete", author, "")).status, 303)
+    assert_eq(site.handle(conn, request("GET", "/posts/1", "", "")).status, 404)
 }
 
-دالة اختبار_المنشورات_لا_تحقن_HTML() {
-    ليكن قاعدة = افتح()
-    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=eve&password=12345678")))
-    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=%3Cb%3Ex%3C%2Fb%3E&body=%3Cscript%3Ealert(1)%3C%2Fscript%3E"))
-    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body
-    تأكد(صفحة.contains("&lt;script&gt;"))
-    تأكد(!صفحة.contains("<script>"))
-    تأكد(!صفحة.contains("<b>x</b>"))
-    تأكد(!site.عالج(قاعدة, طلب("GET", "/", "", "")).body.contains("<b>x</b>"))
+fn test_posts_cannot_inject_html() {
+    let conn = open_db()
+    let session = session_of(site.handle(conn, request("POST", "/register", "", "name=eve&password=12345678")))
+    site.handle(conn, request("POST", "/new", session, "title=%3Cb%3Ex%3C%2Fb%3E&body=%3Cscript%3Ealert(1)%3C%2Fscript%3E"))
+    let page = site.handle(conn, request("GET", "/posts/1", "", "")).body
+    assert(page.contains("&lt;script&gt;"))
+    assert(!page.contains("<script>"))
+    assert(!page.contains("<b>x</b>"))
+    assert(!site.handle(conn, request("GET", "/", "", "")).body.contains("<b>x</b>"))
 }
 
-دالة اختبار_ملف_الجلسة_يبقى_30_يوما() {
-    ليكن قاعدة = افتح()
-    ليكن رد = site.عالج(قاعدة, طلب("POST", "/register", "", "name=zaid&password=12345678"))
-    تأكد(رد.headers["Set-Cookie"].contains("Max-Age=2592000"))
+fn test_session_cookie_lasts_30_days() {
+    let conn = open_db()
+    let res = site.handle(conn, request("POST", "/register", "", "name=zaid&password=12345678"))
+    assert(res.headers["Set-Cookie"].contains("Max-Age=2592000"))
 }
 
-دالة اختبار_المنشور_بماركداون() {
-    ليكن قاعدة = افتح()
-    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=noor&password=12345678")))
-    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=md&body=%2A%2A%D8%B9%D8%B1%D9%8A%D8%B6%2A%2A%0A%0A%5B%D8%B1%D8%A7%D8%A8%D8%B7%5D%28javascript%3Aalert%281%29%29"))
-    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body
-    تأكد(صفحة.contains("<strong>عريض</strong>"))
-    // الروابط الخطرة لا تصل إلى الصفحة.
-    تأكد(صفحة.contains("<a href=\"#\">رابط</a>"))
-    تأكد(!صفحة.contains("javascript:"))
+fn test_post_markdown() {
+    let conn = open_db()
+    let session = session_of(site.handle(conn, request("POST", "/register", "", "name=noor&password=12345678")))
+    site.handle(conn, request("POST", "/new", session, "title=md&body=%2A%2Abold%2A%2A%0A%0A%5Blink%5D%28javascript%3Aalert%281%29%29"))
+    let page = site.handle(conn, request("GET", "/posts/1", "", "")).body
+    assert(page.contains("<strong>bold</strong>"))
+    // Dangerous links never reach the page.
+    assert(page.contains("<a href=\"#\">link</a>"))
+    assert(!page.contains("javascript:"))
 }
 
-دالة اختبار_يعدل_الكاتب_منشوره() {
-    ليكن قاعدة = افتح()
-    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=huda&password=12345678")))
-    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=old&body=first"))
-    تأكد(!site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body.contains("عُدّل"))
-    // الرابط لكاتبه، والاستمارة معبّأة بالمنشور.
-    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", جلسة, "")).body.contains("/posts/1/edit"))
-    ليكن استمارة = site.عالج(قاعدة, طلب("GET", "/posts/1/edit", جلسة, "")).body
-    تأكد(استمارة.contains("value=\"old\""))
-    تأكد(استمارة.contains(">first</textarea>"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/edit", جلسة, "title=&body=x")).status, 422)
-    ليكن رد = site.عالج(قاعدة, طلب("POST", "/posts/1/edit", جلسة, "title=new&body=%2A%2Asecond%2A%2A"))
-    تأكد_تساوي(رد.status, 303)
-    تأكد_تساوي(رد.headers["Location"], "/posts/1")
-    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body
-    تأكد(صفحة.contains("<h1>new</h1>"))
-    تأكد(صفحة.contains("<strong>second</strong>"))
-    تأكد(صفحة.contains("عُدّل في"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/9/edit", جلسة, "")).status, 404)
+fn test_author_edits_their_post() {
+    let conn = open_db()
+    let session = session_of(site.handle(conn, request("POST", "/register", "", "name=huda&password=12345678")))
+    site.handle(conn, request("POST", "/new", session, "title=old&body=first"))
+    assert(!site.handle(conn, request("GET", "/posts/1", "", "")).body.contains("Edited on"))
+    // The link is for the author, and the form is filled with the post.
+    assert(site.handle(conn, request("GET", "/posts/1", session, "")).body.contains("/posts/1/edit"))
+    let form = site.handle(conn, request("GET", "/posts/1/edit", session, "")).body
+    assert(form.contains("value=\"old\""))
+    assert(form.contains(">first</textarea>"))
+    assert_eq(site.handle(conn, request("POST", "/posts/1/edit", session, "title=&body=x")).status, 422)
+    let res = site.handle(conn, request("POST", "/posts/1/edit", session, "title=new&body=%2A%2Asecond%2A%2A"))
+    assert_eq(res.status, 303)
+    assert_eq(res.headers["Location"], "/posts/1")
+    let page = site.handle(conn, request("GET", "/posts/1", "", "")).body
+    assert(page.contains("<h1>new</h1>"))
+    assert(page.contains("<strong>second</strong>"))
+    assert(page.contains("Edited on"))
+    assert_eq(site.handle(conn, request("GET", "/posts/9/edit", session, "")).status, 404)
 }
 
-دالة اختبار_لا_يعدل_المنشور_إلا_كاتبه() {
-    ليكن قاعدة = افتح()
-    ليكن كاتب = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=amal&password=12345678")))
-    ليكن آخر = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=fadi&password=12345678")))
-    site.عالج(قاعدة, طلب("POST", "/new", كاتب, "title=mine&body=text"))
-    تأكد(!site.عالج(قاعدة, طلب("GET", "/posts/1", آخر, "")).body.contains("/posts/1/edit"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/1/edit", "", "")).status, 303)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("GET", "/posts/1/edit", آخر, "")).status, 403)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/edit", "", "title=x&body=y")).status, 303)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/edit", آخر, "title=x&body=y")).status, 403)
-    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body.contains("<h1>mine</h1>"))
+fn test_only_the_author_edits_a_post() {
+    let conn = open_db()
+    let author = session_of(site.handle(conn, request("POST", "/register", "", "name=amal&password=12345678")))
+    let other = session_of(site.handle(conn, request("POST", "/register", "", "name=fadi&password=12345678")))
+    site.handle(conn, request("POST", "/new", author, "title=mine&body=text"))
+    assert(!site.handle(conn, request("GET", "/posts/1", other, "")).body.contains("/posts/1/edit"))
+    assert_eq(site.handle(conn, request("GET", "/posts/1/edit", "", "")).status, 303)
+    assert_eq(site.handle(conn, request("GET", "/posts/1/edit", other, "")).status, 403)
+    assert_eq(site.handle(conn, request("POST", "/posts/1/edit", "", "title=x&body=y")).status, 303)
+    assert_eq(site.handle(conn, request("POST", "/posts/1/edit", other, "title=x&body=y")).status, 403)
+    assert(site.handle(conn, request("GET", "/posts/1", "", "")).body.contains("<h1>mine</h1>"))
 }
 
-/// طلب GET فيه ?page=`صفحة`.
-دالة طلب_صفحة(مسار: نص, صفحة: نص) -> طلب_ويب {
-    أرجع { الطريقة: "GET", المسار: مسار, الاستعلام: ["page": صفحة], الترويسات: [:], المحتوى: "" }
+/// A GET request with ?page=`page`.
+fn page_request(path: String, page: String) -> HttpRequest {
+    return { method: "GET", path: path, query: ["page": page], headers: [:], body: "" }
 }
 
-دالة اختبار_المنشورات_في_صفحات() {
-    ليكن قاعدة = افتح()
-    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=rana&password=12345678")))
-    لكل ر في 1..=25 {
-        site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=p{ر}&body=x"))
-        // كأنها كُتبت قبل ساعة، فلا يوقفها حد المنشورات.
-        بيانات.شغل(قاعدة, "UPDATE posts SET at = 0")
+fn test_posts_are_paged() {
+    let conn = open_db()
+    let session = session_of(site.handle(conn, request("POST", "/register", "", "name=rana&password=12345678")))
+    for n in 1..=25 {
+        site.handle(conn, request("POST", "/new", session, "title=p{n}&body=x"))
+        // As if written an hour ago, so the post limit does not stop them.
+        db.execute(conn, "UPDATE posts SET at = 0")
     }
-    // الأولى: الأحدث (25 إلى 16)، ورابط الأقدم وحده.
-    ليكن أولى = site.عالج(قاعدة, طلب("GET", "/", "", "")).body
-    تأكد(أولى.contains(">p25</a>"))
-    تأكد(أولى.contains(">p16</a>"))
-    تأكد(!أولى.contains(">p15</a>"))
-    تأكد(أولى.contains("href=\"/?page=2\""))
-    تأكد(!أولى.contains("الأحدث"))
-    ليكن ثانية = site.عالج(قاعدة, طلب_صفحة("/", "2")).body
-    تأكد(ثانية.contains(">p15</a>"))
-    تأكد(ثانية.contains("href=\"/?page=1\""))
-    تأكد(ثانية.contains("href=\"/?page=3\""))
-    // الأخيرة: 5 منشورات، ولا رابط للأقدم.
-    ليكن ثالثة = site.عالج(قاعدة, طلب_صفحة("/", "3")).body
-    تأكد(ثالثة.contains(">p1</a>"))
-    تأكد(!ثالثة.contains("?page=4"))
-    // رقم غير صالح: الصفحة الأولى.
-    تأكد(site.عالج(قاعدة, طلب_صفحة("/", "abc")).body.contains(">p25</a>"))
-    تأكد(site.عالج(قاعدة, طلب_صفحة("/", "-1")).body.contains(">p25</a>"))
-    // وصفحة العضو مثلها.
-    ليكن عضو = site.عالج(قاعدة, طلب_صفحة("/u/rana", "3")).body
-    تأكد(عضو.contains(">p1</a>"))
-    تأكد(عضو.contains("href=\"/u/rana?page=2\""))
+    // The first page: the newest (25 to 16), and only a link to older posts.
+    let first = site.handle(conn, request("GET", "/", "", "")).body
+    assert(first.contains(">p25</a>"))
+    assert(first.contains(">p16</a>"))
+    assert(!first.contains(">p15</a>"))
+    assert(first.contains("href=\"/?page=2\""))
+    assert(!first.contains("Newer"))
+    let second = site.handle(conn, page_request("/", "2")).body
+    assert(second.contains(">p15</a>"))
+    assert(second.contains("href=\"/?page=1\""))
+    assert(second.contains("href=\"/?page=3\""))
+    // The last page: 5 posts, and no link to older ones.
+    let third = site.handle(conn, page_request("/", "3")).body
+    assert(third.contains(">p1</a>"))
+    assert(!third.contains("?page=4"))
+    // An invalid number: the first page.
+    assert(site.handle(conn, page_request("/", "abc")).body.contains(">p25</a>"))
+    assert(site.handle(conn, page_request("/", "-1")).body.contains(">p25</a>"))
+    // Member pages work the same way.
+    let member = site.handle(conn, page_request("/u/rana", "3")).body
+    assert(member.contains(">p1</a>"))
+    assert(member.contains("href=\"/u/rana?page=2\""))
 }
 
-دالة اختبار_خلاصة_المنشورات() {
-    ليكن قاعدة = افتح()
-    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=%3Cmay%3E&password=12345678")))
-    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=first&body=one"))
-    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=A+%26+%3Cb%3E&body=%2A%2Atwo%2A%2A"))
-    ليكن خلاصة = site.عالج(قاعدة, { الطريقة: "GET", المسار: "/feed.xml", الاستعلام: [:], الترويسات: ["host": "example.com", "x-forwarded-proto": "https"], المحتوى: "" })
-    تأكد_تساوي(خلاصة.status, 200)
-    تأكد(خلاصة.headers["Content-Type"].starts_with("application/atom+xml"))
-    ليكن xml = خلاصة.body
-    تأكد(xml.starts_with("<?xml version=\"1.0\" encoding=\"utf-8\"?>"))
-    تأكد(xml.contains("<feed xmlns=\"http://www.w3.org/2005/Atom\">"))
-    تأكد(xml.contains("<link rel=\"self\" href=\"https://example.com/feed.xml\"/>"))
-    // الأحدث أولًا، والروابط كاملة.
-    تأكد(xml.index_of("/posts/2").unwrap_or(-1) < xml.index_of("/posts/1").unwrap_or(-1))
-    تأكد(xml.contains("<id>https://example.com/posts/1</id>"))
-    // كل شيء مهرَّب: العنوان والاسم والنص (HTML داخل XML).
-    تأكد(xml.contains("<title>A &amp; &lt;b&gt;</title>"))
-    تأكد(xml.contains("<name>&lt;may&gt;</name>"))
-    تأكد(xml.contains("&lt;strong&gt;two&lt;/strong&gt;"))
-    تأكد(!xml.contains("<b>"))
-    تأكد(!xml.contains("<strong>"))
-    // وفي رأس كل صفحة رابط لها.
-    تأكد(site.عالج(قاعدة, طلب("GET", "/", "", "")).body.contains("href=\"/feed.xml\""))
+fn test_posts_feed() {
+    let conn = open_db()
+    let session = session_of(site.handle(conn, request("POST", "/register", "", "name=%3Cmay%3E&password=12345678")))
+    site.handle(conn, request("POST", "/new", session, "title=first&body=one"))
+    site.handle(conn, request("POST", "/new", session, "title=A+%26+%3Cb%3E&body=%2A%2Atwo%2A%2A"))
+    let feed = site.handle(conn, { method: "GET", path: "/feed.xml", query: [:], headers: ["host": "example.com", "x-forwarded-proto": "https"], body: "" })
+    assert_eq(feed.status, 200)
+    assert(feed.headers["Content-Type"].starts_with("application/atom+xml"))
+    let xml = feed.body
+    assert(xml.starts_with("<?xml version=\"1.0\" encoding=\"utf-8\"?>"))
+    assert(xml.contains("<feed xmlns=\"http://www.w3.org/2005/Atom\">"))
+    assert(xml.contains("<link rel=\"self\" href=\"https://example.com/feed.xml\"/>"))
+    // Newest first, with absolute links.
+    assert(xml.index_of("/posts/2").unwrap_or(-1) < xml.index_of("/posts/1").unwrap_or(-1))
+    assert(xml.contains("<id>https://example.com/posts/1</id>"))
+    // Everything is escaped: the title, the name and the text (HTML inside XML).
+    assert(xml.contains("<title>A &amp; &lt;b&gt;</title>"))
+    assert(xml.contains("<name>&lt;may&gt;</name>"))
+    assert(xml.contains("&lt;strong&gt;two&lt;/strong&gt;"))
+    assert(!xml.contains("<b>"))
+    assert(!xml.contains("<strong>"))
+    // And every page links to it in its head.
+    assert(site.handle(conn, request("GET", "/", "", "")).body.contains("href=\"/feed.xml\""))
 }
 
-دالة اختبار_التعليقات() {
-    ليكن قاعدة = افتح()
-    ليكن كاتب = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=salma&password=12345678")))
-    ليكن قارئ = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=%3Ckhalid%3E&password=12345678")))
-    ليكن ثالث = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=nada&password=12345678")))
-    site.عالج(قاعدة, طلب("POST", "/new", كاتب, "title=hi&body=there"))
-    // من لم يدخل يقرأ ولا يعلّق.
-    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body.contains("التعليقات (0)"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/comments", "", "body=x")).status, 303)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/comments", قارئ, "body=")).status, 422)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/9/comments", قارئ, "body=x")).status, 404)
-    ليكن رد = site.عالج(قاعدة, طلب("POST", "/posts/1/comments", قارئ, "body=%3Cscript%3Ealert(1)%3C%2Fscript%3E"))
-    تأكد_تساوي(رد.status, 303)
-    تأكد_تساوي(رد.headers["Location"], "/posts/1")
-    ليكن صفحة = site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body
-    تأكد(صفحة.contains("التعليقات (1)"))
-    تأكد(صفحة.contains("&lt;script&gt;alert(1)&lt;/script&gt;"))
-    تأكد(صفحة.contains("&lt;khalid&gt;"))
-    تأكد(!صفحة.contains("<script>"))
-    // زر الحذف لكاتب التعليق ولكاتب المنشور، لا لغيرهما.
-    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", قارئ, "")).body.contains("/comments/1/delete"))
-    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", كاتب, "")).body.contains("/comments/1/delete"))
-    تأكد(!site.عالج(قاعدة, طلب("GET", "/posts/1", ثالث, "")).body.contains("/comments/1/delete"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/comments/1/delete", ثالث, "")).status, 403)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/comments/1/delete", كاتب, "")).status, 303)
-    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body.contains("التعليقات (0)"))
-    // وصاحب التعليق يحذفه، وحذف المنشور يحذف تعليقاته.
-    // (SQLite يعيد الرقم 1 بعد حذف التعليق الوحيد.)
-    site.عالج(قاعدة, طلب("POST", "/posts/1/comments", ثالث, "body=two"))
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/comments/1/delete", ثالث, "")).status, 303)
-    site.عالج(قاعدة, طلب("POST", "/posts/1/comments", ثالث, "body=three"))
-    site.عالج(قاعدة, طلب("POST", "/posts/1/delete", كاتب, ""))
-    تأكد_تساوي(بيانات.استعلم_واحدا<صحيح>(قاعدة, "SELECT COUNT(*) FROM comments"), نجاح(قيمة(0)))
+fn test_comments() {
+    let conn = open_db()
+    let author = session_of(site.handle(conn, request("POST", "/register", "", "name=salma&password=12345678")))
+    let reader = session_of(site.handle(conn, request("POST", "/register", "", "name=%3Ckhalid%3E&password=12345678")))
+    let third = session_of(site.handle(conn, request("POST", "/register", "", "name=nada&password=12345678")))
+    site.handle(conn, request("POST", "/new", author, "title=hi&body=there"))
+    // Visitors who are not logged in can read but not comment.
+    assert(site.handle(conn, request("GET", "/posts/1", "", "")).body.contains("Comments (0)"))
+    assert_eq(site.handle(conn, request("POST", "/posts/1/comments", "", "body=x")).status, 303)
+    assert_eq(site.handle(conn, request("POST", "/posts/1/comments", reader, "body=")).status, 422)
+    assert_eq(site.handle(conn, request("POST", "/posts/9/comments", reader, "body=x")).status, 404)
+    let res = site.handle(conn, request("POST", "/posts/1/comments", reader, "body=%3Cscript%3Ealert(1)%3C%2Fscript%3E"))
+    assert_eq(res.status, 303)
+    assert_eq(res.headers["Location"], "/posts/1")
+    let page = site.handle(conn, request("GET", "/posts/1", "", "")).body
+    assert(page.contains("Comments (1)"))
+    assert(page.contains("&lt;script&gt;alert(1)&lt;/script&gt;"))
+    assert(page.contains("&lt;khalid&gt;"))
+    assert(!page.contains("<script>"))
+    // The delete button is for the comment's author and the post's author only.
+    assert(site.handle(conn, request("GET", "/posts/1", reader, "")).body.contains("/comments/1/delete"))
+    assert(site.handle(conn, request("GET", "/posts/1", author, "")).body.contains("/comments/1/delete"))
+    assert(!site.handle(conn, request("GET", "/posts/1", third, "")).body.contains("/comments/1/delete"))
+    assert_eq(site.handle(conn, request("POST", "/comments/1/delete", third, "")).status, 403)
+    assert_eq(site.handle(conn, request("POST", "/comments/1/delete", author, "")).status, 303)
+    assert(site.handle(conn, request("GET", "/posts/1", "", "")).body.contains("Comments (0)"))
+    // A comment's author can delete it, and deleting a post deletes its comments.
+    // (SQLite reuses id 1 after the only comment is deleted.)
+    site.handle(conn, request("POST", "/posts/1/comments", third, "body=two"))
+    assert_eq(site.handle(conn, request("POST", "/comments/1/delete", third, "")).status, 303)
+    site.handle(conn, request("POST", "/posts/1/comments", third, "body=three"))
+    site.handle(conn, request("POST", "/posts/1/delete", author, ""))
+    assert_eq(db.query_one<Int>(conn, "SELECT COUNT(*) FROM comments"), Ok(Some(0)))
 }
 
-دالة اختبار_حدود_النشر_والتعليق() {
-    ليكن قاعدة = افتح()
-    ليكن كثير = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=busy&password=12345678")))
-    ليكن آخر = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=calm&password=12345678")))
-    لكل ر في 1..=5 {
-        تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/new", كثير, "title=p{ر}&body=x")).status, 303)
+fn test_post_and_comment_limits() {
+    let conn = open_db()
+    let busy = session_of(site.handle(conn, request("POST", "/register", "", "name=busy&password=12345678")))
+    let other = session_of(site.handle(conn, request("POST", "/register", "", "name=calm&password=12345678")))
+    for n in 1..=5 {
+        assert_eq(site.handle(conn, request("POST", "/new", busy, "title=p{n}&body=x")).status, 303)
     }
-    // السادس في الساعة نفسها يُرفض، وتبقى الاستمارة بما كتبه.
-    ليكن سادس = site.عالج(قاعدة, طلب("POST", "/new", كثير, "title=sixth&body=x"))
-    تأكد_تساوي(سادس.status, 429)
-    تأكد(سادس.body.contains("value=\"sixth\""))
-    // والحد لكل عضو وحده.
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/new", آخر, "title=mine&body=x")).status, 303)
-    لكل ر في 1..=20 {
-        تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/comments", كثير, "body=c{ر}")).status, 303)
+    // A sixth in the same hour is refused, and the form keeps what was written.
+    let sixth = site.handle(conn, request("POST", "/new", busy, "title=sixth&body=x"))
+    assert_eq(sixth.status, 429)
+    assert(sixth.body.contains("value=\"sixth\""))
+    // The limit is per member.
+    assert_eq(site.handle(conn, request("POST", "/new", other, "title=mine&body=x")).status, 303)
+    for n in 1..=20 {
+        assert_eq(site.handle(conn, request("POST", "/posts/1/comments", busy, "body=c{n}")).status, 303)
     }
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/comments", كثير, "body=more")).status, 429)
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/posts/1/comments", آخر, "body=ok")).status, 303)
-    // وما قبل الساعة لا يُحسب.
-    بيانات.شغل(قاعدة, "UPDATE posts SET at = 0")
-    تأكد_تساوي(site.عالج(قاعدة, طلب("POST", "/new", كثير, "title=later&body=x")).status, 303)
+    assert_eq(site.handle(conn, request("POST", "/posts/1/comments", busy, "body=more")).status, 429)
+    assert_eq(site.handle(conn, request("POST", "/posts/1/comments", other, "body=ok")).status, 303)
+    // Anything older than an hour does not count.
+    db.execute(conn, "UPDATE posts SET at = 0")
+    assert_eq(site.handle(conn, request("POST", "/new", busy, "title=later&body=x")).status, 303)
 }

@@ -87,7 +87,7 @@ use std.crypto
 fn main() {
     print(regex.find_all("[0-9]+", "rooms 12 and 7"))
     print(regex.replace(r"(\w+)@", "write to lina@example.com", "***@"))
-    print(encoding.base64_encode("مرحبا"))
+    print(encoding.base64_encode("hello"))
     print(encoding.url_encode("a b&c"))
     print(crypto.sha256("hello"))
     print(crypto.uuid())
@@ -170,7 +170,7 @@ with `python = true`.
 
 - [Speed and parallelism](11-speed.html): using every core of the
   processor, and keeping programs fast.
-- The [language reference](https://github.com/abobasel86/elomar-lang/blob/main/docs/grammar.en.md)
+- The [language reference](https://github.com/abobasel86/elomar-lang/blob/main/docs/grammar.md)
   lists every function, type and error code.
 - The [examples](https://github.com/abobasel86/elomar-lang/tree/main/examples)
   are complete programs, each tested on every change.

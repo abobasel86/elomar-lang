@@ -24,8 +24,8 @@ fn int(v: &Value) -> i64 {
     }
 }
 
-fn invalid(span: Span, en: String, ar: String) -> RuntimeError {
-    RuntimeError::new("R0006", span, Text::new(en, ar))
+fn invalid(span: Span, en: String) -> RuntimeError {
+    RuntimeError::new("R0006", span, Text::new(en))
 }
 
 /// The value of `math.pi` and the other constants.
@@ -123,7 +123,6 @@ fn random(func: &str, args: &[Value], span: Span) -> R<Value> {
                 return Err(invalid(
                     span,
                     format!("`random.int` needs min <= max, got {lo} and {hi}"),
-                    format!("`random.int` تحتاج أن يكون الأدنى <= الأعلى، والموجود {lo} و{hi}"),
                 ));
             }
             let span_size = (hi as i128 - lo as i128 + 1) as u128;
@@ -551,9 +550,6 @@ fn time(func: &str, args: &[Value], span: Span) -> R<Value> {
                     format!(
                         "`time.make`: {y}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02} is not a valid date and time"
                     ),
-                    format!(
-                        "`time.make`: {y}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02} ليس تاريخًا ووقتًا صالحين"
-                    ),
                 ));
             }
             Value::Int(days_from_civil(y, mo, d) * DAY_MS + h * 3_600_000 + mi * 60_000 + s * 1000)
@@ -621,7 +617,6 @@ fn compile(pattern: &str, span: Span) -> R<regex::Regex> {
             Err(invalid(
                 span,
                 format!("invalid regular expression: {short}"),
-                format!("تعبير نمطي غير صالح: {short}"),
             ))
         }
     }
@@ -703,7 +698,6 @@ fn secure_bytes(n: usize, span: Span) -> R<Vec<u8>> {
         invalid(
             span,
             format!("the system could not provide random bytes: {e}"),
-            format!("تعذّر الحصول على بايتات عشوائية من النظام: {e}"),
         )
     })?;
     Ok(buf)
@@ -723,7 +717,6 @@ fn secure_bytes(_n: usize, span: Span) -> R<Vec<u8>> {
     Err(invalid(
         span,
         "secure random numbers are not available in this build".into(),
-        "الأعداد العشوائية الآمنة غير متاحة في هذا الإصدار".into(),
     ))
 }
 
@@ -777,7 +770,6 @@ fn crypto(func: &str, args: &[Value], span: Span) -> R<Value> {
                 return Err(invalid(
                     span,
                     format!("`crypto.token` needs 1 to 1024 bytes, got {n}"),
-                    format!("`crypto.token` تحتاج من 1 إلى 1024 بايت، والموجود {n}"),
                 ));
             }
             Value::str(hex(&secure_bytes(n as usize, span)?))

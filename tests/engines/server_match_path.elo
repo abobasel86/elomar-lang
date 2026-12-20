@@ -1,13 +1,13 @@
 // Paths with variables: the same answers in both engines.
-استخدم قياسي.خادم
+use std.server
 
-دالة main() {
-    اطبع(خادم.طابق_مسار("/posts/:id", "/posts/42"))
-    اطبع(server.match_path("/u/:name/posts/:n", "/u/لينا/posts/7/"))
-    اطبع(خادم.طابق_مسار("/posts/:id", "/posts"), خادم.طابق_مسار("/posts/:id", "/posts/1/2"), خادم.طابق_مسار("/posts/:id", "/users/1"))
-    اطبع(خادم.طابق_مسار("/", "/"), خادم.طابق_مسار("/about", "/about/"))
-    طابق خادم.طابق_مسار("/u/:name", "/u/عمر") {
-        قيمة(أجزاء) => اطبع("مرحبًا", أجزاء["name"])
-        لاشيء => اطبع("لا")
+fn main() {
+    print(server.match_path("/posts/:id", "/posts/42"))
+    print(server.match_path("/u/:name/posts/:n", "/u/José/posts/7/"))
+    print(server.match_path("/posts/:id", "/posts"), server.match_path("/posts/:id", "/posts/1/2"), server.match_path("/posts/:id", "/users/1"))
+    print(server.match_path("/", "/"), server.match_path("/about", "/about/"))
+    match server.match_path("/u/:name", "/u/Omar") {
+        Some(parts) => print("Hello", parts["name"])
+        None => print("no")
     }
 }

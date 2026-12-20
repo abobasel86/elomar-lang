@@ -50,21 +50,6 @@ pub fn check(program: &mut Program, opts: CheckOptions) -> Vec<Diagnostic> {
     checker.diags
 }
 
-/// Like [`check`], also returning where the program uses a method of a
-/// built-in type or `length`, in English or in Arabic, in source order (for
-/// `elomar fmt --keywords`).
-pub fn check_recording(
-    program: &mut Program,
-    opts: CheckOptions,
-) -> (Vec<Diagnostic>, Vec<elomar_ast::arabic::BuiltinUse>) {
-    let mut checker = Checker::default();
-    checker.run(program, opts);
-    let mut members = std::mem::take(&mut checker.members);
-    members.sort_by_key(|u| u.span.start);
-    members.dedup_by_key(|u| u.span);
-    (checker.diags, members)
-}
-
 /// Functions of a standard module by its short name (`fs`, `json`, ...),
 /// for editors' completion.
 pub fn module_functions(short: &str) -> &'static [&'static str] {
@@ -169,8 +154,6 @@ struct Checker {
     bounds: Vec<(String, String)>,
     /// Editor information, when recording (see `ide.rs`).
     ide: Option<ide::Recorder>,
-    /// Where built-in methods and `length` are used (see [`check_recording`]).
-    members: Vec<elomar_ast::arabic::BuiltinUse>,
     /// Effects of every function, once inferred.
     inferred_effects: HashMap<String, BTreeSet<String>>,
     /// Bounds of all functions, for completing methods on `T`.
@@ -240,34 +223,25 @@ impl Checker {
             self.inferred_effects = effects;
         }
 
-        let entry = match self.fns.contains_key("main") {
-            false if self.fns.contains_key(elomar_ast::MAIN_AR) => elomar_ast::MAIN_AR,
-            _ => "main",
-        };
+        let entry = "main";
         match self.fns.get(entry).cloned() {
             Some(main) => {
                 if !main.params.is_empty() || !matches!(main.ret, Ty::Unit | Ty::Error) {
                     self.error(
                         "E2011",
                         main.name_span,
-                        Text::new(
-                            format!("`{entry}` must take no parameters and return nothing"),
-                            format!("يجب ألا تأخذ `{entry}` معاملات وألا تُرجع قيمة"),
-                        ),
+                        Text::new(format!(
+                            "`{entry}` must take no parameters and return nothing"
+                        )),
                     );
                 }
             }
             None if opts.require_main => {
                 let span = Span::default();
-                self.error(
-                    "E1005",
-                    span,
-                    Text::new("no `main` function found", "لا توجد دالة `main`"),
-                );
+                self.error("E1005", span, Text::new("no `main` function found"));
                 if let Some(d) = self.diags.last_mut() {
                     d.hint = Some(Text::new(
-                        "add `fn main() { ... }` (or `دالة رئيسية() { ... }`); the program starts there",
-                        "أضف `دالة رئيسية() { ... }` (أو `fn main() { ... }`)؛ يبدأ تنفيذ البرنامج منها",
+                        "add `fn main() { ... }`; the program starts there",
                     ));
                 }
             }
@@ -291,15 +265,9 @@ impl Checker {
         let mut diag = Diagnostic::error(
             "E2001",
             span,
-            Text::new(
-                format!("type mismatch: expected `{e}`, found `{f}`"),
-                format!("عدم توافق الأنواع: المتوقع `{e}` لكن الموجود `{f}`"),
-            ),
+            Text::new(format!("type mismatch: expected `{e}`, found `{f}`")),
         )
-        .with_label(Text::new(
-            format!("expected `{e}`"),
-            format!("المتوقع `{e}`"),
-        ));
+        .with_label(Text::new(format!("expected `{e}`")));
         let (re, rf) = (self.subst.resolve(expected), self.subst.resolve(found));
         if let (Ty::Record(want), Ty::Record(have)) = (&re, &rf) {
             let missing: Vec<_> = want
@@ -313,29 +281,17 @@ impl Checker {
                 .map(|(n, _)| format!("`{n}`"))
                 .collect();
             if !missing.is_empty() || !extra.is_empty() {
-                diag = diag.with_hint(Text::new(
-                    format!(
-                        "missing fields: [{}]; unexpected fields: [{}]",
-                        missing.join(", "),
-                        extra.join(", ")
-                    ),
-                    format!(
-                        "حقول ناقصة: [{}]؛ حقول زائدة: [{}]",
-                        missing.join(", "),
-                        extra.join(", ")
-                    ),
-                ));
+                diag = diag.with_hint(Text::new(format!(
+                    "missing fields: [{}]; unexpected fields: [{}]",
+                    missing.join(", "),
+                    extra.join(", ")
+                )));
             }
         } else if matches!(re, Ty::Int) && matches!(rf, Ty::Float) {
             diag = diag.with_hint(Text::new(
-                "convert explicitly with `to_int(x)` (truncates), or use `div` for integer division",
-                "حوّل صراحةً بـ `to_int(x)` (يحذف الكسر)، أو استخدم `div` للقسمة الصحيحة",
-            ));
+                "convert explicitly with `to_int(x)` (truncates), or use `div` for integer division"));
         } else if matches!(re, Ty::Str) && !matches!(rf, Ty::Str | Ty::Error | Ty::Var(_)) {
-            diag = diag.with_hint(Text::new(
-                "convert with `to_string(x)`",
-                "حوّل باستخدام `to_string(x)`",
-            ));
+            diag = diag.with_hint(Text::new("convert with `to_string(x)`"));
         }
         self.push(diag);
     }
@@ -362,13 +318,10 @@ impl Checker {
             self.error(
                 "E1002",
                 name.span,
-                Text::new(
-                    format!(
-                        "`{}` is reserved and cannot be used as a variable name",
-                        name.name
-                    ),
-                    format!("الاسم `{}` محجوز ولا يمكن استخدامه اسمًا لمتغير", name.name),
-                ),
+                Text::new(format!(
+                    "`{}` is reserved and cannot be used as a variable name",
+                    name.name
+                )),
             );
             return;
         }
@@ -378,15 +331,9 @@ impl Checker {
                 Diagnostic::error(
                     "E1002",
                     name.span,
-                    Text::new(
-                        format!("`{}` is already defined in this scope", name.name),
-                        format!("الاسم `{}` معرّف مسبقًا في هذا النطاق", name.name),
-                    ),
+                    Text::new(format!("`{}` is already defined in this scope", name.name)),
                 )
-                .with_note(
-                    prev_span,
-                    Text::new("first defined here", "عُرّف أول مرة هنا"),
-                ),
+                .with_note(prev_span, Text::new("first defined here")),
             );
             return;
         }
@@ -403,15 +350,12 @@ impl Checker {
                 Diagnostic::warning(
                     "W1001",
                     name.span,
-                    Text::new(
-                        format!("`{}` shadows a variable from an outer scope", name.name),
-                        format!("الاسم `{}` يحجب متغيرًا من نطاق خارجي", name.name),
-                    ),
+                    Text::new(format!(
+                        "`{}` shadows a variable from an outer scope",
+                        name.name
+                    )),
                 )
-                .with_note(
-                    prev_span,
-                    Text::new("outer variable defined here", "المتغير الخارجي معرّف هنا"),
-                ),
+                .with_note(prev_span, Text::new("outer variable defined here")),
             );
         }
         let kind = if is_param {
@@ -469,19 +413,10 @@ impl Checker {
     }
 
     fn unknown_name(&mut self, name: &str, span: Span) {
-        let mut diag = Diagnostic::error(
-            "E1001",
-            span,
-            Text::new(
-                format!("unknown name `{name}`"),
-                format!("اسم غير معروف `{name}`"),
-            ),
-        );
+        let mut diag =
+            Diagnostic::error("E1001", span, Text::new(format!("unknown name `{name}`")));
         if let Some(s) = suggest(name, &self.visible_names()) {
-            diag = diag.with_hint(Text::new(
-                format!("did you mean `{s}`?"),
-                format!("هل تقصد `{s}`؟"),
-            ));
+            diag = diag.with_hint(Text::new(format!("did you mean `{s}`?")));
         }
         self.push(diag);
     }
@@ -509,13 +444,10 @@ impl Checker {
                 self.error(
                     "E1002",
                     t.name.span,
-                    Text::new(
-                        format!(
-                            "`{}` is a built-in type and cannot be redefined",
-                            t.name.name
-                        ),
-                        format!("`{}` نوع أساسي ولا يمكن إعادة تعريفه", t.name.name),
-                    ),
+                    Text::new(format!(
+                        "`{}` is a built-in type and cannot be redefined",
+                        t.name.name
+                    )),
                 );
                 continue;
             }
@@ -523,10 +455,10 @@ impl Checker {
                 self.error(
                     "E1002",
                     t.name.span,
-                    Text::new(
-                        format!("type `{}` is already defined as an enum", t.name.name),
-                        format!("النوع `{}` معرّف مسبقًا كنوع معدود", t.name.name),
-                    ),
+                    Text::new(format!(
+                        "type `{}` is already defined as an enum",
+                        t.name.name
+                    )),
                 );
                 continue;
             }
@@ -535,12 +467,9 @@ impl Checker {
                     Diagnostic::error(
                         "E1002",
                         t.name.span,
-                        Text::new(
-                            format!("type `{}` is defined more than once", t.name.name),
-                            format!("النوع `{}` معرّف أكثر من مرة", t.name.name),
-                        ),
+                        Text::new(format!("type `{}` is defined more than once", t.name.name)),
                     )
-                    .with_note(prev, Text::new("first defined here", "عُرّف أول مرة هنا")),
+                    .with_note(prev, Text::new("first defined here")),
                 );
                 continue;
             }
@@ -567,10 +496,7 @@ impl Checker {
             self.error(
                 "E1006",
                 decl.name.span,
-                Text::new(
-                    format!("type `{name}` refers to itself"),
-                    format!("النوع `{name}` يشير إلى نفسه"),
-                ),
+                Text::new(format!("type `{name}` refers to itself")),
             );
             return Ty::Error;
         }
@@ -609,10 +535,7 @@ impl Checker {
                 self.error(
                     "E1002",
                     tp.span,
-                    Text::new(
-                        format!("type parameter `{}` is listed twice", tp.name),
-                        format!("معامل النوع `{}` مذكور مرتين", tp.name),
-                    ),
+                    Text::new(format!("type parameter `{}` is listed twice", tp.name)),
                 );
             }
             out.push(tp.name.clone());
@@ -654,10 +577,7 @@ impl Checker {
                         self.error(
                             "E1002",
                             name.span,
-                            Text::new(
-                                format!("field `{}` is listed twice", name.name),
-                                format!("الحقل `{}` مذكور مرتين", name.name),
-                            ),
+                            Text::new(format!("field `{}` is listed twice", name.name)),
                         );
                         continue;
                     }
@@ -714,10 +634,7 @@ impl Checker {
                         let mut diag = Diagnostic::error(
                             "E1006",
                             name.span,
-                            Text::new(
-                                format!("unknown type `{other}`"),
-                                format!("نوع غير معروف `{other}`"),
-                            ),
+                            Text::new(format!("unknown type `{other}`")),
                         );
                         let mut known: Vec<String> = builtins::BUILTIN_TYPES
                             .iter()
@@ -725,10 +642,7 @@ impl Checker {
                             .collect();
                         known.extend(self.aliases.keys().cloned());
                         if let Some(s) = suggest(other, &known) {
-                            diag = diag.with_hint(Text::new(
-                                format!("did you mean `{s}`?"),
-                                format!("هل تقصد `{s}`؟"),
-                            ));
+                            diag = diag.with_hint(Text::new(format!("did you mean `{s}`?")));
                         }
                         self.push(diag);
                         return Ty::Error;
@@ -776,16 +690,10 @@ impl Checker {
         self.error(
             "E1006",
             span,
-            Text::new(
-                format!(
-                    "type `{}` takes {want} type argument(s) but {got} were given",
-                    name.name
-                ),
-                format!(
-                    "النوع `{}` يأخذ {want} من معاملات النوع لكن أُعطي {got}",
-                    name.name
-                ),
-            ),
+            Text::new(format!(
+                "type `{}` takes {want} type argument(s) but {got} were given",
+                name.name
+            )),
         );
     }
 
@@ -799,10 +707,9 @@ impl Checker {
                 self.error(
                     "E1002",
                     f.name.span,
-                    Text::new(
-                        format!("`{name}` is a built-in function and cannot be redefined"),
-                        format!("`{name}` دالة مدمجة ولا يمكن إعادة تعريفها"),
-                    ),
+                    Text::new(format!(
+                        "`{name}` is a built-in function and cannot be redefined"
+                    )),
                 );
                 continue;
             }
@@ -812,12 +719,9 @@ impl Checker {
                     Diagnostic::error(
                         "E1002",
                         f.name.span,
-                        Text::new(
-                            format!("function `{name}` is defined more than once"),
-                            format!("الدالة `{name}` معرّفة أكثر من مرة"),
-                        ),
+                        Text::new(format!("function `{name}` is defined more than once")),
                     )
-                    .with_note(prev, Text::new("first defined here", "عُرّفت أول مرة هنا")),
+                    .with_note(prev, Text::new("first defined here")),
                 );
                 continue;
             }
@@ -827,10 +731,7 @@ impl Checker {
                     self.error(
                         "E1002",
                         tp.span,
-                        Text::new(
-                            format!("type parameter `{}` is listed twice", tp.name),
-                            format!("معامل النوع `{}` مذكور مرتين", tp.name),
-                        ),
+                        Text::new(format!("type parameter `{}` is listed twice", tp.name)),
                     );
                 }
                 type_params.push(tp.name.clone());
@@ -848,14 +749,10 @@ impl Checker {
                                 "E2010",
                                 d.span,
                                 Text::new(
-                                    "a default value must be a constant: a number, text, `true`, `None`, `[]`, ...",
-                                    "القيمة الافتراضية يجب أن تكون ثابتة: عدد أو نص أو `true` أو `None` أو `[]` ...",
-                                ),
+                                    "a default value must be a constant: a number, text, `true`, `None`, `[]`, ..."),
                             )
                             .with_hint(Text::new(
-                                "compute other values in the function: take an `Option` and use `x.unwrap_or(...)`",
-                                "احسب غيرها داخل الدالة: خذ `Option` واستعمل `x.unwrap_or(...)`",
-                            )),
+                                "compute other values in the function: take an `Option` and use `x.unwrap_or(...)`")),
                         );
                     }
                 }
@@ -864,10 +761,7 @@ impl Checker {
                     self.error(
                         "E1002",
                         p.name.span,
-                        Text::new(
-                            format!("parameter `{}` is listed twice", p.name.name),
-                            format!("المعامل `{}` مذكور مرتين", p.name.name),
-                        ),
+                        Text::new(format!("parameter `{}` is listed twice", p.name.name)),
                     );
                 }
                 params.push((p.name.name.clone(), ty));
@@ -885,15 +779,12 @@ impl Checker {
                             Diagnostic::error(
                                 "E3003",
                                 e.span,
-                                Text::new(
-                                    format!("unknown effect `{}`", e.name),
-                                    format!("تأثير غير معروف `{}`", e.name),
-                                ),
+                                Text::new(format!("unknown effect `{}`", e.name)),
                             )
-                            .with_hint(Text::new(
-                                format!("known effects: {}", KNOWN_EFFECTS.join(", ")),
-                                format!("التأثيرات المعروفة: {}", KNOWN_EFFECTS.join("، ")),
-                            )),
+                            .with_hint(Text::new(format!(
+                                "known effects: {}",
+                                KNOWN_EFFECTS.join(", ")
+                            ))),
                         );
                     }
                 }
@@ -935,10 +826,7 @@ impl Checker {
             self.error(
                 "E1002",
                 c.name.span,
-                Text::new(
-                    format!("`{name}` is already defined as a function"),
-                    format!("الاسم `{name}` معرّف مسبقًا كدالة"),
-                ),
+                Text::new(format!("`{name}` is already defined as a function")),
             );
         } else if let Some((_, prev)) = self.consts.get(name) {
             let prev = *prev;
@@ -946,12 +834,9 @@ impl Checker {
                 Diagnostic::error(
                     "E1002",
                     c.name.span,
-                    Text::new(
-                        format!("constant `{name}` is defined more than once"),
-                        format!("الثابت `{name}` معرّف أكثر من مرة"),
-                    ),
+                    Text::new(format!("constant `{name}` is defined more than once")),
                 )
-                .with_note(prev, Text::new("first defined here", "عُرّف أول مرة هنا")),
+                .with_note(prev, Text::new("first defined here")),
             );
         } else {
             self.consts.insert(name.clone(), (ty, c.name.span));
@@ -1030,25 +915,13 @@ impl Checker {
                 Diagnostic::error(
                     "E2007",
                     close,
-                    Text::new(
-                        format!(
-                            "function `{}` may finish without returning a `{ret}`",
-                            f.name.name
-                        ),
-                        format!(
-                            "قد تنتهي الدالة `{}` دون إرجاع قيمة من النوع `{ret}`",
-                            f.name.name
-                        ),
-                    ),
+                    Text::new(format!(
+                        "function `{}` may finish without returning a `{ret}`",
+                        f.name.name
+                    )),
                 )
-                .with_note(
-                    f.name.span,
-                    Text::new("function declared here", "الدالة معرّفة هنا"),
-                )
-                .with_hint(Text::new(
-                    "make sure every path ends with `return`",
-                    "تأكد أن كل مسار ينتهي بـ `return`",
-                )),
+                .with_note(f.name.span, Text::new("function declared here"))
+                .with_hint(Text::new("make sure every path ends with `return`")),
             );
         }
     }
@@ -1079,24 +952,16 @@ impl Checker {
                                 Text::new(
                                     format!(
                                         "function `{name}` performs effect `{eff}` but declares only `!{{{listed}}}`"
-                                    ),
-                                    format!(
-                                        "الدالة `{name}` تُحدث التأثير `{eff}` لكنها تصرّح فقط بـ `!{{{listed}}}`"
-                                    ),
-                                ),
+                                    )),
                             )
                             .with_label(Text::new(
-                                format!("`{eff}` happens here"),
-                                format!("التأثير `{eff}` يحدث هنا"),
-                            ))
+                                format!("`{eff}` happens here")))
                             .with_note(
                                 *set_span,
-                                Text::new("declared effects", "التأثيرات المصرّح بها"),
+                                Text::new("declared effects"),
                             )
                             .with_hint(Text::new(
-                                format!("add `{eff}` to the effect list"),
-                                format!("أضف `{eff}` إلى قائمة التأثيرات"),
-                            )),
+                                format!("add `{eff}` to the effect list"))),
                         );
                     }
                 }
@@ -1106,15 +971,11 @@ impl Checker {
                         Diagnostic::error(
                             "E3002",
                             sig.name_span,
-                            Text::new(
-                                format!("public function `{name}` must declare its effects"),
-                                format!("الدالة العامة `{name}` يجب أن تصرّح بتأثيراتها"),
-                            ),
+                            Text::new(format!("public function `{name}` must declare its effects")),
                         )
-                        .with_hint(Text::new(
-                            format!("add `!{{{all}}}` after the parameter list (and return type)"),
-                            format!("أضف `!{{{all}}}` بعد قائمة المعاملات (ونوع الإرجاع)"),
-                        )),
+                        .with_hint(Text::new(format!(
+                            "add `!{{{all}}}` after the parameter list (and return type)"
+                        ))),
                     );
                 }
                 None => {}
@@ -1143,20 +1004,13 @@ impl Checker {
                     Diagnostic::error(
                         "E3004",
                         site,
-                        Text::new(
-                            format!(
-                                "the value of file-level constant `{}` performs effect `{eff}`",
-                                name.name
-                            ),
-                            format!(
-                                "قيمة الثابت `{}` على مستوى الملف تُحدث التأثير `{eff}`",
-                                name.name
-                            ),
-                        ),
+                        Text::new(format!(
+                            "the value of file-level constant `{}` performs effect `{eff}`",
+                            name.name
+                        )),
                     )
                     .with_hint(Text::new(
                         "file-level constants must be pure; compute this inside `main` instead",
-                        "الثوابت على مستوى الملف يجب أن تكون خالية من التأثيرات؛ احسبها داخل `main`",
                     )),
                 );
             }

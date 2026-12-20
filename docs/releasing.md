@@ -50,18 +50,3 @@ publisher's page (**New extension**, or **Update** on an existing one).
 After that, the next version tag publishes the extension automatically. To
 publish the current version without a new tag, run the **VS Code
 extension** workflow by hand on that tag.
-
----
-
-## بالعربية: إعداد متاجر الإضافات (مرة واحدة)
-
-1. **متجر VS Code:** سجّل الدخول في <https://marketplace.visualstudio.com/manage> وأنشئ
-   ناشرًا (publisher) معرّفه **`abobasel86`**. ثم من تبويب **Trusted Publishing** أنشئ
-   سياسة: المالك `abobasel86`، والمستودع `elomar-lang`، وسير العمل `vscode.yml`، واترك
-   البيئة فارغة. لا حاجة لأي رمز، فـ GitHub يثبت للمتجر أن سير العمل هذا هو الذي ينشر.
-2. **Open VSX** (لمحررات VSCodium وCursor وغيرها): سجّل الدخول في <https://open-vsx.org>
-   بحساب GitHub، ووافق على اتفاقية الناشر، وأنشئ مساحة اسمها `abobasel86` ورمز وصول،
-   وأضفه باسم `OVSX_PAT`.
-
-بعدها يُنشر كل إصدار جديد من الإضافة تلقائيًا عند دفع وسم الإصدار. الرموز سرية ولا تُكتب
-في أي ملف. ويمكن أيضًا رفع ملف `.vsix` من صفحة الناشر يدويًا.

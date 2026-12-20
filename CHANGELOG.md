@@ -4,6 +4,40 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+Elomar-Lang 2.0 is English only. Writing programs in Arabic made the
+language larger and harder to learn for everyone else, so it is removed.
+Names and strings may still use letters from any language. Everything else
+written for 1.x works unchanged.
+
+### Removed
+
+- **Arabic keywords** (`دالة`, `ليكن`, `إذا`, …), the Arabic names of
+  built-in functions, types, methods, standard modules, effects, error
+  variants and module record fields (`اطبع`, `نص`, `.طول`, `قياسي.ملفات`,
+  …), and `رئيسية` as the starting function. They are ordinary names now.
+- **Test functions named `اختبار_...`**: tests start with `test_`.
+- **`elomar --lang ar`** and `ELOMAR_LANG`: messages are in English.
+- **`elomar fmt --keywords`**, and the keyword switch on the website and in
+  the playground.
+- The Arabic tutorial (`/ar/` pages now lead to the English ones), the
+  Arabic specification, and the Arabic examples (`examples/arabic*`).
+
+### Changed
+
+- `examples/login` and `elomar new --web` sites are written in English.
+- The specification is `docs/grammar.md`, version 2.0.0, and the
+  [stability promise](docs/stability.md) now covers 2.x.
+- The VS Code extension no longer has the `elomar.language` setting.
+
+### Moving from 1.x
+
+A program that uses Arabic keywords or built-in names: run
+`elomar fmt --keywords en` with `elomar` 1.36 on it before upgrading. It
+rewrites every keyword and built-in name in English and changes nothing
+else. Rename test functions that start with `اختبار_` to `test_...`.
+
 ## [1.36.0] - 2026-12-18
 
 ### Added

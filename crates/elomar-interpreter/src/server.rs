@@ -112,12 +112,9 @@ fn with_cookie(args: &[Value], span: Span) -> Result<Value, RuntimeError> {
         return Err(RuntimeError::new(
             "R0006",
             span,
-            Text::new(
-                format!("`{name}` is not a valid cookie name (use letters, digits, `-` and `_`)"),
-                format!(
-                    "`{name}` ليس اسمًا صالحًا لملف ارتباط (استخدم الحروف اللاتينية والأرقام و`-` و`_`)"
-                ),
-            ),
+            Text::new(format!(
+                "`{name}` is not a valid cookie name (use letters, digits, `-` and `_`)"
+            )),
         ));
     }
     let value = text(&args[2]);
@@ -363,12 +360,7 @@ pub(crate) fn static_file(
         RuntimeError::new(
             "R0006",
             span,
-            Text::new(
-                format!("server.static: {message}"),
-                format!(
-                    "server.static: قراءة `{folder}` غير مسموحة؛ أضفه إلى `filesystem_read` في `[permissions]` في elomar.toml"
-                ),
-            ),
+            Text::new(format!("server.static: {message}")),
         )
     };
     let mut resolved = policy
@@ -418,28 +410,14 @@ pub(crate) fn render(
     span: Span,
 ) -> Result<Value, RuntimeError> {
     let file = text(&args[0]);
-    let fail = |en: String, ar: String| {
-        RuntimeError::new(
-            "R0006",
-            span,
-            Text::new(
-                format!("server.render: {en}"),
-                format!("server.render: {ar}"),
-            ),
-        )
-    };
+    let fail =
+        |en: String| RuntimeError::new("R0006", span, Text::new(format!("server.render: {en}")));
     let resolved = policy.check(file, elomar_policy::Access::Read).map_err(|_| {
         fail(
-            format!("reading `{file}` is not permitted; add its folder to `filesystem_read` under `[permissions]` in elomar.toml"),
-            format!("قراءة `{file}` غير مسموحة؛ أضف مجلده إلى `filesystem_read` في `[permissions]` في elomar.toml"),
-        )
+            format!("reading `{file}` is not permitted; add its folder to `filesystem_read` under `[permissions]` in elomar.toml"))
     })?;
-    let template = std::fs::read_to_string(&resolved).map_err(|e| {
-        fail(
-            format!("cannot read `{file}`: {e}"),
-            format!("تعذرت قراءة `{file}`: {e}"),
-        )
-    })?;
+    let template = std::fs::read_to_string(&resolved)
+        .map_err(|e| fail(format!("cannot read `{file}`: {e}")))?;
     let values = match &args[1] {
         Value::Map(m) => m.clone(),
         _ => unreachable!("checked values"),
@@ -447,10 +425,9 @@ pub(crate) fn render(
     let lookup = |name: &str| -> Result<String, RuntimeError> {
         match values.get(&MapKey::from_value(&Value::str(name))) {
             Some(v) => Ok(text(v).to_string()),
-            None => Err(fail(
-                format!("`{file}` uses `{name}`, which is not in the values"),
-                format!("`{file}` يستعمل `{name}` وليس في القيم"),
-            )),
+            None => Err(fail(format!(
+                "`{file}` uses `{name}`, which is not in the values"
+            ))),
         }
     };
     let is_name = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || c == '_');

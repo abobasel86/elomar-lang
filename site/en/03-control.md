@@ -159,16 +159,16 @@ fn main() {
 }
 ```
 
-### Arabic names
+### Names in any language
 
-Your own names can be Arabic:
+Your own names can use letters from any language:
 
 ```elomar
-fn المساحة(الطول: Float, العرض: Float) -> Float {
-    return الطول * العرض
+fn fläche(länge: Float, breite: Float) -> Float {
+    return länge * breite
 }
 
 fn main() {
-    print(المساحة(3.0, 4.0))
+    print(fläche(3.0, 4.0))
 }
 ```

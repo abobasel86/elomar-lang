@@ -1,11 +1,11 @@
 # Elomar-Lang for VS Code
 
 [Elomar-Lang](https://github.com/abobasel86/elomar-lang) is a simple, typed
-programming language with AI built in, in Arabic and English.
+programming language with AI built in.
 
 
-- **Syntax highlighting** for `.elo` files, including Arabic names.
-- **Errors while you type**, in English or Arabic, in the file where they
+- **Syntax highlighting** for `.elo` files.
+- **Errors while you type**, in the file where they
   occur (also inside imported modules), with hints and related locations.
 - **Hover** for the type of any variable, field or expression name and the
   signature of functions and methods (with their effects).
@@ -42,7 +42,7 @@ programming language with AI built in, in Arabic and English.
    and, for VSCodium, Cursor, Windsurf and other editors, on
    [Open VSX](https://open-vsx.org/extension/abobasel86/elomar-lang).
 3. Open a folder with `.elo` files. New to the language? Start with the
-   [tutorial](https://abobasel86.github.io/elomar-lang/) in English or Arabic.
+   [tutorial](https://abobasel86.github.io/elomar-lang/).
 
 ## Settings
 
@@ -59,11 +59,3 @@ standard input/output (the Language Server Protocol), sending the editor's
 current text as you type. The server needs no `main`, so a module file can
 be checked on its own. It restarts automatically if it stops. Formatting
 runs `elomar fmt --stdin`.
-
-## بالعربية
-
-إضافة لغة Elomar-Lang: تلوين الكود، وعرض الأخطاء أثناء الكتابة بالعربية أو الإنجليزية،
-ومعلومات الأنواع عند مرور المؤشر، والانتقال إلى التعريف، والإكمال التلقائي، والتنسيق، وزر
-التشغيل. ثبّت الأمر `elomar` من [صفحة الإصدارات](https://github.com/abobasel86/elomar-lang/releases/latest)،
-وابدأ بـ[الدروس](https://abobasel86.github.io/elomar-lang/ar/). لعرض الأخطاء بالعربية اضبط
-`"elomar.language": "ar"`.

@@ -113,7 +113,7 @@ fn main() {
 
 Together with `crypto.hash_password` (see the
 [toolbox lesson](10-toolbox.html#passwords)) and a database, that is a
-whole site with accounts. The repository has one, written all in Arabic:
+whole site with accounts. The repository has one:
 [`examples/login`](https://github.com/abobasel86/elomar-lang/tree/main/examples/login)
 signs up, logs in, shows a private page, lets members write posts, changes a password and logs out, and its tests
 (`elomar test` in that folder) call the site with requests built in the
@@ -184,8 +184,8 @@ fn main() {
 
 Escape every text that came from outside (a form, the address, the
 database) before it goes into HTML, as an element's content or inside a
-quoted attribute (`value="{server.escape(name)}"`). In Arabic it is
-`خادم.آمن`. Templates, next, do it for you.
+quoted attribute (`value="{server.escape(name)}"`). Templates, next, do
+it for you.
 
 ## Page templates {#templates}
 {% raw %}
@@ -228,13 +228,13 @@ fn page(title: String, content: String) -> HttpResponse !{fs} {
   "templates"]`).
 
 The file is read on every call, so a change to a template shows on the next
-request, without restarting the site. In Arabic it is `خادم.قالب`. The
+request, without restarting the site. The
 `--web` site and `examples/login` keep their pages in `templates/`.
 
 {% endraw %}
 ## Markdown {#markdown}
 
-`server.markdown(text)` (Arabic: `خادم.ماركداون`, since 1.29) turns
+`server.markdown(text)` (since 1.29) turns
 Markdown into HTML you can put in a page: headings (`#`), **bold**
 (`**bold**`), *italic*, lists, links, quotes (`>`), code, tables and
 ~~strikethrough~~. It is made for text that visitors write, so it is safe
@@ -289,9 +289,9 @@ fn main() {
 
 Both are split at `/`, and the path must have exactly as many parts as the
 pattern; a trailing `/` does not matter. The other parts of the pattern
-must be equal. `req.path` is already URL-decoded, so `/u/%D9%84...` gives
-the Arabic name itself; to put a name in a link, encode it with
-`encoding.url_encode`. In Arabic it is `خادم.طابق_مسار`. `examples/login`
+must be equal. `req.path` is already URL-decoded, so `/u/Jos%C3%A9` gives
+the name `José` itself; to put a name in a link, encode it with
+`encoding.url_encode`. `examples/login`
 uses it for a public page for each member, `/u/name`.
 
 ## Limiting login attempts {#attempts}
@@ -382,7 +382,7 @@ deletes the member's other sessions: whoever logged in with the old
 password elsewhere is logged out, and this session stays.
 
 A database made by a version before 1.27 has no `at` column in `sessions`;
-`site.جهز` adds it, and the sessions that were there end.
+`site.setup` adds it, and the sessions that were there end.
 
 ## Posts by members {#posts}
 
@@ -454,7 +454,7 @@ Since 1.34 each member may write 5 posts and 20 comments an hour, just as
 More gets `429` with the form as they wrote it, to send a little later.
 The count comes from the same tables, since every post and comment keeps
 its time in the `at` column, and the numbers are constants at the top of
-`src/site.elo` (`حد_المنشورات` and `حد_التعليقات`) for you to change.
+`src/site.elo` (`max_posts` and `max_comments`) for you to change.
 
 To change the status of a response you already have, copy it with another
 [status](05-types.html) (since 1.36):

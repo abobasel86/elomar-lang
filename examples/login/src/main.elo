@@ -1,32 +1,33 @@
-// موقع بحسابات، مكتوب بالعربية كاملًا: حساب جديد، ودخول، وصفحة خاصة، ومنشورات، وخروج.
+// A website with accounts: sign up, log in, a private page, posts, log out.
 //
 //   elomar run examples/login/src/main.elo
-//   ثم افتح http://127.0.0.1:8080 في المتصفح.
+//   then open http://127.0.0.1:8080 in a browser.
 //
-// البيانات في الذاكرة. لتبقى بعد الإيقاف افتح ملفًا بدل ":memory:"
-// واسمح بمجلده في `filesystem_write` في elomar.toml.
-استخدم app.site
-استخدم قياسي.خادم
-استخدم قياسي.بيانات
+// The data lives in memory. To keep it after the site stops, open a file
+// instead of ":memory:" and allow its folder in `filesystem_write` in
+// elomar.toml.
+use app.site
+use std.server
+use std.db
 
-دالة main() {
-    ليكن قاعدة = طابق بيانات.افتح(":memory:") {
-        نجاح(ق) => ق
-        فشل(خ) => {
-            اطبع("تعذر فتح قاعدة البيانات: {خ.الرسالة()}")
-            أرجع
+fn main() {
+    let conn = match db.open(":memory:") {
+        Ok(c) => c
+        Err(e) => {
+            print("Could not open the database: {e.message()}")
+            return
         }
     }
-    طابق site.جهز(قاعدة) {
-        نجاح(_) => {}
-        فشل(خ) => {
-            اطبع(خ.الرسالة())
-            أرجع
+    match site.setup(conn) {
+        Ok(_) => {}
+        Err(e) => {
+            print(e.message())
+            return
         }
     }
-    اطبع("الموقع يعمل على http://127.0.0.1:8080 (Ctrl+C للإيقاف)")
-    طابق خادم.شغل("127.0.0.1:8080", |طلب| site.عالج(قاعدة, طلب)) {
-        نجاح(_) => {}
-        فشل(خ) => اطبع("خطأ في الخادم: {خ.الرسالة()}")
+    print("The site is running at http://127.0.0.1:8080 (Ctrl+C to stop)")
+    match server.serve("127.0.0.1:8080", |req| site.handle(conn, req)) {
+        Ok(_) => {}
+        Err(e) => print("Server error: {e.message()}")
     }
 }

@@ -1,6 +1,6 @@
 # Design: contracts (`requires` and `ensures`)
 
-Status: **proposal**, for Elomar-Lang 1.37. Nothing here is implemented yet.
+Status: **proposal**, for Elomar-Lang 2.1. Nothing here is implemented yet.
 
 ## Why
 
@@ -83,7 +83,7 @@ contract    = ( "requires" | "ensures" ) , expr , [ "," , STRING ] ;
   `{...}` with the parameters, for example
   `requires n >= 0, "n is {n}"`.
 - **Where clauses are allowed:** on functions and on methods in an `impl`.
-  Trait method signatures and lambdas cannot have them in 1.37 (`E0101`;
+  Trait method signatures and lambdas cannot have them in 2.1 (`E0101`;
   see "Later").
 
 ## Meaning
@@ -157,8 +157,6 @@ program stops with exit code 1.
   to the tool's description, so the model sees the rule before calling.
   This is the AI-native part of the feature: contracts become rules the
   model is told and that the engine enforces.
-- **`--keywords`:** not affected. The new keywords are English only (see
-  "Not in this proposal").
 
 ## Switching contracts off
 
@@ -207,10 +205,10 @@ call. Measuring that cost on `examples/` is part of the implementation.
    - Runtime tests for both `R0014` messages and their spans.
    - The parser, the formatter, a hover, and an `ai.run` mock script where
      the model breaks a `requires` and then corrects itself.
-9. **Docs.** The specification (`docs/grammar.en.md`), a new section in
+9. **Docs.** The specification (`docs/grammar.md`), a new section in
    lesson 3 (`site/en/03-control.md`), the CHANGELOG and the news.
 
-## Later (not in 1.37)
+## Later (not in 2.1)
 
 - **Contracts on trait methods.** Every implementation would inherit them,
   so a caller of `Shape.area` could rely on `ensures result >= 0.0` for
@@ -229,8 +227,6 @@ call. Measuring that cost on `examples/` is part of the implementation.
 
 ## Not in this proposal
 
-- **Arabic spellings of the new keywords.** As of 2026-12-20, new features
-  have English names only.
 - **Proofs.** Contracts are checked by running the program, so they show
   that a contract was broken, not that it never can be. That is the gap
   Rattle closes with AnTT, and it is out of scope here.

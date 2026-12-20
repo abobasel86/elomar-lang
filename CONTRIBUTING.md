@@ -1,7 +1,7 @@
 # Contributing to Elomar-Lang
 
-Thank you for helping. Bug reports, ideas, lessons, translations and code
-are all welcome, in English or Arabic.
+Thank you for helping. Bug reports, ideas, lessons and code are all
+welcome.
 
 ## Reporting a bug or asking for a feature
 
@@ -47,8 +47,8 @@ cargo run --profile fuzzing -p elomar-fuzz -- --seconds 60
 | `crates/elomar-ai-core`, `elomar-ai-provider-*` | AI calls: policy, schemas, OpenAI, Anthropic, the mock |
 | `crates/elomar-cli` | The `elomar` program, the language server and the debugger |
 | `crates/elomar-playground` | The browser playground (WebAssembly) |
-| `docs/grammar.md`, `docs/grammar.en.md` | The specification, in Arabic and English |
-| `site/en`, `site/ar` | The tutorial website |
+| `docs/grammar.md` | The specification |
+| `site/en` | The tutorial website |
 | `tests/engines` | Programs both engines must print identically (`.elo` and `.out`) |
 | `examples` | Example projects; those with `expected.out` are tested |
 
@@ -57,15 +57,14 @@ cargo run --profile fuzzing -p elomar-fuzz -- --seconds 60
 - **Tests.** A language change gets a checker test and usually a program in
   `tests/engines` with its `.out`; both engines must print the same
   (`ELOMAR_ENGINE=tree elomar run file.elo` runs the tree walker).
-- **Both languages.** Error messages come in English and Arabic
-  (`Text::new(en, ar)`). New features are documented in both
-  specifications and on the website in both languages (`site/en`,
-  `site/ar`); every function and method must be on the reference page
-  (`12-reference.md`), which a test checks.
+- **Documentation.** New features are documented in the specification
+  (`docs/grammar.md`) and on the website (`site/en`); every function and
+  method must be on the reference page (`12-reference.md`), which a test
+  checks. Error messages say what is wrong and, in a hint, how to fix it.
 - **Examples that run.** Code blocks on the website with `fn main` are
   checked by the tests, so write the real output in comments.
 - **`CHANGELOG.md`**: add a line under `[Unreleased]`.
-- **Compatibility.** Programs written for 1.0 must keep working: see
+- **Compatibility.** Programs written for 2.0 must keep working: see
   [docs/stability.md](docs/stability.md).
 
 ## Pull requests
@@ -74,17 +73,3 @@ Keep a pull request to one change, describe what it does and why, and make
 sure `cargo fmt`, `cargo clippy` and `cargo test` pass. CI runs them on
 Linux and Windows, plus the WebAssembly build, a minute of fuzzing and the
 installers.
-
----
-
-## المساهمة بالعربية
-
-شكرًا لمساعدتك. نرحب بتقارير الأخطاء والأفكار والدروس والترجمات والكود، بالعربية أو الإنجليزية.
-
-- **الإبلاغ عن خطأ أو طلب ميزة:** افتح [مسألة](https://github.com/abobasel86/elomar-lang/issues/new/choose) واختر النموذج
-  المناسب. أرفق أصغر برنامج يُظهر المشكلة، وما توقعته، وما حدث، وناتج `elomar --version`. وإن كانت المشكلة مع نموذج ذكاء
-  اصطناعي فأرفق ناتج `elomar doctor` (لا يطبع أي مفتاح).
-- **الثغرات الأمنية** تُبلَّغ سرًا لا في مسألة عامة: انظر [SECURITY.md](SECURITY.md).
-- **البناء والاختبار:** `cargo test --workspace` يشغّل كل الاختبارات دون إنترنت ودون مفاتيح، ومعه `cargo clippy` و`cargo fmt`.
-- **ما يحتاجه أي تغيير:** اختبارات، ورسائل الأخطاء باللغتين، وتوثيق الميزة في المواصفة والموقع باللغتين، وسطر في `CHANGELOG.md`،
-  وألا تتعطل البرامج المكتوبة للإصدار 1.0.

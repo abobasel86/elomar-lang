@@ -166,7 +166,7 @@ async fn main() {
   so a loop that builds a large text stays fast.
 - **Index text freely.** `s.slice(i, i + 1)` and `s.length` remember where
   the characters of a long text start, so going through a text by index is
-  fast, Arabic text with marks included.
+  fast, text with accents and combining marks included.
 - **Use maps to look things up.** `counts[word]` finds a key at once,
   however large the map is.
 - **Measure.** `time.now()` gives the time in milliseconds:

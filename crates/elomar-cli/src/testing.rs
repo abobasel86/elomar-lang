@@ -12,7 +12,6 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use elomar_ast::Item;
-use elomar_diagnostics::Lang;
 use elomar_interpreter::{BufferHost, RuntimeError, Value};
 
 use crate::{Reporter, find_config, load_ai_runtime, project_root};
@@ -62,13 +61,9 @@ fn shown(path: &Path, root: &Path) -> String {
 }
 
 pub(crate) fn run_tests(path: &Path, filter: Option<&str>, reporter: &Reporter) -> ExitCode {
-    let ar = reporter.opts.lang == Lang::Ar;
     let (root, files) = test_files(path);
     if files.is_empty() {
-        reporter.out(
-            "no test files found: put files with `fn test_...()` functions in `tests/`",
-            "لا توجد ملفات اختبار: ضع ملفات فيها دوال `fn test_...()` داخل المجلد `tests/`",
-        );
+        reporter.out("no test files found: put files with `fn test_...()` functions in `tests/`");
         return ExitCode::SUCCESS;
     }
 
@@ -76,10 +71,7 @@ pub(crate) fn run_tests(path: &Path, filter: Option<&str>, reporter: &Reporter) 
     for file in &files {
         let name = shown(file, &root);
         let Ok(ai) = load_ai_runtime(file) else {
-            reporter.say(
-                "error: invalid elomar.toml; run `elomar check` for details",
-                "خطأ: الملف elomar.toml غير صالح؛ شغّل `elomar check` للتفاصيل",
-            );
+            reporter.say("error: invalid elomar.toml; run `elomar check` for details");
             return ExitCode::from(2);
         };
         // Paths in messages: relative to the current folder when possible.
@@ -95,10 +87,7 @@ pub(crate) fn run_tests(path: &Path, filter: Option<&str>, reporter: &Reporter) 
         let loaded = match elomar_loader::load(&entry, &project_root(file)) {
             Ok(l) => l,
             Err(e) => {
-                reporter.say(
-                    &format!("error: cannot read `{name}`: {e}"),
-                    &format!("خطأ: تعذّرت قراءة `{name}`: {e}"),
-                );
+                reporter.say(&format!("error: cannot read `{name}`: {e}"));
                 broken_files += 1;
                 continue;
             }
@@ -119,10 +108,7 @@ pub(crate) fn run_tests(path: &Path, filter: Option<&str>, reporter: &Reporter) 
             reporter.emit(d, &sources);
         }
         if diags.iter().any(|d| d.is_error()) {
-            reporter.out(
-                &format!("{name}: has errors; its tests were not run"),
-                &format!("{name}: فيه أخطاء؛ لم تُشغَّل اختباراته"),
-            );
+            reporter.out(&format!("{name}: has errors; its tests were not run"));
             broken_files += 1;
             continue;
         }
@@ -132,7 +118,7 @@ pub(crate) fn run_tests(path: &Path, filter: Option<&str>, reporter: &Reporter) 
             .iter()
             .filter_map(|item| match item {
                 Item::Fn(f)
-                    if (f.name.name.starts_with("test_") || f.name.name.starts_with("اختبار_"))
+                    if f.name.name.starts_with("test_")
                         && !f.name.name.contains('.')
                         && f.params.is_empty() =>
                 {
@@ -149,25 +135,14 @@ pub(crate) fn run_tests(path: &Path, filter: Option<&str>, reporter: &Reporter) 
         if selected.is_empty() {
             continue;
         }
-        reporter.out(
-            &format!("\nrunning {} test(s) from {name}", selected.len()),
-            &format!("\nتشغيل {} من الاختبارات من {name}", selected.len()),
-        );
+        reporter.out(&format!("\nrunning {} test(s) from {name}", selected.len()));
 
         let mut failures = Vec::new();
         for test in selected {
             let outcome = run_one(&program, test, file);
             let ok = matches!(outcome.0, Outcome::Passed);
-            let status = match (ok, ar) {
-                (true, false) => "ok",
-                (true, true) => "نجح",
-                (false, false) => "FAILED",
-                (false, true) => "فشل",
-            };
-            reporter.out(
-                &format!("test {test} ... {status}"),
-                &format!("اختبار {test} ... {status}"),
-            );
+            let status = if ok { "ok" } else { "FAILED" };
+            reporter.out(&format!("test {test} ... {status}"));
             if ok {
                 passed += 1;
             } else {
@@ -176,41 +151,28 @@ pub(crate) fn run_tests(path: &Path, filter: Option<&str>, reporter: &Reporter) 
             }
         }
         for (test, (outcome, output)) in failures {
-            reporter.out(
-                &format!("\n---- {test} ----"),
-                &format!("\n---- {test} ----"),
-            );
+            reporter.out(&format!("\n---- {test} ----"));
             if !output.is_empty() {
                 print!("{output}");
             }
             match outcome {
                 Outcome::Crashed(err) => reporter.emit_out(&err.to_diagnostic(), &sources),
-                Outcome::ReturnedErr(value) => reporter.out(
-                    &format!("the test returned {value}"),
-                    &format!("أرجع الاختبار {value}"),
-                ),
+                Outcome::ReturnedErr(value) => reporter.out(&format!("the test returned {value}")),
                 Outcome::Passed => {}
             }
         }
     }
 
     let all_ok = failed == 0 && broken_files == 0;
-    let (word_en, word_ar) = if all_ok {
-        ("ok", "نجاح")
-    } else {
-        ("FAILED", "فشل")
-    };
+    let word_en = if all_ok { "ok" } else { "FAILED" };
     let mut en = format!("\ntest result: {word_en}. {passed} passed; {failed} failed");
-    let mut ar_text = format!("\nنتيجة الاختبارات: {word_ar}. نجح {passed}، فشل {failed}");
     if filtered_out > 0 {
         en.push_str(&format!("; {filtered_out} filtered out"));
-        ar_text.push_str(&format!("، استُبعد {filtered_out} بالمرشِّح"));
     }
     if broken_files > 0 {
         en.push_str(&format!("; {broken_files} file(s) with errors"));
-        ar_text.push_str(&format!("، {broken_files} من الملفات فيها أخطاء"));
     }
-    reporter.out(&en, &ar_text);
+    reporter.out(&en);
     if all_ok {
         ExitCode::SUCCESS
     } else {

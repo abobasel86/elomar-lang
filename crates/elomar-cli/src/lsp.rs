@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use elomar_ast::{Item, TypeExprKind};
-use elomar_diagnostics::{Lang, SourceFile, SourceMap, Span};
+use elomar_diagnostics::{SourceFile, SourceMap, Span};
 use elomar_types::IdeInfo;
 use serde_json::{Value, json};
 
@@ -36,14 +36,12 @@ struct Doc {
 }
 
 struct Server {
-    lang: Lang,
     docs: HashMap<String, Doc>,
     out: std::io::Stdout,
 }
 
-pub(crate) fn serve(lang: Lang) -> ExitCode {
+pub(crate) fn serve() -> ExitCode {
     let mut server = Server {
-        lang,
         docs: HashMap::new(),
         out: std::io::stdout(),
     };
@@ -301,7 +299,7 @@ impl Server {
             Some(d) => (d.analysis, d.reported),
             None => (None, Vec::new()),
         };
-        let (diagnostics, analysis) = analyze(&path, &text, self.lang);
+        let (diagnostics, analysis) = analyze(&path, &text);
         let mut doc = Doc {
             path,
             text,
@@ -659,24 +657,15 @@ impl Server {
                 .last()
                 .map_or(receiver_end, |(i, _)| i);
             let receiver = &head[receiver_start..receiver_end];
-            // `use std.`: the modules, in both languages.
-            if receiver == "std" || receiver == elomar_ast::arabic::STD_ARABIC {
+            // `use std.`: the modules.
+            if receiver == "std" {
                 for m in elomar_types::STD_MODULES {
                     add(m, 9, None);
                 }
-                for &(ar, en) in elomar_ast::arabic::MODULE_NAMES {
-                    add(ar, 9, Some(en));
-                }
             }
-            // `fs.` or `ملفات.`: the module's functions in both languages.
-            let module = elomar_ast::arabic::module_name(receiver).unwrap_or(receiver);
-            for f in elomar_types::module_functions(module) {
+            // `fs.`: the module's functions.
+            for f in elomar_types::module_functions(receiver) {
                 add(f, 3, None);
-            }
-            for &(m, ar, en) in elomar_ast::arabic::MODULE_FUNCTIONS {
-                if m == module {
-                    add(ar, 3, Some(en));
-                }
             }
             if let Some(a) = &doc.analysis {
                 // The latest analyzed use of that name before the cursor.
@@ -697,32 +686,12 @@ impl Server {
             }
             return Value::Array(items);
         }
-        // Keywords in the language the editor shows messages in first, then
-        // in the other (`دالة` and `fn` are the same keyword).
-        for &(_, en, ar) in elomar_lexer::KEYWORDS {
-            let (first, second) = if self.lang == Lang::Ar {
-                (ar, en)
-            } else {
-                (en, ar)
-            };
-            add(first, 14, Some(second));
-            add(second, 14, Some(first));
+        for &(_, kw) in elomar_lexer::KEYWORDS {
+            add(kw, 14, None);
         }
         for f in elomar_types::BUILTIN_FUNCTIONS {
             add(f, 3, Some("built-in"));
         }
-        // Their Arabic names (`اطبع` is `print`, `نص` is `String`).
-        for &(ar, en) in elomar_ast::arabic::VALUE_NAMES {
-            add(ar, 3, Some(en));
-        }
-        for &(ar, en) in elomar_ast::arabic::TYPE_NAMES {
-            add(ar, 22, Some(en));
-        }
-        // Standard modules (`ملفات` is `fs`), and `قياسي` for `std`.
-        for &(ar, en) in elomar_ast::arabic::MODULE_NAMES {
-            add(ar, 9, Some(en));
-        }
-        add(elomar_ast::arabic::STD_ARABIC, 9, Some("std"));
         if let Some(a) = &doc.analysis {
             for h in &a.info.hovers {
                 let (s, e) = (h.span.start as usize, h.span.end as usize);
@@ -842,7 +811,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
 
 /// Checks a document (with the modules it imports) like
 /// `elomar check --format json --stdin`.
-fn analyze(path: &Path, text: &str, lang: Lang) -> (Vec<Value>, Option<Analysis>) {
+fn analyze(path: &Path, text: &str) -> (Vec<Value>, Option<Analysis>) {
     let root = crate::project_root(path);
     let cloud_models = crate::load_ai_runtime(path)
         .map(|ai| ai.cloud_models)
@@ -872,7 +841,7 @@ fn analyze(path: &Path, text: &str, lang: Lang) -> (Vec<Value>, Option<Analysis>
     }
     let items = diags
         .iter()
-        .map(|d| crate::editor::diagnostic_json(d, &loaded.sources, &loaded.paths, lang))
+        .map(|d| crate::editor::diagnostic_json(d, &loaded.sources, &loaded.paths))
         .collect();
     (items, analysis)
 }

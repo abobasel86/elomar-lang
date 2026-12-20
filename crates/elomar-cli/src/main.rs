@@ -11,20 +11,16 @@ use elomar_ai_core::{
 use elomar_ai_provider_anthropic::AnthropicProvider;
 use elomar_ai_provider_mock::MockProvider;
 use elomar_ai_provider_openai::OpenAiProvider;
-use elomar_diagnostics::{Diagnostic, Lang, RenderOptions, SourceMap, render_in};
+use elomar_diagnostics::{Diagnostic, RenderOptions, SourceMap, render_in};
 use elomar_interpreter::{FsPolicy, Host};
 
 #[derive(Parser)]
 #[command(
     name = "elomar",
-    version = concat!(env!("CARGO_PKG_VERSION"), " (Elomar-Lang spec 1.0.0)"),
-    about = "Elomar-Lang — a general-purpose, AI-native programming language\nلغة Elomar-Lang — لغة برمجة عامة الأغراض، أصلية التكامل مع الذكاء الاصطناعي"
+    version = concat!(env!("CARGO_PKG_VERSION"), " (Elomar-Lang spec 2.0.0)"),
+    about = "Elomar-Lang — a general-purpose, AI-native programming language"
 )]
 struct Cli {
-    /// Language for diagnostics: `en` or `ar` (default: $ELOMAR_LANG, else `en`)
-    #[arg(long, global = true, value_name = "LANG")]
-    lang: Option<String>,
-
     /// Disable colored output (also honors $NO_COLOR)
     #[arg(long, global = true)]
     no_color: bool,
@@ -82,11 +78,6 @@ enum Command {
         /// Format standard input and print the result (for editors)
         #[arg(long)]
         stdin: bool,
-        /// Write every keyword and built-in name in one language: `ar`
-        /// (`دالة`, `ليكن`, `اطبع`, `.طول`, …) or `en` (`fn`, `let`, `print`,
-        /// `.length`, …). Without it, each keeps its spelling.
-        #[arg(long, value_name = "ar|en", value_parser = ["ar", "en"])]
-        keywords: Option<String>,
     },
     /// Create a new project folder with a program, a module and a test
     New {
@@ -207,14 +198,14 @@ impl Reporter {
         print!("{}", render_in(diag, sources, self.opts));
     }
 
-    /// A message on standard error, in the chosen language.
-    fn say(&self, en: &str, ar: &str) {
-        eprintln!("{}", if self.opts.lang == Lang::Ar { ar } else { en });
+    /// A message on standard error.
+    fn say(&self, en: &str) {
+        eprintln!("{en}");
     }
 
-    /// A message on standard output, in the chosen language.
-    fn out(&self, en: &str, ar: &str) {
-        println!("{}", if self.opts.lang == Lang::Ar { ar } else { en });
+    /// A message on standard output.
+    fn out(&self, en: &str) {
+        println!("{en}");
     }
 }
 
@@ -235,38 +226,20 @@ fn main() -> ExitCode {
     }
     // A program made by `elomar build`: run it, with every argument its own.
     if let Some(bundle) = build::embedded() {
-        let lang = std::env::var("ELOMAR_LANG")
-            .ok()
-            .and_then(|s| Lang::parse(&s))
-            .unwrap_or(Lang::En);
         let color = std::env::var_os("NO_COLOR").is_none() && std::io::stderr().is_terminal();
         return build::run_embedded(
             bundle,
             &Reporter {
-                opts: RenderOptions { lang, color },
+                opts: RenderOptions { color },
             },
         );
     }
     let cli = Cli::parse();
 
-    let lang = match cli
-        .lang
-        .clone()
-        .or_else(|| std::env::var("ELOMAR_LANG").ok())
-    {
-        None => Lang::En,
-        Some(s) => match Lang::parse(&s) {
-            Some(l) => l,
-            None => {
-                eprintln!("error: unknown language `{s}`; use `en` or `ar`");
-                return ExitCode::from(2);
-            }
-        },
-    };
     let color =
         !cli.no_color && std::env::var_os("NO_COLOR").is_none() && std::io::stderr().is_terminal();
     let reporter = Reporter {
-        opts: RenderOptions { lang, color },
+        opts: RenderOptions { color },
     };
 
     let mut program_args = Vec::new();
@@ -282,11 +255,11 @@ fn main() -> ExitCode {
             return scaffold::new_project(name, ai.as_deref(), *web, &reporter);
         }
         Command::Build { file, output } => return build::build(file, output.as_deref(), &reporter),
-        Command::Lsp => return lsp::serve(lang),
+        Command::Lsp => return lsp::serve(),
         Command::Repl => return repl::run(&reporter),
         Command::Doctor => return doctor::run(&reporter),
         Command::Upgrade { check, force } => return upgrade::run(*check, *force, &reporter),
-        Command::Dap => return dap::serve(lang),
+        Command::Dap => return dap::serve(),
         Command::Add {
             name,
             path,
@@ -319,13 +292,8 @@ fn main() -> ExitCode {
             paths,
             check,
             stdin,
-            keywords,
         } => {
-            let keywords = keywords.as_deref().map(|k| match k {
-                "ar" => elomar_fmt::Keywords::Arabic,
-                _ => elomar_fmt::Keywords::English,
-            });
-            return fmt::run_fmt(paths, *check, *stdin, keywords, &reporter);
+            return fmt::run_fmt(paths, *check, *stdin, &reporter);
         }
         Command::Check {
             file,
@@ -338,7 +306,7 @@ fn main() -> ExitCode {
                     eprintln!("error: `--stdin` is only supported with `--format json`");
                     return ExitCode::from(2);
                 }
-                "json" => return editor::check_json(file, *stdin, lang),
+                "json" => return editor::check_json(file, *stdin),
                 other => {
                     eprintln!("error: unknown format `{other}`; use `text` or `json`");
                     return ExitCode::from(2);
@@ -356,10 +324,7 @@ fn run_file(path: &Path, execute: bool, args: Vec<String>, reporter: &Reporter) 
         Ok(l) => l,
         Err(e) => {
             let shown = path.display();
-            reporter.say(
-                &format!("error: cannot read `{shown}`: {e}"),
-                &format!("خطأ: تعذّرت قراءة `{shown}`: {e}"),
-            );
+            reporter.say(&format!("error: cannot read `{shown}`: {e}"));
             return ExitCode::from(2);
         }
     };
@@ -371,10 +336,7 @@ fn run_file(path: &Path, execute: bool, args: Vec<String>, reporter: &Reporter) 
         Ok(ai) => ai,
         Err((config_path, message)) => {
             let shown = config_path.display();
-            reporter.say(
-                &format!("error: invalid `{shown}`: {message}"),
-                &format!("خطأ: الملف `{shown}` غير صالح: {message}"),
-            );
+            reporter.say(&format!("error: invalid `{shown}`: {message}"));
             return ExitCode::from(2);
         }
     };
@@ -409,21 +371,13 @@ pub(crate) fn check_and_run(
     let errors = diags.iter().filter(|d| d.is_error()).count();
     let warnings = diags.len() - errors;
     if errors > 0 {
-        reporter.say(
-            &format!(
-                "error: `{name}` has {errors} error(s) and {warnings} warning(s); it was not run"
-            ),
-            &format!(
-                "خطأ: في `{name}` عدد {errors} من الأخطاء و{warnings} من التحذيرات؛ لم يُنفَّذ البرنامج"
-            ),
-        );
+        reporter.say(&format!(
+            "error: `{name}` has {errors} error(s) and {warnings} warning(s); it was not run"
+        ));
         return ExitCode::from(1);
     }
     if !execute {
-        reporter.say(
-            &format!("`{name}`: no errors ({warnings} warning(s))"),
-            &format!("`{name}`: لا توجد أخطاء ({warnings} من التحذيرات)"),
-        );
+        reporter.say(&format!("`{name}`: no errors ({warnings} warning(s))"));
         return ExitCode::SUCCESS;
     }
 

@@ -77,28 +77,21 @@ pub(crate) fn new_project(
         && !crate::scaffold_ai::PROVIDERS.contains(&provider)
     {
         let list = crate::scaffold_ai::PROVIDERS.join(", ");
-        reporter.say(
-            &format!("error: `--ai {provider}` is not known; use one of: {list}"),
-            &format!("خطأ: `--ai {provider}` غير معروف؛ استخدم أحد: {list}"),
-        );
+        reporter.say(&format!(
+            "error: `--ai {provider}` is not known; use one of: {list}"
+        ));
         return ExitCode::from(2);
     }
     if !valid_name(name) {
-        reporter.say(
-            &format!(
-                "error: `{name}` is not a valid project name; use letters, digits, `-` or `_`"
-            ),
-            &format!("خطأ: `{name}` ليس اسم مشروع صالحًا؛ استخدم الحروف والأرقام و`-` و`_`"),
-        );
+        reporter.say(&format!(
+            "error: `{name}` is not a valid project name; use letters, digits, `-` or `_`"
+        ));
         return ExitCode::from(2);
     }
     let dir = Path::new(name);
     let not_empty = std::fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some());
     if dir.is_file() || not_empty {
-        reporter.say(
-            &format!("error: `{name}` already exists and is not empty"),
-            &format!("خطأ: `{name}` موجود مسبقًا وليس فارغًا"),
-        );
+        reporter.say(&format!("error: `{name}` already exists and is not empty"));
         return ExitCode::from(2);
     }
     let files = match ai {
@@ -118,10 +111,7 @@ pub(crate) fn new_project(
             .map_or(Ok(()), std::fs::create_dir_all)
             .and_then(|()| std::fs::write(&p, text));
         if let Err(e) = written {
-            reporter.say(
-                &format!("error: cannot write `{}`: {e}", p.display()),
-                &format!("خطأ: تعذّرت كتابة `{}`: {e}", p.display()),
-            );
+            reporter.say(&format!("error: cannot write `{}`: {e}", p.display()));
             return ExitCode::from(2);
         }
     }
@@ -129,7 +119,7 @@ pub(crate) fn new_project(
         .iter()
         .map(|(p, _)| format!("  {name}/{p}\n"))
         .collect();
-    let (setup_en, setup_ar) = ai.map_or(("", ""), crate::scaffold_ai::before_running);
+    let setup_en = ai.map_or("", crate::scaffold_ai::before_running);
     let doctor = if ai.is_some() {
         "  elomar doctor\n"
     } else {
@@ -139,20 +129,12 @@ pub(crate) fn new_project(
         reporter.out(
             &format!(
                 "Created website `{name}`:\n{list}\nNext:\n  cd {name}\n  elomar test\n  elomar run src/main.elo\n  then open http://127.0.0.1:8080"
-            ),
-            &format!(
-                "أُنشئ الموقع `{name}`:\n{list}\nالخطوات التالية:\n  cd {name}\n  elomar test\n  elomar run src/main.elo\n  ثم افتح http://127.0.0.1:8080"
-            ),
-        );
+            ));
         return ExitCode::SUCCESS;
     }
     reporter.out(
         &format!(
             "Created project `{name}`:\n{list}\nNext:\n  cd {name}\n{setup_en}{doctor}  elomar run src/main.elo\n  elomar test"
-        ),
-        &format!(
-            "أُنشئ المشروع `{name}`:\n{list}\nالخطوات التالية:\n  cd {name}\n{setup_ar}{doctor}  elomar run src/main.elo\n  elomar test"
-        ),
-    );
+        ));
     ExitCode::SUCCESS
 }

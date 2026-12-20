@@ -1,7 +1,6 @@
-//! Source spans and bilingual diagnostics.
+//! Source spans and diagnostics.
 //!
-//! Every diagnostic carries both an English and an Arabic message under the
-//! same stable code (e.g. `E2001`), so the CLI can render either language.
+//! Every diagnostic has a stable code (e.g. `E2001`) and an English message.
 
 use std::fmt::Write as _;
 
@@ -29,45 +28,19 @@ impl Span {
     }
 }
 
-/// Output language for diagnostics.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Lang {
-    #[default]
-    En,
-    Ar,
-}
-
-impl Lang {
-    /// Parses `en`/`ar` (also `english`/`arabic`, case-insensitive).
-    pub fn parse(s: &str) -> Option<Lang> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "en" | "english" => Some(Lang::En),
-            "ar" | "arabic" => Some(Lang::Ar),
-            _ => None,
-        }
-    }
-}
-
-/// A message available in both supported languages.
+/// A message shown to the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Text {
     pub en: String,
-    pub ar: String,
 }
 
 impl Text {
-    pub fn new(en: impl Into<String>, ar: impl Into<String>) -> Self {
-        Text {
-            en: en.into(),
-            ar: ar.into(),
-        }
+    pub fn new(en: impl Into<String>) -> Self {
+        Text { en: en.into() }
     }
 
-    pub fn get(&self, lang: Lang) -> &str {
-        match lang {
-            Lang::En => &self.en,
-            Lang::Ar => &self.ar,
-        }
+    pub fn get(&self) -> &str {
+        &self.en
     }
 }
 
@@ -200,7 +173,6 @@ impl SourceFile {
 /// Controls how [`render`] formats a diagnostic.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RenderOptions {
-    pub lang: Lang,
     pub color: bool,
 }
 
@@ -286,12 +258,9 @@ pub fn render_in(diag: &Diagnostic, map: &SourceMap, opts: RenderOptions) -> Str
             s.to_string()
         }
     };
-    let lang = opts.lang;
-    let (kind, kind_color) = match (diag.severity, lang) {
-        (Severity::Error, Lang::En) => ("error", RED),
-        (Severity::Error, Lang::Ar) => ("خطأ", RED),
-        (Severity::Warning, Lang::En) => ("warning", YELLOW),
-        (Severity::Warning, Lang::Ar) => ("تحذير", YELLOW),
+    let (kind, kind_color) = match diag.severity {
+        Severity::Error => ("error", RED),
+        Severity::Warning => ("warning", YELLOW),
     };
 
     let mut out = String::new();
@@ -299,7 +268,7 @@ pub fn render_in(diag: &Diagnostic, map: &SourceMap, opts: RenderOptions) -> Str
         out,
         "{}{}",
         paint(kind_color, &format!("{kind}[{}]", diag.code)),
-        paint(BOLD, &format!(": {}", diag.message.get(lang)))
+        paint(BOLD, &format!(": {}", diag.message.get()))
     );
 
     // Each label with its file and file-local span.
@@ -354,7 +323,7 @@ pub fn render_in(diag: &Diagnostic, map: &SourceMap, opts: RenderOptions) -> Str
         let msg = label
             .text
             .as_ref()
-            .map(|t| format!(" {}", t.get(lang)))
+            .map(|t| format!(" {}", t.get()))
             .unwrap_or_default();
         let _ = writeln!(
             out,
@@ -365,11 +334,7 @@ pub fn render_in(diag: &Diagnostic, map: &SourceMap, opts: RenderOptions) -> Str
     }
 
     if let Some(hint) = &diag.hint {
-        let word = match lang {
-            Lang::En => "hint",
-            Lang::Ar => "تلميح",
-        };
-        let _ = writeln!(out, "{pad} {} {word}: {}", paint(BLUE, "="), hint.get(lang));
+        let _ = writeln!(out, "{pad} {} hint: {}", paint(BLUE, "="), hint.get());
     }
     out
 }
@@ -402,7 +367,7 @@ mod tests {
 
     #[test]
     fn line_col_counts_characters_not_bytes() {
-        let f = SourceFile::new("t.elo", "let اسم = 1\nprint(اسم)");
+        let f = SourceFile::new("t.elo", "let ñam = 1\nprint(ñam)");
         let off = f.text.find('=').unwrap();
         assert_eq!(f.line_col(off), (1, 9));
         let off2 = f.text.rfind('(').unwrap();
@@ -414,11 +379,8 @@ mod tests {
         let mut map = SourceMap::default();
         map.add(SourceFile::new("main.elo", "use app.lib\nfn main() {}\n"));
         let base = map.add(SourceFile::new("src/lib.elo", "fn helper() {}\n"));
-        let d = Diagnostic::error("E1012", Span::new(4, 11), Text::new("private", "خاص"))
-            .with_note(
-                Span::new(base + 3, base + 9),
-                Text::new("defined here", "معرّف هنا"),
-            );
+        let d = Diagnostic::error("E1012", Span::new(4, 11), Text::new("private"))
+            .with_note(Span::new(base + 3, base + 9), Text::new("defined here"));
         let out = render_in(&d, &map, RenderOptions::default());
         assert!(out.contains("--> main.elo:1:5"), "{out}");
         assert!(out.contains("::: src/lib.elo:1:4"), "{out}");
@@ -426,27 +388,18 @@ mod tests {
     }
 
     #[test]
-    fn renders_both_languages() {
+    fn renders_a_diagnostic() {
         let f = SourceFile::new("t.elo", "let x: Int = \"hi\"\n");
         let start = f.text.find('"').unwrap();
         let d = Diagnostic::error(
             "E2001",
             Span::new(start, start + 4),
-            Text::new("type mismatch", "عدم توافق الأنواع"),
+            Text::new("type mismatch"),
         )
-        .with_label(Text::new("expected `Int`", "المتوقع `Int`"));
+        .with_label(Text::new("expected `Int`"));
         let en = render(&d, &f, RenderOptions::default());
         assert!(en.starts_with("error[E2001]: type mismatch"));
         assert!(en.contains("--> t.elo:1:14"));
         assert!(en.contains("^^^^ expected `Int`"));
-        let ar = render(
-            &d,
-            &f,
-            RenderOptions {
-                lang: Lang::Ar,
-                color: false,
-            },
-        );
-        assert!(ar.starts_with("خطأ[E2001]: عدم توافق الأنواع"));
     }
 }

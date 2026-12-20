@@ -140,31 +140,13 @@ impl Checker {
         match ty {
             Ty::Record(fields) => {
                 out.extend(fields.iter().map(|(n, _)| n.clone()));
-                // A module's record: its fields' Arabic names too.
-                if crate::builtins::is_std_record(fields) {
-                    out.extend(
-                        fields
-                            .iter()
-                            .filter_map(|(n, _)| elomar_ast::arabic::field_arabic(n))
-                            .map(str::to_string),
-                    );
-                }
             }
-            Ty::List(_) | Ty::Str | Ty::Map(..) | Ty::Set(_) => {
-                out.extend(["length".into(), "طول".into()])
-            }
+            Ty::List(_) | Ty::Str | Ty::Map(..) | Ty::Set(_) => out.push("length".into()),
             _ => {}
         }
         if !matches!(ty, Ty::Var(_) | Ty::Error | Ty::Param(_)) {
             let methods = crate::builtins::methods_of(ty);
             out.extend(methods.iter().map(|m| m.to_string()));
-            // And their Arabic names (`.أضف` for `.push`).
-            out.extend(
-                methods
-                    .iter()
-                    .filter_map(|m| elomar_ast::arabic::method_arabic(m))
-                    .map(str::to_string),
-            );
         }
         for m in &self.methods {
             if self.ty_matches(&m.target, ty) && !matches!(ty, Ty::Var(_)) {

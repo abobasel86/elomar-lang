@@ -9,7 +9,7 @@ not production-ready.
 | What | Link |
 |---|---|
 | Repository | https://github.com/abobasel86/elomar-lang |
-| Tutorial (English and Arabic) | https://abobasel86.github.io/elomar-lang/ |
+| Tutorial | https://abobasel86.github.io/elomar-lang/ |
 | Playground (runs in the browser) | https://abobasel86.github.io/elomar-lang/en/playground.html |
 | Editor extension (Open VSX) | https://open-vsx.org/extension/abobasel86/elomar-lang |
 | Downloads | https://github.com/abobasel86/elomar-lang/releases/latest |
@@ -23,10 +23,7 @@ not production-ready.
 
 ## One line
 
-- English: A simple, typed programming language with AI built in. Write
-  code in Arabic or English.
-- العربية: لغة برمجة بسيطة، فيها الذكاء الاصطناعي جزء من اللغة، وتكتب بها
-  بالعربية أو الإنجليزية.
+A simple, typed programming language with AI built in.
 
 ## Hacker News (Show HN)
 
@@ -44,13 +41,10 @@ Text:
 > effects in function signatures, and the permissions (allowed hosts, call
 > budget) live in `elomar.toml`. An offline mock model makes tests free.
 >
-> It also accepts Arabic names and gives errors in Arabic or English, which
-> is the reason I started it.
->
 > What exists: an interpreter in Rust, OpenAI and Anthropic providers,
 > agents with MCP tools and approval callbacks, a standard library (files,
 > JSON, HTTP client and server, SQLite, regex, processes), packages with a
-> git-based registry, a language server and VS Code extension, a bilingual
+> git-based registry, a language server and VS Code extension, a
 > tutorial and a WebAssembly playground.
 >
 > It's early (v0.3) and not production-ready. I'd love feedback on the
@@ -62,7 +56,7 @@ Text:
 
 Title:
 
-> Elomar-Lang: typed AI inference and visible effects, with Arabic support
+> Elomar-Lang: typed AI inference and visible effects
 
 Text: the Hacker News text above works here too. Lead with a question for
 discussion, for example: "How would you type a call whose result comes
@@ -75,23 +69,8 @@ from a model?"
 >
 > • `ai.infer<Ticket>(...)` returns a checked `Ticket`, or an error you must handle
 > • Model, network and file access are visible in types
-> • Write code and read errors in Arabic or English
+> • Clear error messages that say how to fix the problem
 > • Try it in your browser, no install
 >
 > Open source, early stage, feedback welcome:
 > https://github.com/abobasel86/elomar-lang
-
-## منشور بالعربية (لينكدإن، إكس، مجموعات المبرمجين)
-
-> أعمل على **Elomar-Lang**، لغة برمجة مفتوحة المصدر، بسيطة، والذكاء الاصطناعي
-> جزء منها لا مكتبة خارجية.
->
-> • تكتب أسماء المتغيرات والدوال بالعربية، وتظهر رسائل الأخطاء بالعربية أو الإنجليزية
-> • تطلب من النموذج نوعًا محددًا، واللغة تتحقق من إجابته قبل أن يراها برنامجك
-> • الوصول إلى الشبكة والملفات والذكاء الاصطناعي ظاهر في تعريف كل دالة، ومضبوط بصلاحيات
-> • دروس كاملة بالعربية، وساحة تجربة تعمل في المتصفح دون تثبيت
->
-> المشروع في بدايته (الإصدار 0.3)، وأرحب بآرائكم وتجاربكم:
-> https://github.com/abobasel86/elomar-lang
->
-> الدروس: https://abobasel86.github.io/elomar-lang/

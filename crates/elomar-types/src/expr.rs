@@ -76,7 +76,6 @@ impl Checker {
                     {
                         d.hint = Some(Text::new(
                             "`/` always produces a `Float`; use `x = x div n` for integer division",
-                            "العامل `/` يُنتج دائمًا `Float`؛ استخدم `x = x div n` للقسمة الصحيحة",
                         ));
                     }
                 }
@@ -136,10 +135,7 @@ impl Checker {
                     self.error(
                         "E1004",
                         stmt_span,
-                        Text::new(
-                            format!("`{word}` can only be used inside a loop"),
-                            format!("لا يمكن استخدام `{word}` إلا داخل حلقة تكرار"),
-                        ),
+                        Text::new(format!("`{word}` can only be used inside a loop")),
                     );
                 }
             }
@@ -160,12 +156,9 @@ impl Checker {
                         Diagnostic::warning(
                             "W1003",
                             e.span,
-                            Text::new(
-                                "this future is never awaited, so it never runs",
-                                "لا يُنتظر ناتج هذه العملية غير المتزامنة بـ `await`، لذا لن تُنفَّذ",
-                            ),
+                            Text::new("this future is never awaited, so it never runs"),
                         )
-                        .with_hint(Text::new("add `await` before it", "أضف `await` قبلها")),
+                        .with_hint(Text::new("add `await` before it")),
                     );
                     return;
                 }
@@ -177,16 +170,10 @@ impl Checker {
                 };
                 let unused = !is_call && !matches!(self.subst.shallow(&ty), Ty::Unit | Ty::Error);
                 if unused {
-                    let mut diag = Diagnostic::warning(
-                        "W1002",
-                        e.span,
-                        Text::new("this value is never used", "هذه القيمة لا تُستخدم"),
-                    );
+                    let mut diag =
+                        Diagnostic::warning("W1002", e.span, Text::new("this value is never used"));
                     if matches!(e.kind, ExprKind::Binary { op: BinOp::Eq, .. }) {
-                        diag = diag.with_hint(Text::new(
-                            "to assign, use `=` instead of `==`",
-                            "للإسناد استخدم `=` بدل `==`",
-                        ));
+                        diag = diag.with_hint(Text::new("to assign, use `=` instead of `==`"));
                     }
                     self.push(diag);
                 }
@@ -202,14 +189,10 @@ impl Checker {
                 Diagnostic::error(
                     "E2003",
                     cond.span,
-                    Text::new(
-                        format!("condition must be a `Bool`, found `{found}`"),
-                        format!("الشرط يجب أن يكون `Bool`، لكن وُجد `{found}`"),
-                    ),
+                    Text::new(format!("condition must be a `Bool`, found `{found}`")),
                 )
                 .with_hint(Text::new(
                     "write an explicit comparison, e.g. `count > 0` or `name != \"\"`",
-                    "اكتب مقارنة صريحة، مثل `count > 0` أو `name != \"\"`",
                 )),
             );
         }
@@ -239,12 +222,9 @@ impl Checker {
                 self.error(
                     "E2026",
                     span,
-                    Text::new(
-                        format!(
-                            "cannot unpack `{shown}` into {n} names; it needs a tuple of {n} values"
-                        ),
-                        format!("لا يمكن تفريق `{shown}` إلى {n} أسماء؛ يلزم صف (tuple) من {n} قيم"),
-                    ),
+                    Text::new(format!(
+                        "cannot unpack `{shown}` into {n} names; it needs a tuple of {n} values"
+                    )),
                 );
             }
         }
@@ -269,14 +249,10 @@ impl Checker {
                     Diagnostic::error(
                         "E2012",
                         span,
-                        Text::new(
-                            format!("cannot iterate over a value of type `{shown}`"),
-                            format!("لا يمكن التكرار على قيمة من النوع `{shown}`"),
-                        ),
+                        Text::new(format!("cannot iterate over a value of type `{shown}`")),
                     )
                     .with_hint(Text::new(
                         "use a `List`, a range such as `0..n`, or a `String`",
-                        "استخدم `List` أو نطاقًا مثل `0..n` أو `String`",
                     )),
                 );
                 Ty::Error
@@ -289,14 +265,10 @@ impl Checker {
             Diagnostic::error(
                 "E2008",
                 span,
-                Text::new(
-                    "cannot infer the type of this value",
-                    "تعذّر استنتاج نوع هذه القيمة",
-                ),
+                Text::new("cannot infer the type of this value"),
             )
             .with_hint(Text::new(
                 "add a type annotation, e.g. `let xs: List<Int> = []`",
-                "أضف تصريحًا بالنوع، مثل `let xs: List<Int> = []`",
             )),
         );
     }
@@ -318,14 +290,10 @@ impl Checker {
                     "E1013",
                     span,
                     Text::new(
-                        format!("`{name}` cannot be changed inside a closure: closures get a copy of the variables they use"),
-                        format!("لا يمكن تعديل `{name}` داخل دالة مجهولة: الدالة المجهولة تأخذ نسخة من المتغيرات التي تستخدمها"),
-                    ),
+                        format!("`{name}` cannot be changed inside a closure: closures get a copy of the variables they use")),
                 )
                 .with_hint(Text::new(
-                    "return the new value from the closure instead, or use `fold`",
-                    "أرجع القيمة الجديدة من الدالة المجهولة بدلًا من ذلك، أو استخدم `fold`",
-                )),
+                    "return the new value from the closure instead, or use `fold`")),
             );
             return;
         }
@@ -335,36 +303,28 @@ impl Checker {
             }
             let (decl_span, is_param) = (local.span, local.is_param);
             let hint = if is_param {
-                Text::new(
-                    format!("parameters cannot be modified; copy it first: `var {name} = {name}`"),
-                    format!("لا يمكن تعديل المعاملات؛ انسخه أولًا: `var {name} = {name}`"),
-                )
+                Text::new(format!(
+                    "parameters cannot be modified; copy it first: `var {name} = {name}`"
+                ))
             } else {
-                Text::new(
-                    format!("declare it with `var {name}` to allow changes"),
-                    format!("عرّفه بـ `var {name}` للسماح بالتعديل"),
-                )
+                Text::new(format!("declare it with `var {name}` to allow changes"))
             };
             self.push(
                 Diagnostic::error(
                     "E1003",
                     span,
-                    Text::new(
-                        format!("cannot modify `{name}` because it is not declared with `var`"),
-                        format!("لا يمكن تعديل `{name}` لأنه غير معرّف بـ `var`"),
-                    ),
+                    Text::new(format!(
+                        "cannot modify `{name}` because it is not declared with `var`"
+                    )),
                 )
-                .with_note(decl_span, Text::new("declared here", "عُرّف هنا"))
+                .with_note(decl_span, Text::new("declared here"))
                 .with_hint(hint),
             );
         } else if self.consts.contains_key(name) {
             self.error(
                 "E1003",
                 span,
-                Text::new(
-                    format!("cannot modify the constant `{name}`"),
-                    format!("لا يمكن تعديل الثابت `{name}`"),
-                ),
+                Text::new(format!("cannot modify the constant `{name}`")),
             );
         }
     }
@@ -455,18 +415,11 @@ impl Checker {
                 };
                 let mut out: Vec<(String, Ty)> = Vec::new();
                 for field in fields {
-                    // `{ الحالة: 200 }` for an `HttpResponse`.
-                    if !hint_fields.is_empty() {
-                        self.std_field(&hint_fields, &mut field.name);
-                    }
                     if out.iter().any(|(n, _)| n == &field.name.name) {
                         self.error(
                             "E1002",
                             field.name.span,
-                            Text::new(
-                                format!("field `{}` is given twice", field.name.name),
-                                format!("الحقل `{}` مذكور مرتين", field.name.name),
-                            ),
+                            Text::new(format!("field `{}` is given twice", field.name.name)),
                         );
                         continue;
                     }
@@ -534,26 +487,11 @@ impl Checker {
                 target,
                 name: field,
             } => {
-                let mut name = field.clone();
+                let name = field.clone();
                 if let Some(ty) = self.try_module_constant(target, &name) {
                     return ty;
                 }
                 let t = self.check_expr(target, None);
-                // `.طول` is `.length` (a record's own field of that name wins).
-                let resolved = self.subst.shallow(&t);
-                // `الرد.الحالة` is `response.status` on a module's record.
-                if let Ty::Record(fs) = &resolved {
-                    self.std_field(fs, &mut name);
-                    field.name = name.name.clone();
-                }
-                if matches!(resolved, Ty::List(_) | Ty::Str | Ty::Map(..) | Ty::Set(_))
-                    && (name.name == "length"
-                        || crate::builtins::arabic_member(&resolved, &name.name) == Some("length"))
-                {
-                    self.note_member(&resolved, "length", &name);
-                    name.name = "length".into();
-                    field.name = name.name.clone();
-                }
                 let ty = self.field_type(&t, &name);
                 self.note_typed(name.span, format!("{}: ", name.name), &ty);
                 ty
@@ -584,15 +522,13 @@ impl Checker {
                         let mut diag = Diagnostic::error(
                             "E2006",
                             span,
-                            Text::new(
-                                format!("a value of type `{shown}` cannot be indexed with `[]`"),
-                                format!("لا يمكن الفهرسة بـ `[]` في قيمة من النوع `{shown}`"),
-                            ),
+                            Text::new(format!(
+                                "a value of type `{shown}` cannot be indexed with `[]`"
+                            )),
                         );
                         if other == Ty::Str {
                             diag = diag.with_hint(Text::new(
                                 "strings are not indexed by number; use `s.chars()[i]`",
-                                "النصوص لا تُفهرس بالأرقام؛ استخدم `s.chars()[i]`",
                             ));
                         }
                         self.push(diag);
@@ -751,10 +687,7 @@ impl Checker {
             self.error(
                 "E2002",
                 span,
-                Text::new(
-                    format!("`{name}` needs a value, e.g. `{name}(x)`"),
-                    format!("`{name}` يحتاج إلى قيمة، مثل `{name}(x)`"),
-                ),
+                Text::new(format!("`{name}` needs a value, e.g. `{name}(x)`")),
             );
             return Ty::Error;
         }
@@ -762,10 +695,9 @@ impl Checker {
             self.error(
                 "E2004",
                 span,
-                Text::new(
-                    format!("`{name}` is a module; use one of its items, e.g. `{name}.something`"),
-                    format!("`{name}` وحدة؛ استخدم أحد عناصرها، مثل `{name}.something`"),
-                ),
+                Text::new(format!(
+                    "`{name}` is a module; use one of its items, e.g. `{name}.something`"
+                )),
             );
             return Ty::Error;
         }
@@ -773,10 +705,9 @@ impl Checker {
             self.error(
                 "E2004",
                 span,
-                Text::new(
-                    format!("`{name}` is a type; use one of its variants, e.g. `{name}.Variant`"),
-                    format!("`{name}` نوع؛ استخدم إحدى حالاته، مثل `{name}.Variant`"),
-                ),
+                Text::new(format!(
+                    "`{name}` is a type; use one of its variants, e.g. `{name}.Variant`"
+                )),
             );
             return Ty::Error;
         }
@@ -785,9 +716,7 @@ impl Checker {
                 "E2004",
                 span,
                 Text::new(
-                    format!("`{name}` is a module, not a value; call one of its functions, e.g. `{name}.infer(...)`"),
-                    format!("`{name}` وحدة وليست قيمة؛ استدعِ إحدى دوالها، مثل `{name}.infer(...)`"),
-                ),
+                    format!("`{name}` is a module, not a value; call one of its functions, e.g. `{name}.infer(...)`")),
             );
             return Ty::Error;
         }
@@ -811,15 +740,11 @@ impl Checker {
                 Diagnostic::error(
                     "E0103",
                     span,
-                    Text::new(
-                        format!("`{name}` works on futures and cannot be used as a value"),
-                        format!("`{name}` تعمل على المستقبلات ولا يمكن استخدامها كقيمة"),
-                    ),
+                    Text::new(format!(
+                        "`{name}` works on futures and cannot be used as a value"
+                    )),
                 )
-                .with_hint(Text::new(
-                    format!("call it directly: `await {name}(...)`"),
-                    format!("استدعها مباشرة: `await {name}(...)`"),
-                )),
+                .with_hint(Text::new(format!("call it directly: `await {name}(...)`"))),
             );
             return Ty::Error;
         }
@@ -852,14 +777,10 @@ impl Checker {
                     "E0103",
                     targs_span,
                     Text::new(
-                        "explicit type arguments are not supported yet",
-                        "معاملات النوع الصريحة غير مدعومة بعد",
-                    ),
+                        "explicit type arguments are not supported yet"),
                 )
                 .with_hint(Text::new(
-                    "generics are planned for v0.3; today only `ai.infer<T>` and `json.parse<T>` take a type argument",
-                    "الأنواع العامة مخطط لها في v0.3؛ حاليًا تأخذ `ai.infer<T>` و`json.parse<T>` وحدهما معامل نوع",
-                )),
+                    "generics are planned for v0.3; today only `ai.infer<T>` and `json.parse<T>` take a type argument")),
             );
         }
         match &mut callee.kind {
@@ -910,32 +831,6 @@ impl Checker {
                 }
                 let ExprKind::Field { target, name } = &mut callee.kind else {
                     unreachable!()
-                };
-                // `.أضف(x)` is `.push(x)` on a list: the engines see English.
-                let resolved = self.subst.shallow(&recv_ty);
-                let own_field = matches!(&resolved, Ty::Record(fs) if fs.iter().any(|(n, _)| *n == method.name));
-                let english = if own_field {
-                    None
-                } else if method.name.is_ascii() {
-                    crate::builtins::methods_of(&resolved)
-                        .iter()
-                        .find(|m| **m == method.name)
-                        .copied()
-                } else {
-                    crate::builtins::arabic_member(&resolved, &method.name)
-                };
-                if let Some(en) = english {
-                    self.note_member(&resolved, en, &method);
-                }
-                let method = match crate::builtins::arabic_member(&resolved, &method.name) {
-                    Some(en) if !own_field => {
-                        name.name = en.to_string();
-                        Ident {
-                            name: en.to_string(),
-                            span: method.span,
-                        }
-                    }
-                    _ => method,
                 };
                 let ty = self.check_method(target, &recv_ty, &method, args, span);
                 // An empty list's sum must still be a Float when the list is
@@ -1064,10 +959,9 @@ impl Checker {
         self.error(
             "E2004",
             span,
-            Text::new(
-                format!("`{name}` is a value of type `{shown}`, not a function"),
-                format!("`{name}` قيمة من النوع `{shown}` وليست دالة"),
-            ),
+            Text::new(format!(
+                "`{name}` is a value of type `{shown}`, not a function"
+            )),
         );
     }
 
@@ -1084,10 +978,7 @@ impl Checker {
                 self.error(
                     "E2010",
                     name.span,
-                    Text::new(
-                        "named arguments are only supported for functions you define",
-                        "المعاملات المسماة مدعومة فقط للدوال التي تعرّفها بنفسك",
-                    ),
+                    Text::new("named arguments are only supported for functions you define"),
                 );
             }
         }
@@ -1097,10 +988,9 @@ impl Checker {
         self.error(
             "E2002",
             span,
-            Text::new(
-                format!("`{what}` takes {want} argument(s) but {got} were given"),
-                format!("`{what}` يأخذ {want} من المعاملات لكن أُعطي {got}"),
-            ),
+            Text::new(format!(
+                "`{what}` takes {want} argument(s) but {got} were given"
+            )),
         );
     }
 
@@ -1191,10 +1081,7 @@ impl Checker {
                         self.error(
                             "E2010",
                             arg.value.span,
-                            Text::new(
-                                "positional arguments must come before named ones",
-                                "المعاملات الموضعية يجب أن تسبق المعاملات المسماة",
-                            ),
+                            Text::new("positional arguments must come before named ones"),
                         );
                     }
                     (i < sig.params.len()).then_some(i)
@@ -1206,10 +1093,10 @@ impl Checker {
                             self.error(
                                 "E2010",
                                 id.span,
-                                Text::new(
-                                    format!("parameter `{}` is given more than once", id.name),
-                                    format!("المعامل `{}` أُعطي أكثر من مرة", id.name),
-                                ),
+                                Text::new(format!(
+                                    "parameter `{}` is given more than once",
+                                    id.name
+                                )),
                             );
                             None
                         }
@@ -1220,16 +1107,10 @@ impl Checker {
                             let mut diag = Diagnostic::error(
                                 "E2010",
                                 id.span,
-                                Text::new(
-                                    format!("`{name}` has no parameter named `{}`", id.name),
-                                    format!("الدالة `{name}` ليس لها معامل باسم `{}`", id.name),
-                                ),
+                                Text::new(format!("`{name}` has no parameter named `{}`", id.name)),
                             );
                             if let Some(s) = suggest(&id.name, &names) {
-                                diag = diag.with_hint(Text::new(
-                                    format!("did you mean `{s}`?"),
-                                    format!("هل تقصد `{s}`؟"),
-                                ));
+                                diag = diag.with_hint(Text::new(format!("did you mean `{s}`?")));
                             }
                             self.push(diag);
                             None
@@ -1279,10 +1160,7 @@ impl Checker {
                     .iter()
                     .map(|(n, t)| format!("{n}: {}{}", self.subst.show(t), default_suffix(sig, n)))
                     .collect();
-                d.hint = Some(Text::new(
-                    format!("signature: {name}({})", list.join(", ")),
-                    format!("التوقيع: {name}({})", list.join(", ")),
-                ));
+                d.hint = Some(Text::new(format!("signature: {name}({})", list.join(", "))));
             }
         }
         if sig.is_async {
@@ -1298,10 +1176,7 @@ impl Checker {
             self.error(
                 "E2002",
                 span,
-                Text::new(
-                    "`None` takes no arguments; write `None`",
-                    "`None` لا يأخذ معاملات؛ اكتب `None`",
-                ),
+                Text::new("`None` takes no arguments; write `None`"),
             );
             self.check_args_loosely(args);
             return Ty::option(self.subst.fresh());
@@ -1418,7 +1293,6 @@ impl Checker {
                     if let Some(d) = self.diags.last_mut() {
                         d.hint = Some(Text::new(
                             "`div` is integer division; use `/` for floats, or `to_int(x)` first",
-                            "`div` قسمة صحيحة؛ استخدم `/` للأعداد العشرية، أو `to_int(x)` أولًا",
                         ));
                     }
                     Ty::Error
@@ -1450,7 +1324,6 @@ impl Checker {
                 {
                     d.hint = Some(Text::new(
                         "to put a value in text, write it inside the text: `\"Total: {n}\"`, or convert it: `\"Total: \" + to_string(n)`",
-                        "لوضع قيمة داخل نص اكتبها بين قوسين داخله: `\"المجموع: {n}\"`، أو حوّلها: `\"المجموع: \" + to_string(n)`",
                     ));
                 }
                 Ty::Error
@@ -1460,20 +1333,14 @@ impl Checker {
 
     fn bad_operand(&mut self, op: &str, lt: &Ty, rt: Option<&Ty>, span: Span) {
         let l = self.subst.show(lt);
-        let (en, ar) = match rt {
+        let en = match rt {
             Some(rt) => {
                 let r = self.subst.show(rt);
-                (
-                    format!("operator `{op}` cannot be applied to `{l}` and `{r}`"),
-                    format!("لا يمكن تطبيق العامل `{op}` على `{l}` و`{r}`"),
-                )
+                format!("operator `{op}` cannot be applied to `{l}` and `{r}`")
             }
-            None => (
-                format!("operator `{op}` cannot be applied to `{l}`"),
-                format!("لا يمكن تطبيق العامل `{op}` على `{l}`"),
-            ),
+            None => format!("operator `{op}` cannot be applied to `{l}`"),
         };
-        self.error("E2005", span, Text::new(en, ar));
+        self.error("E2005", span, Text::new(en));
     }
 
     // ----- fields ----------------------------------------------------------
@@ -1494,15 +1361,12 @@ impl Checker {
                 self.error(
                     "E2001",
                     base.span,
-                    Text::new(
-                        format!("`...` copies a record, found `{shown}`"),
-                        format!("`...` تنسخ سجلًا، لكن وُجد `{shown}`"),
-                    ),
+                    Text::new(format!("`...` copies a record, found `{shown}`")),
                 );
                 None
             }
         };
-        let Some(own) = base_ty else {
+        let Some(_) = base_ty else {
             for field in fields {
                 self.check_expr(&mut field.value, None);
             }
@@ -1510,15 +1374,11 @@ impl Checker {
         };
         let mut seen: Vec<String> = Vec::new();
         for field in fields {
-            self.std_field(&own, &mut field.name);
             if seen.contains(&field.name.name) {
                 self.error(
                     "E1002",
                     field.name.span,
-                    Text::new(
-                        format!("field `{}` is given twice", field.name.name),
-                        format!("الحقل `{}` مذكور مرتين", field.name.name),
-                    ),
+                    Text::new(format!("field `{}` is given twice", field.name.name)),
                 );
                 continue;
             }
@@ -1553,16 +1413,10 @@ impl Checker {
                     self.error(
                         "E2027",
                         name.span,
-                        Text::new(
-                            format!(
-                                "this tuple has {} values; use `.0` to `.{last}`",
-                                items.len()
-                            ),
-                            format!(
-                                "هذا الصف فيه {} قيم؛ استخدم من `.0` إلى `.{last}`",
-                                items.len()
-                            ),
-                        ),
+                        Text::new(format!(
+                            "this tuple has {} values; use `.0` to `.{last}`",
+                            items.len()
+                        )),
                     );
                     Ty::Error
                 }
@@ -1575,10 +1429,10 @@ impl Checker {
                 if crate::builtins::has_method(&resolved, &name.name) {
                     self.no_field(&resolved, name, None);
                     if let Some(d) = self.diags.last_mut() {
-                        d.hint = Some(Text::new(
-                            format!("`{0}` is a method; call it: `.{0}()`", name.name),
-                            format!("`{0}` دالة تابعة؛ استدعها هكذا: `.{0}()`", name.name),
-                        ));
+                        d.hint = Some(Text::new(format!(
+                            "`{0}` is a method; call it: `.{0}()`",
+                            name.name
+                        )));
                     }
                 } else {
                     self.no_field(&resolved, name, None);
@@ -1593,16 +1447,10 @@ impl Checker {
         let mut diag = Diagnostic::error(
             "E1007",
             name.span,
-            Text::new(
-                format!("type `{shown}` has no field `{}`", name.name),
-                format!("النوع `{shown}` ليس فيه حقل باسم `{}`", name.name),
-            ),
+            Text::new(format!("type `{shown}` has no field `{}`", name.name)),
         );
         if let Some(s) = suggestion {
-            diag = diag.with_hint(Text::new(
-                format!("did you mean `{s}`?"),
-                format!("هل تقصد `{s}`؟"),
-            ));
+            diag = diag.with_hint(Text::new(format!("did you mean `{s}`?")));
         }
         self.push(diag);
     }
@@ -1660,14 +1508,10 @@ impl Checker {
                                     "E2001",
                                     b.span,
                                     Text::new(
-                                        "a branch of an `if` used as a value must be one expression, `{ value }`",
-                                        "فرع `if` المستخدمة كقيمة يجب أن يكون تعبيرًا واحدًا، `{ value }`",
-                                    ),
+                                        "a branch of an `if` used as a value must be one expression, `{ value }`"),
                                 )
                                 .with_hint(Text::new(
-                                    "compute the value before the `if` with `let`, or end the branch with `return`",
-                                    "احسب القيمة قبل `if` بـ `let`، أو اختم الفرع بـ `return`",
-                                )),
+                                    "compute the value before the `if` with `let`, or end the branch with `return`")),
                             );
                         } else {
                             let r = r.clone();
@@ -1691,10 +1535,7 @@ impl Checker {
                 self.error(
                     "E2002",
                     p.span,
-                    Text::new(
-                        format!("the pattern `{n}` needs a value, e.g. `{n}(x)`"),
-                        format!("النمط `{n}` يحتاج إلى قيمة، مثل `{n}(x)`"),
-                    ),
+                    Text::new(format!("the pattern `{n}` needs a value, e.g. `{n}(x)`")),
                 );
                 None
             }
@@ -1724,10 +1565,7 @@ impl Checker {
                         self.error(
                             "E2002",
                             p.span,
-                            Text::new(
-                                "the pattern `None` takes no values; write `None`",
-                                "النمط `None` لا يأخذ قيمًا؛ اكتب `None`",
-                            ),
+                            Text::new("the pattern `None` takes no values; write `None`"),
                         );
                         return;
                     }
@@ -1777,10 +1615,7 @@ impl Checker {
                     self.error(
                         "E2025",
                         p.span,
-                        Text::new(
-                            "this range matches no number; the start must be below the end",
-                            "هذا النطاق لا يطابق أي عدد؛ يجب أن تكون البداية أصغر من النهاية",
-                        ),
+                        Text::new("this range matches no number; the start must be below the end"),
                     );
                 }
                 literal(Ty::Int)
@@ -1792,9 +1627,7 @@ impl Checker {
                             "E2024",
                             alt.span,
                             Text::new(
-                                "a pattern with `|` cannot bind names; use `_`, or one arm per case",
-                                "النمط الذي فيه `|` لا يربط أسماء؛ استخدم `_`، أو فرعًا لكل حالة",
-                            ),
+                                "a pattern with `|` cannot bind names; use `_`, or one arm per case"),
                         );
                     }
                     self.check_pattern(alt, ty);
@@ -1827,14 +1660,10 @@ impl Checker {
             Diagnostic::error(
                 "E2009",
                 span,
-                Text::new(
-                    format!("`match` does not cover every case; missing {list}"),
-                    format!("`match` لا يغطي كل الحالات؛ الناقص: {list}"),
-                ),
+                Text::new(format!("`match` does not cover every case; missing {list}")),
             )
             .with_hint(Text::new(
                 "add an arm for each missing case, or a catch-all arm `_ => ...`",
-                "أضف فرعًا لكل حالة ناقصة، أو فرعًا عامًا `_ => ...`",
             )),
         );
     }
@@ -1883,14 +1712,10 @@ impl Checker {
                                     "E2001",
                                     span,
                                     Text::new(
-                                        format!("`?` passes on an error of type `{have}`, but this function returns errors of type `{want}`"),
-                                        format!("`?` يمرّر خطأً من النوع `{have}`، لكن هذه الدالة تُرجع أخطاء من النوع `{want}`"),
-                                    ),
+                                        format!("`?` passes on an error of type `{have}`, but this function returns errors of type `{want}`")),
                                 )
                                 .with_hint(Text::new(
-                                    "convert the error with `match` first, or make both error types the same",
-                                    "حوّل الخطأ بـ `match` أولًا، أو اجعل نوعي الخطأ متطابقين",
-                                )),
+                                    "convert the error with `match` first, or make both error types the same")),
                             );
                         }
                     }
@@ -1910,10 +1735,9 @@ impl Checker {
                 self.error(
                     "E2017",
                     span,
-                    Text::new(
-                        format!("`?` works on `Result` or `Option`, not on `{shown}`"),
-                        format!("`?` يعمل على `Result` أو `Option` فقط، لا على `{shown}`"),
-                    ),
+                    Text::new(format!(
+                        "`?` works on `Result` or `Option`, not on `{shown}`"
+                    )),
                 );
                 Ty::Error
             }
@@ -1926,14 +1750,10 @@ impl Checker {
                 "E2016",
                 span,
                 Text::new(
-                    format!("`?` on a `{what}` can only be used in a function that returns `{what}`"),
-                    format!("لا يُستخدم `?` على `{what}` إلا داخل دالة تُرجع `{what}`"),
-                ),
+                    format!("`?` on a `{what}` can only be used in a function that returns `{what}`")),
             )
             .with_hint(Text::new(
-                "handle the case with `match` here, or move this code into a function that returns it",
-                "عالج الحالة بـ `match` هنا، أو انقل هذا الكود إلى دالة تُرجع هذا النوع",
-            )),
+                "handle the case with `match` here, or move this code into a function that returns it")),
         );
     }
 
@@ -1946,10 +1766,9 @@ impl Checker {
                 self.error(
                     "E2018",
                     span,
-                    Text::new(
-                        format!("`Set` elements must be `String` or `Int`, not `{shown}`"),
-                        format!("عناصر `Set` يجب أن تكون `String` أو `Int`، لا `{shown}`"),
-                    ),
+                    Text::new(format!(
+                        "`Set` elements must be `String` or `Int`, not `{shown}`"
+                    )),
                 );
             }
         }
@@ -1964,10 +1783,9 @@ impl Checker {
                 self.error(
                     "E2018",
                     span,
-                    Text::new(
-                        format!("`Map` keys must be `String` or `Int`, not `{shown}`"),
-                        format!("مفاتيح `Map` يجب أن تكون `String` أو `Int`، لا `{shown}`"),
-                    ),
+                    Text::new(format!(
+                        "`Map` keys must be `String` or `Int`, not `{shown}`"
+                    )),
                 );
             }
         }

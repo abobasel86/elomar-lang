@@ -1,12 +1,11 @@
 <!doctype html>
-{% assign lang = page.lang | default: "en" %}
-{% if lang == "ar" %}{% assign dir = "rtl" %}{% else %}{% assign dir = "ltr" %}{% endif %}
-<html lang="{{ lang }}" dir="{{ dir }}">
+{% assign lang = "en" %}
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if page.title %}{{ page.title }} · {% endif %}Elomar-Lang</title>
-  {% if lang == "ar" %}{% assign about = page.description | default: site.description_ar %}{% else %}{% assign about = page.description | default: site.description %}{% endif %}
+  {% assign about = page.description | default: site.description %}
   {% capture full_title %}{% if page.title and page.title != site.title %}{{ page.title }} · {% endif %}Elomar-Lang{% endcapture %}
   <meta name="description" content="{{ about | escape }}">
   <!-- How a link to this page looks when shared (X, LinkedIn, WhatsApp, ...). -->
@@ -18,7 +17,7 @@
   <meta property="og:image" content="{{ '/assets/social-preview.png' | absolute_url }}">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:locale" content="{% if lang == 'ar' %}ar_AR{% else %}en_US{% endif %}">
+  <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@ElomarLang">
   <meta name="twitter:title" content="{{ full_title | strip | escape }}">
@@ -31,21 +30,11 @@
   <header class="top">
     <a class="brand" href="{{ '/' | relative_url }}">Elomar-Lang</a>
     <nav>
-      {% if lang == "ar" %}
-        <a href="{{ '/ar/' | relative_url }}">الدروس</a>
-        <a href="{{ '/ar/playground.html' | relative_url }}">جرّب</a>
-        <a href="https://github.com/abobasel86/elomar-lang/releases/latest">التنزيل</a>
-        <a href="{{ '/ar/12-reference.html' | relative_url }}">المرجع</a>
-        <a href="{{ '/ar/news.html' | relative_url }}">الجديد</a>
-        <a href="{{ '/' | relative_url }}{% if page.other %}{{ page.other }}{% else %}en/{% if page.slug %}{{ page.slug }}.html{% endif %}{% endif %}" lang="en">English</a>
-      {% else %}
-        <a href="{{ '/en/' | relative_url }}">Tutorial</a>
-        <a href="{{ '/en/playground.html' | relative_url }}">Playground</a>
-        <a href="https://github.com/abobasel86/elomar-lang/releases/latest">Download</a>
-        <a href="{{ '/en/12-reference.html' | relative_url }}">Reference</a>
-        <a href="{{ '/en/news.html' | relative_url }}">News</a>
-        <a href="{{ '/' | relative_url }}{% if page.other %}{{ page.other }}{% else %}ar/{% if page.slug %}{{ page.slug }}.html{% endif %}{% endif %}" lang="ar">العربية</a>
-      {% endif %}
+      <a href="{{ '/en/' | relative_url }}">Tutorial</a>
+      <a href="{{ '/en/playground.html' | relative_url }}">Playground</a>
+      <a href="https://github.com/abobasel86/elomar-lang/releases/latest">Download</a>
+      <a href="{{ '/en/12-reference.html' | relative_url }}">Reference</a>
+      <a href="{{ '/en/news.html' | relative_url }}">News</a>
     </nav>
   </header>
   <div class="page{% if page.wide %} wide{% endif %}">
@@ -53,22 +42,15 @@
     <aside class="toc">
       <ol>
         {% for l in site.data.lessons %}
-        <li{% if l.slug == page.slug %} class="here"{% endif %}><a href="{{ '/' | append: lang | append: '/' | append: l.slug | append: '.html' | relative_url }}">{{ l[lang] }}</a></li>
+        <li{% if l.slug == page.slug %} class="here"{% endif %}><a href="{{ '/' | append: lang | append: '/' | append: l.slug | append: '.html' | relative_url }}">{{ l.en }}</a></li>
         {% endfor %}
       </ol>
     </aside>
     {% endif %}
     <main>
-      {% if page.slug %}
-      <div id="kw-switch" class="kw-switch" data-base="{{ '/' | relative_url }}">
-        <span>{% if lang == "ar" %}الكلمات المحجوزة في الأمثلة:{% else %}Keywords in the examples:{% endif %}</span>
-        <button type="button" data-to="en" lang="en" dir="ltr">fn let if</button>
-        <button type="button" data-to="ar" lang="ar" dir="rtl">دالة ليكن إذا</button>
-      </div>
-      {% endif %}
       {{ content }}
       {% if page.slug and site.data.exercises[page.slug] %}
-      {% include exercises.html lang=lang %}
+      {% include exercises.html %}
       {% endif %}
       {% if page.slug %}
       {% for l in site.data.lessons %}
@@ -79,31 +61,22 @@
       <nav class="pager">
         {% assign prev_i = i | minus: 1 %}
         {% if i > 0 %}{% assign p = site.data.lessons[prev_i] %}
-          <a class="prev" href="{{ p.slug | append: '.html' }}">{% if lang == "ar" %}→ {{ p.ar }}{% else %}← {{ p.en }}{% endif %}</a>
+          <a class="prev" href="{{ p.slug | append: '.html' }}">← {{ p.en }}</a>
         {% endif %}
         {% assign next_i = i | plus: 1 %}
         {% if site.data.lessons[next_i] %}{% assign n = site.data.lessons[next_i] %}
-          <a class="next" href="{{ n.slug | append: '.html' }}">{% if lang == "ar" %}{{ n.ar }} ←{% else %}{{ n.en }} →{% endif %}</a>
+          <a class="next" href="{{ n.slug | append: '.html' }}">{{ n.en }} →</a>
         {% endif %}
       </nav>
       {% endif %}
     </main>
   </div>
   <footer>
-    {% if lang == "ar" %}
-    Elomar-Lang مفتوحة المصدر برخصة MIT أو Apache-2.0 ·
-    <a href="https://github.com/abobasel86/elomar-lang">الكود على GitHub</a> ·
-    <a href="https://github.com/abobasel86/elomar-lang/issues">أبلغ عن مشكلة</a> ·
-    <a href="https://x.com/ElomarLang">تابعنا على X</a> ·
-    <a href="https://github.com/sponsors/abobasel86">ادعم المشروع ♥</a>
-    {% else %}
     Elomar-Lang is open source under MIT or Apache-2.0 ·
     <a href="https://github.com/abobasel86/elomar-lang">Source on GitHub</a> ·
     <a href="https://github.com/abobasel86/elomar-lang/issues">Report a problem</a> ·
     <a href="https://x.com/ElomarLang">Follow on X</a> ·
     <a href="https://github.com/sponsors/abobasel86">Sponsor ♥</a>
-    {% endif %}
   </footer>
-  {% if page.slug %}<script src="{{ '/assets/keywords.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>{% endif %}
 </body>
 </html>

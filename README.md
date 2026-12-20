@@ -5,8 +5,7 @@
 <h1 align="center">Elomar-Lang</h1>
 
 <p align="center">
-  <b>A simple, typed programming language with AI built in. Write code in Arabic or English.</b><br>
-  <span dir="rtl">لغة برمجة بسيطة، فيها الذكاء الاصطناعي جزء من اللغة، وتكتب بها بالعربية أو الإنجليزية.</span>
+  <b>A simple, typed programming language with AI built in.</b>
 </p>
 
 <p align="center">
@@ -20,14 +19,14 @@
 </p>
 
 <p align="center">
-  <a href="https://abobasel86.github.io/elomar-lang/"><b>Tutorial (English / العربية)</b></a> ·
+  <a href="https://abobasel86.github.io/elomar-lang/"><b>Tutorial</b></a> ·
   <a href="https://abobasel86.github.io/elomar-lang/en/playground.html"><b>Try it in the browser</b></a> ·
   <a href="https://github.com/abobasel86/elomar-lang/releases/latest"><b>Download</b></a> ·
   <a href="https://open-vsx.org/extension/abobasel86/elomar-lang"><b>Editor extension</b></a>
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.gif" width="780" alt="A terminal: elomar new helpdesk --ai mock creates a project; its Ticket type and ai.infer call; elomar run prints [URGENT] billing; then an Arabic error message for a variable with an Arabic name">
+  <img src="docs/images/demo.gif" width="780" alt="A terminal: elomar new helpdesk --ai mock creates a project; its Ticket type and ai.infer call; elomar run prints [URGENT] billing; then a type error found before the program runs">
 </p>
 
 ```elomar
@@ -37,11 +36,11 @@ enum Priority { Low, Normal, Urgent }
 type Ticket = { category: String, priority: Priority }
 
 async fn main() {
-    let طلبات = ["I was charged twice!", "خُصم المبلغ مرتين", "How do I reset my password?"]
+    let requests = ["I was charged twice!", "The app crashes when I open it", "How do I reset my password?"]
     // The three requests are sent to the model at the same time.
-    let نتائج = await all(طلبات.map(|t| ai.infer<Ticket>("mock", "Classify the support request", t)))
-    for نتيجة in نتائج {
-        match نتيجة {
+    let results = await all(requests.map(|t| ai.infer<Ticket>("mock", "Classify the support request", t)))
+    for result in results {
+        match result {
             Ok(t) => print("{t.priority}: {t.category}")
             Err(e) => print("failed: {e.kind()}")
         }
@@ -59,8 +58,8 @@ OpenAI or Claude in `elomar.toml` without changing the code.
 > provider, **OpenAI** and **Anthropic Claude**), agents with MCP, a standard
 > library (files, JSON, HTTP client and server, SQLite, regex, time, crypto,
 > password hashing, Python, processes), packages with a public registry,
-> editor support, a bilingual tutorial and a browser playground.
-> See [`docs/grammar.md`](docs/grammar.md) (in Arabic; [English translation](docs/grammar.en.md)) and the [changelog](CHANGELOG.md).
+> editor support, a tutorial and a browser playground.
+> See [`docs/grammar.md`](docs/grammar.md) and the [changelog](CHANGELOG.md).
 
 ## Vision
 
@@ -73,22 +72,6 @@ by the compiler when they are not declared.
 
 - Static types with local inference; no `null` (`Option<T>`), explicit errors (`Result<T, E>`).
 - No semicolons needed; `/` always returns a `Float`, `div` is integer division.
-- **Arabic keywords:** every keyword also has an Arabic spelling (`دالة` is
-  `fn`, `ليكن` is `let`, `إذا` is `if`, `لكل … في` is `for … in`), and a
-  program may start in `رئيسية`. Mix them freely; `elomar fmt --keywords ar`
-  (or `en`) rewrites a file in one language, built-in names and methods
-  included. See
-  [`examples/arabic-keywords`](examples/arabic-keywords) and the
-  [table](https://abobasel86.github.io/elomar-lang/en/12-reference.html#keywords).
-- **Arabic names for built-ins:** `اطبع` is `print`, `نص` is `String`,
-  `قائمة<صحيح>` is `List<Int>`, `قيمة(x)` is `Some(x)`. Not reserved: a
-  program's own name hides them. See [`examples/arabic-names`](examples/arabic-names).
-- **Arabic names for methods:** `.طول` is `.length`, `.حول(...)` is
-  `.map(...)`, `.أضف(x)` is `.push(x)` on a list and `.add(x)` on a set.
-- **Arabic names for standard modules:** `استخدم قياسي.ملفات` is
-  `use std.fs`, `ملفات.اقرأ_نص(path)` is `fs.read_text(path)`, `!{ملفات}` is
-  `!{fs}`; errors (`خطأ_ملفات.غير_موجود`) and the fields of module records
-  (`الرد.الحالة`) too.
 - Structural records and value semantics (no surprising aliasing).
 - `match` with exhaustiveness checking.
 - Enums with payloads (`Shape.Circle(1.0)`), maps (`["a": 1]`), and the `?`
@@ -105,8 +88,7 @@ by the compiler when they are not declared.
   and file databases need `filesystem_write`. See [`examples/database`](examples/database).
 - Websites with accounts: `server.form(req)`, `server.cookies(req)` and
   `server.with_cookie(reply, name, value)` (HttpOnly, SameSite=Lax), with
-  `crypto.hash_password`. See [`examples/login`](examples/login), written
-  all in Arabic.
+  `crypto.hash_password`. See [`examples/login`](examples/login).
 - Generics: `fn first<T>(xs: List<T>) -> Option<T>`, `type Pair<A, B>`,
   `enum Tree<T>`. See [`examples/generics`](examples/generics).
 - Traits and methods: `trait Describe`, `impl Describe for Student`,
@@ -117,8 +99,8 @@ by the compiler when they are not declared.
 - Multi-file programs: `use app.students` loads `src/students.elo` (or
   `use app.students.{Student, average}` to import names directly); only `pub`
   items are visible to other files. See [`examples/school`](examples/school).
-- **VS Code support** in [`editor/vscode`](editor/vscode): highlighting
-  (Arabic names included), errors while typing in English or Arabic, hover
+- **VS Code support** in [`editor/vscode`](editor/vscode): highlighting,
+  errors while typing, hover
   types, go to definition, outline, completion, a Run button, snippets, and
   a **debugger** (F5: breakpoints, stepping, the call stack and variables)
   through `elomar dap`, the Debug Adapter Protocol.
@@ -167,8 +149,8 @@ by the compiler when they are not declared.
 - An **Anthropic Claude provider** (`provider = "anthropic"`, default model
   `claude-opus-5-5`) with structured outputs and tools. See
   [`examples/ai-claude`](examples/ai-claude).
-- Arabic identifiers and correct Unicode text handling.
-- **Bilingual diagnostics** (English/Arabic) with source locations and hints.
+- Unicode names (letters from any language) and correct Unicode text handling.
+- **Clear diagnostics** with source locations and hints.
 
 ```elomar
 type Student = { name: String, grades: List<Int> }
@@ -222,7 +204,7 @@ invalid answers and rate limits simulated by the mock.
 ## Learn
 
 The **[tutorial](https://abobasel86.github.io/elomar-lang/)** has thirteen short
-lessons in English and Arabic, from a first program to web servers, AI and
+lessons, from a first program to web servers, AI and
 using every processor core, a website with accounts and posts built step by step, and a reference page with every function and
 method.
 Most lessons end with exercises you solve in the browser: press **Check**
@@ -233,7 +215,7 @@ suite.
 Or try it without installing anything in the
 **[playground](https://abobasel86.github.io/elomar-lang/en/playground.html)**,
 which runs Elomar-Lang in your browser. Its gallery has short programs
-(Arabic text, JSON into your own types, dates, every processor core, typed
+(text, JSON into your own types, dates, every processor core, typed
 AI answers) that open and run with one click, each with a link you can
 share.
 
@@ -317,7 +299,7 @@ cargo run -p elomar-cli -- run examples/hello/main.elo
 ```
 
 ```bash
-cargo run -p elomar-cli -- --lang ar check tests/fail/unknown_name.elo
+cargo run -p elomar-cli -- check tests/fail/unknown_name.elo
 ```
 
 | Command | Purpose |
@@ -327,12 +309,11 @@ cargo run -p elomar-cli -- --lang ar check tests/fail/unknown_name.elo
 | `elomar dap` | The debugger, for editors (Debug Adapter Protocol on stdin/stdout) |
 | `elomar check FILE` | Report errors and warnings without running |
 | `elomar build FILE [-o OUT]` | Make one executable of the program, to run where Elomar-Lang is not installed |
-| `--lang en\|ar` | Diagnostic language (or set `ELOMAR_LANG`) |
 | `--no-color` | Plain output (also honors `NO_COLOR`) |
 | `elomar check --format json [--stdin] FILE` | Diagnostics as JSON for editors (`main` not required) |
 | `elomar new NAME` | Create a project with a program, a module and a passing test |
 | `elomar new NAME --ai PROVIDER` | The same, calling a model, with `elomar.toml` set for `mock`, `ollama`, `openai` or `anthropic` |
-| `elomar new NAME --web` | A website with accounts (sign up, log in, log out), in Arabic, with its tests |
+| `elomar new NAME --web` | A website with accounts (sign up, log in, log out), with its tests |
 | `elomar doctor` | Check the project's setup: the configuration, each model's key, network permission, server and model id, and Python, MCP servers, packages and folders |
 | `elomar upgrade [--check] [--force]` | Move to the newest release with the official installer |
 | `elomar test [PATH] [--filter TEXT]` | Run the `test_*` functions in `tests/` |
@@ -368,10 +349,8 @@ cargo run -p elomar-cli -- --lang ar check tests/fail/unknown_name.elo
 | `bucket/`, `Formula/`, `packaging/` | Scoop, Homebrew and winget files, written for each release by `packaging/update.py` |
 | `site/` | The website: tutorial, playground and its gallery (`site/_data/gallery.json`) |
 | `tests/fail/` | Programs that must fail with specific error codes |
-| `docs/grammar.md` | Authoritative grammar, semantics and error codes (version 1.0.0), in Arabic |
-| `docs/grammar.en.md` | Its English translation |
-| `docs/stability.md` | What 1.0 promises: programs written for 1.0 keep working in every 1.x |
-| `Elomar-Lang_Master_Specification_AR.md` | Vision, architecture and roadmap (Arabic) |
+| `docs/grammar.md` | Authoritative grammar, semantics and error codes (version 2.0.0) |
+| `docs/stability.md` | What 2.0 promises: programs written for 2.0 keep working in every 2.x |
 
 ## Testing
 
@@ -461,7 +440,7 @@ cargo run --profile fuzzing -p elomar-fuzz -- --seconds 60
 ## Editors
 
 `elomar lsp` speaks the Language Server Protocol on standard input/output:
-diagnostics (English or Arabic with `--lang ar`), hover, go to definition,
+diagnostics, hover, go to definition,
 find references, rename, parameter hints, document symbols, completion and
 formatting.
 
@@ -513,52 +492,3 @@ at your option.
 Unless you explicitly state otherwise, any contribution you intentionally
 submit for inclusion in the work, as defined in the Apache-2.0 license, is
 dual licensed as above, without any additional terms or conditions.
-
----
-
-## بالعربية
-
-**Elomar-Lang** لغة برمجة عامة الأغراض، أصلية التكامل مع الذكاء الاصطناعي. المفسّر الحالي
-ينفذ نواة اللغة: الأنواع والاستنتاج، والسجلات، و`match`، والتأثيرات، ورسائل الأخطاء
-بالعربية والإنجليزية.
-
-**التثبيت بسطر واحد:** على Windows في PowerShell:
-`irm https://raw.githubusercontent.com/abobasel86/elomar-lang/main/install.ps1 | iex`،
-وعلى Linux أو macOS:
-`curl -fsSL https://raw.githubusercontent.com/abobasel86/elomar-lang/main/install.sh | sh`.
-أو بمدير حزم: `scoop bucket add elomar https://github.com/abobasel86/elomar-lang` ثم `scoop install elomar` على Windows،
-و`brew tap abobasel86/elomar https://github.com/abobasel86/elomar-lang` ثم `brew install elomar` على macOS وLinux.
-ثم ابحث عن **Elomar-Lang** في قائمة الإضافات في VS Code أو VSCodium أو Cursor وثبّتها.
-
-جرّبها دون تثبيت في [صفحة التجربة](https://abobasel86.github.io/elomar-lang/ar/playground.html)،
-وفيها معرض برامج قصيرة تعمل بنقرة واحدة.
-
-**اكتب بكلمات عربية:** لكل كلمة محجوزة كتابة عربية (`دالة` هي `fn`، و`ليكن` هي `let`،
-و`إذا` هي `if`)، وللدوال والأنواع المدمجة أسماء عربية (`اطبع` هي `print`، و`نص` هي `String`)، ويجوز المزج بين اللغتين، و`elomar fmt --keywords ar` يحوّل الملف كله إلى العربية:
-
-```elomar
-دالة رئيسية() {
-    لكل ع في 1..=3 {
-        إذا ع == 2 { تابع }
-        اطبع("العدد", ع)
-    }
-}
-```
-
-الجدول الكامل في [المرجع](https://abobasel86.github.io/elomar-lang/ar/12-reference.html#keywords)، وفوق كل درس
-في الموقع زر يعرض الأمثلة بالكلمات العربية.
-
-<p align="center"><img src="docs/images/demo-keywords.gif" width="780" alt="برنامج بكلمات عربية، ومخرجاته، ثم تحويله بالأمر elomar fmt --keywords en"></p>
-
-لتشغيل مثال بالعربية من نسخة المصدر:
-
-```bash
-cargo run -p elomar-cli -- --lang ar run examples/arabic/main.elo
-cargo run -p elomar-cli -- --lang ar run examples/arabic-keywords/main.elo
-```
-
-**ادعم المشروع:** Elomar-Lang مجانية ومفتوحة المصدر. إن كانت مفيدة لك أو لمؤسستك،
-يمكنك دعم تطويرها عبر [GitHub Sponsors](https://github.com/sponsors/abobasel86).
-
-المرجع النحوي الملزم: [`docs/grammar.md`](docs/grammar.md). الرؤية والخطة:
-[`Elomar-Lang_Master_Specification_AR.md`](Elomar-Lang_Master_Specification_AR.md).

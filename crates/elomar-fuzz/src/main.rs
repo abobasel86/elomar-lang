@@ -30,7 +30,7 @@ use std::time::{Duration, Instant};
 
 use elomar_ai_core::AiRuntime;
 use elomar_ai_provider_mock::MockProvider;
-use elomar_diagnostics::{Lang, RenderOptions, SourceFile, render};
+use elomar_diagnostics::{RenderOptions, SourceFile, render};
 use elomar_interpreter::{BufferHost, Engine, FsPolicy};
 
 /// Pieces inserted into programs: syntax that tends to reach unusual paths.
@@ -246,10 +246,8 @@ fn run_case(src: &str) {
             },
         ));
     }
-    for lang in [Lang::En, Lang::Ar] {
-        for d in &diags {
-            let _ = render(d, &file, RenderOptions { lang, color: false });
-        }
+    for d in &diags {
+        let _ = render(d, &file, RenderOptions { color: false });
     }
     if diags.iter().any(|d| d.is_error()) || NOT_RUN.iter().any(|n| src.contains(n)) {
         return;
@@ -281,14 +279,7 @@ fn run_case(src: &str) {
         );
     }
     if let Err(e) = bytecode.1 {
-        let _ = render(
-            &e.to_diagnostic(),
-            &file,
-            RenderOptions {
-                lang: Lang::Ar,
-                color: false,
-            },
-        );
+        let _ = render(&e.to_diagnostic(), &file, RenderOptions { color: false });
     }
 }
 

@@ -1,155 +1,65 @@
-# Elomar-Lang — القواعد النحوية والدلالية للنواة (المراحل 1 و2 و3)
+# Elomar-Lang — Core Syntax and Semantics (Stages 1, 2 and 3)
 
-> **هذا الملف هو المرجع الملزم** لما ينفذه المفسّر الحالي. عند أي تعارض مع
-> `Elomar-Lang_Master_Specification_AR.md` يُعتمد هذا الملف، ويُحدَّث مع كل
-> تغيير في `crates/`. كل قاعدة هنا لها اختبار في `crates/*/src/**` أو
-> `tests/fail/` أو `examples/`.
+> **This file is the binding reference** for what the current interpreter implements. It is updated with every
+> change in `crates/`. Every rule here has a test in `crates/*/src/**`,
+> `tests/fail/` or `examples/`.
 
-الإصدار: `1.0.0` · الحالة: **مستقرة**. يحكمها [وعد الاستقرار](stability.md): البرنامج الذي يعمل
-مع 1.0 يبقى يعمل مع كل إصدار 1.x.
+Version: `2.0.0` · Status: **stable**. It is governed by the [stability promise](stability.md): a program that works
+with 2.0 keeps working with every 2.x release.
 
 ---
 
-## 1. البنية المعجمية (Lexical)
+## 1. Lexical Structure
 
-| العنصر | القاعدة |
+| Element | Rule |
 |---|---|
-| الترميز | UTF-8 |
-| التعليقات | `// ...` حتى نهاية السطر، و`/* ... */` غير متداخلة؛ التعليق الممتد عبر أسطر يُعامل كنهاية سطر |
-| المعرفات | `(XID_Start \| "_") XID_Continue*` وفق Unicode UAX #31، مع تطبيع **NFC**. الأسماء العربية مسموحة |
-| أعداد صحيحة | `0`، `42`، `1_000_000` → `Int` (64 بت). العدد الأكبر من السعة خطأ `E0005` |
-| أعداد عشرية | `3.14`، `2.5e3`، `1e-3` → `Float`. `1..5` نطاق وليس `1.` |
-| مدد زمنية | `500ms`، `10s`، `2m`، `1h` → `Duration`. أي لاحقة أخرى ملتصقة بعدد خطأ `E0006` |
-| نصوص | `"..."` في سطر واحد، والهروب: `\n \t \r \0 \" \\ \{ \} \u{XXXX}` |
-| نصوص خام | `r"\d+"` و`r#"قال "نعم""#`: بلا هروب ولا إدراج، فكل حرف يبقى كما هو. مناسبة للتعابير النمطية ومسارات Windows. بـ `#` يمكن أن يحتوي النص على `"` |
-| إدراج القيم | `"مرحبا {name}، عمرك {age + 1}"`: أي تعبير بين `{` و`}` يُحسب ويُعرض كما يعرضه `print`، والنتيجة `String`. لقوس حرفي اكتب `\{` (مثلًا JSON: `"\{\"a\": 1}"`). داخل التعبير يمكن استعمال نصوص وأقواس (`"{m["k"]}"`). لا يُقبل نمط `match` بنص فيه إدراج |
-| كلمات محجوزة | `let var fn return if else while for in break continue true false type enum match use pub async await trait impl self as div`، وكتابة كل منها بالعربية (§1.0.1) |
-| أسماء الـ Prelude | `Some None Ok Err` ودوال القسم 7 — ليست كلمات محجوزة لكن لا يجوز إعادة تعريفها |
+| Encoding | UTF-8 |
+| Comments | `// ...` to the end of the line, and `/* ... */`, not nested. A comment that spans lines counts as a line end |
+| Identifiers | `(XID_Start \| "_") XID_Continue*` per Unicode UAX #31, with **NFC** normalization, so names may use letters from any language |
+| Integers | `0`, `42`, `1_000_000` → `Int` (64-bit). A number too large for the range is error `E0005` |
+| Floats | `3.14`, `2.5e3`, `1e-3` → `Float`. `1..5` is a range, not `1.` |
+| Durations | `500ms`, `10s`, `2m`, `1h` → `Duration`. Any other suffix attached to a number is error `E0006` |
+| Strings | `"..."` on one line. Escapes: `\n \t \r \0 \" \\ \{ \} \u{XXXX}` |
+| Raw strings | `r"\d+"` and `r#"she said "yes""#`: no escapes and no interpolation, so every character stays as written. Useful for regular expressions and Windows paths. With `#` the string can contain `"` |
+| Interpolation | `"Hello {name}, next year you are {age + 1}"`: any expression between `{` and `}` is evaluated and shown as `print` shows it. The result is a `String`. For a literal brace write `\{` (for example JSON: `"\{\"a\": 1}"`). Strings and brackets can be used inside the expression (`"{m["k"]}"`). A `match` pattern cannot be a string with interpolation |
+| Reserved words | `let var fn return if else while for in break continue true false type enum match use pub async await trait impl self as div` |
+| Prelude names | `Some None Ok Err` and the functions in section 7. They are not reserved words, but they cannot be redefined |
 
-### 1.0.1 الكلمات المحجوزة بالعربية (منذ 1.13)
+### 1.1 Line Ends
 
-لكل كلمة محجوزة كتابة عربية أيضًا. الكتابتان رمز واحد، ويجوز المزج بينهما في
-الملف نفسه، وكلتاهما محجوزة فلا تصلح اسمًا.
+The lexer keeps a line end as a **statement separator** only if all three conditions hold:
 
-| الإنجليزية | العربية | الإنجليزية | العربية |
-|---|---|---|---|
-| `let` | `ليكن` | `type` | `نوع` |
-| `var` | `متغير` | `enum` | `تعداد` |
-| `fn` | `دالة` | `match` | `طابق` |
-| `return` | `أرجع` | `use` | `استخدم` |
-| `if` | `إذا` | `pub` | `عام` |
-| `else` | `وإلا` | `async` | `غير_متزامن` |
-| `while` | `طالما` | `await` | `انتظر` |
-| `for` | `لكل` | `trait` | `سمة` |
-| `in` | `في` | `impl` | `نفذ` |
-| `break` | `توقف` | `self` | `هذا` |
-| `continue` | `تابع` | `as` | `بصفة` |
-| `true` | `صح` | `div` | `قسمة` |
-| `false` | `خطأ` |  | |
+1. The last token before it is an identifier, a literal, `true`/`false`/`self`, `)` `]` `}`, or `return`/`break`/`continue`.
+2. We are not inside an open `( )` or `[ ]`.
+3. The first token after it is not `.`, not `else`, not the end of the file, and not a binary operator that cannot start an expression: `||` `&&` `+` `*` `/` `%` `div` `==` `!=` `<` `<=` `>` `>=` `..` `..=`. (`-` and `!` can start an expression, so they start a new statement.)
 
-تُقبل الكلمة العربية بهمزة أو دونها على الألف (`أرجع` أو `ارجع`، `إذا` أو `اذا`)،
-وبـ `ى` مكان `ي` في آخرها (`فى`)، وبـ `ه` مكان `ة` (`داله`)، وتُتجاهل الحركات
-والشدة والتطويل (`نفّذ`، `دالـــة`). ويجوز أن يبدأ البرنامج من `رئيسية` بدل `main`
-إن لم تكن فيه `main`. ويكتب `elomar fmt --keywords ar` كل الكلمات بالعربية،
-و`--keywords en` بالإنجليزية؛ ودون الخيار تبقى كل كلمة كما كُتبت. ومنذ 1.16 يكتب
-بتلك اللغة أيضًا الأسماء المدمجة في §1.0.2 و§1.0.3، إلا حيث يعني الاسم الآخر شيئًا
-مختلفًا (لأن اسمًا من البرنامج يحجبه هناك).
-
-### 1.0.2 أسماء عربية للدوال والأنواع المدمجة (منذ 1.14)
-
-للدوال المدمجة والمُنشئات والأنواع الأساسية أسماء عربية أيضًا. وهي، بخلاف الكلمات المحجوزة،
-**غير محجوزة**: يحوّل المحلل كل اسم منها إلى اسمه الإنجليزي، إلا حيث يظهر للبرنامج شيء يحمل
-الاسم نفسه (دالة أو نوع أو ثابت أو معامل أو متغير أو معامل دالة مجهولة أو اسم في نمط)، فيحجب
-الاسمَ المدمج هناك كما يحجب `print`. وتُقبل الأسماء كما تُقبل الكلمات العربية (لا تهم الهمزة ولا `ى`
-ولا `ة` ولا الحركات ولا التطويل). وتذكر الرسائل الأسماء الإنجليزية.
-
-| الإنجليزية | العربية | الإنجليزية | العربية |
-|---|---|---|---|
-| `print` | `اطبع` | `min` | `أصغر` |
-| `input` | `اقرأ` | `max` | `أكبر` |
-| `to_string` | `إلى_نص` | `abs` | `مطلق` |
-| `to_int` | `إلى_صحيح` | `all` | `الكل` |
-| `to_float` | `إلى_عشري` | `timeout` | `مهلة` |
-| `parse_int` | `حلل_صحيح` | `Some` | `قيمة` |
-| `parse_float` | `حلل_عشري` | `None` | `لاشيء` |
-| `assert` | `تأكد` | `Ok` | `نجاح` |
-| `assert_eq` | `تأكد_تساوي` | `Err` | `فشل` |
-| `set` | `مجموعة` |  | |
-
-| الإنجليزية | العربية | الإنجليزية | العربية |
-|---|---|---|---|
-| `Int` | `صحيح` | `Set` | `مجموعة` |
-| `Float` | `عشري` | `Map` | `قاموس` |
-| `Bool` | `منطقي` | `Option` | `اختياري` |
-| `String` | `نص` | `Result` | `نتيجة` |
-| `List` | `قائمة` | `Duration` | `مدة` |
-| `HttpRequest` | `طلب_ويب` | `HttpResponse` | `رد_ويب` |
-| `Db` | `قاعدة_بيانات` | `Range` | `مدى` |
-| `Future` | `مستقبل` | `Unit` | `فراغ` |
-| `AIError` | `خطأ_ذكاء` | `FsError` | `خطأ_ملفات` |
-| `JsonError` | `خطأ_جيسون` | `HttpError` | `خطأ_ويب` |
-| `DbError` | `خطأ_بيانات` | `PyError` | `خطأ_بايثون` |
-| `McpError` | `خطأ_أدوات` | `ProcessError` | `خطأ_عملية` |
-
-### 1.0.3 أسماء عربية للدوال التابعة (منذ 1.15)
-
-للدوال التابعة للأنواع المدمجة وللخاصية `length` أسماء عربية أيضًا (`.طول` هي `.length`، و`.أضف` هي
-`.push` على القائمة و`.add` على المجموعة)، وجدولها كاملًا في
-[المرجع](https://abobasel86.github.io/elomar-lang/ar/12-reference.html#arabic-methods). وهي غير محجوزة،
-ويحلّها مدقق الأنواع من نوع القيمة: يأتي أولًا حقل السجل الذي يحمل الاسم نفسه ثم الدالة المعرّفة في `impl`،
-وإلا صار الاسم العربي الدالةَ الإنجليزية لذلك النوع. وتُقبل كما تُقبل الكلمات العربية، وتذكر الرسائل الأسماء
-الإنجليزية.
-
-### 1.0.4 أسماء عربية للوحدات القياسية (منذ 1.17)
-
-للوحدات القياسية ودوالها وثوابتها وللصلاحيات أسماء عربية (`use std.ملفات` هي `use std.fs`، و`ملفات.اقرأ_نص` هي
-`fs.read_text`، و`!{ملفات}` هي `!{fs}`)، وجدولها كاملًا في
-[المرجع](https://abobasel86.github.io/elomar-lang/ar/12-reference.html#arabic-modules).
-ويحلّها المحلل: `use std.X` بأي من اللغتين يستورد الوحدة، وبعدها تسمّيها أي الكتابتين (إلا إن حجبها اسم من البرنامج)،
-والدالة بعد اسم وحدة مستوردة يُبحث عنها في جدول تلك الوحدة. وتُقبل كما تُقبل الكلمات العربية.
-
-### 1.0.5 `std` والأخطاء وسجلات الوحدات (منذ 1.18)
-
-يجوز أن تُكتب `std` هكذا: `قياسي`. ولبقية الأنواع المدمجة أسماء عربية (في §1.0.2)، وكذلك لحالات الأخطاء المدمجة
-(`خطأ_ملفات.غير_موجود` هي `FsError.NotFound`)، ويحلّها المحلل بعد اسم نوع الخطأ. ولحقول السجلات التي ترجعها
-الوحدات أسماء عربية يحلّها المدقق على تلك السجلات وحدها (بحسب حقولها)، عند قراءة الحقل وعند كتابة سجل من ذلك
-النوع. الجداول في [المرجع](https://abobasel86.github.io/elomar-lang/ar/12-reference.html#arabic-errors).
-
-### 1.1 نهاية السطر
-
-يُبقي الـ Lexer نهاية السطر **فاصلَ جمل** فقط إذا تحققت الشروط الثلاثة:
-
-1. آخر رمز قبلها: معرّف، أو قيمة حرفية، أو `true`/`false`/`self`، أو `)` `]` `}`، أو `return`/`break`/`continue`.
-2. لسنا داخل `( )` أو `[ ]` مفتوحة.
-3. أول رمز بعدها ليس `.` ولا `else` ولا نهاية الملف، ولا عاملًا ثنائيًا لا يبدأ به تعبير: `||` `&&` `+` `*` `/` `%` `div` `==` `!=` `<` `<=` `>` `>=` `..` `..=`. (`-` و`!` يمكن أن يبدأ بهما تعبير، فيبدآن جملة جديدة.)
-
-والأسطر الفارغة المتتالية تُدمج. الفاصلة المنقوطة `;` فاصل صريح اختياري.
+Consecutive blank lines are merged. The semicolon `;` is an optional explicit separator.
 
 ```elomar
 let total = price *
-    quantity              // يكمل: السطر السابق انتهى بـ *
+    quantity              // continues: the previous line ended with *
 let names = list
-    .sorted()             // يكمل: السطر يبدأ بـ .
+    .sorted()             // continues: the line starts with .
 let ok = a > 0
-    || b > 0              // يكمل: السطر يبدأ بـ ||
+    || b > 0              // continues: the line starts with ||
 if ok {
-} else {                  // else في السطر نفسه أو التالي — كلاهما صحيح
+} else {                  // else on the same line or the next — both are valid
 }
-let a = 1; let b = 2      // جملتان في سطر واحد تحتاجان ;
+let a = 1; let b = 2      // two statements on one line need ;
 ```
 
-قوس الكتلة `{` يجب أن يكون في سطر الرأس (`if`/`while`/`for`/`fn`/`match`).
+The block brace `{` must be on the header line (`if`/`while`/`for`/`fn`/`match`).
 
 ---
 
-## 2. النحو (EBNF)
+## 2. Syntax (EBNF)
 
-`SEP = NEWLINE | ";"`. القوسان `{ }` في EBNF تعني التكرار.
+`SEP = NEWLINE | ";"`. Braces `{ }` in EBNF mean repetition.
 
 ```ebnf
 program     = { SEP } , { item , ( SEP | EOF ) , { SEP } } ;
 item        = use_decl | [ "pub" ] , ( type_decl | enum_decl | const_decl | trait_decl ) | fn_decl | impl_decl ;
-trait_decl  = "trait" , IDENT , "{" , { fn_sig , SEP } , "}" ;     (* التواقيع بلا أجسام *)
+trait_decl  = "trait" , IDENT , "{" , { fn_sig , SEP } , "}" ;     (* signatures without bodies *)
 impl_decl   = "impl" , [ path , "for" ] , type , "{" , { [ "pub" ] , fn_decl , SEP } , "}" ;
 fn_sig      = [ "async" ] , "fn" , IDENT , "(" , "self" , { "," , param } , ")" , [ "->" , type ] , [ effects ] ;
 bound_list  = "<" , IDENT , [ ":" , path , { "+" , path } ] , { "," , ... } , ">" ;   (* `fn f<T: A + B>` *)
@@ -163,7 +73,7 @@ const_decl  = "let" , IDENT , [ ":" , type ] , "=" , expr ;
 fn_decl     = [ "pub" ] , [ "async" ] , "fn" , IDENT , [ "<" , IDENT , { "," , IDENT } , ">" ] ,
               "(" , [ param , { "," , param } , [ "," ] ] , ")" ,
               [ "->" , type ] , [ effects ] , block ;
-param       = IDENT , ":" , type , [ "=" , expr ] ;   (* القيمة الافتراضية منذ 1.36 *)
+param       = IDENT , ":" , type , [ "=" , expr ] ;   (* default value since 1.36 *)
 effects     = "!" , "{" , [ IDENT , { "," , IDENT } ] , "}" ;
 
 type        = path , [ "<" , type , { "," , type } , ">" ]   (* `students.Student` *)
@@ -182,125 +92,125 @@ stmt        = ( "let" | "var" ) , IDENT , [ ":" , type ] , "=" , expr
             | expr ;
 place       = IDENT , { "." , IDENT | "[" , expr , "]" } ;
 
-expr        = binary ;                       (* الأسبقية في القسم 3 *)
+expr        = binary ;                       (* precedence in section 3 *)
 unary       = ( "-" | "!" | "await" ) , unary | postfix ;
 postfix     = primary , { "." , IDENT
                         | "[" , expr , "]"
                         | "?"
                         | [ type_args ] , "(" , [ arg , { "," , arg } , [ "," ] ] , ")" } ;
-type_args   = "<" , type , { "," , type } , ">" ;   (* بقاعدة فك الغموض 3.1 *)
+type_args   = "<" , type , { "," , type } , ">" ;   (* with disambiguation rule 3.1 *)
 arg         = [ IDENT , ":" ] , expr ;
 primary     = INT | FLOAT | DURATION | STRING | "true" | "false" | IDENT
             | "(" , expr , ")"
             | "[" , [ expr , { "," , expr } , [ "," ] ] , "]"
             | "[" , ( ":" | expr , ":" , expr , { "," , expr , ":" , expr } , [ "," ] ) , "]"
             | "{" , [ field , { ( "," | NEWLINE ) , field } ] , "}"
-            | "{" , "..." , expr , { ( "," | NEWLINE ) , field } , [ "," ] , "}"   (* منذ 1.36 *)
+            | "{" , "..." , expr , { ( "," | NEWLINE ) , field } , [ "," ] , "}"   (* since 1.36 *)
             | "match" , expr , "{" , { arm , ( "," | SEP ) } , "}"
             | if_expr
             | lambda ;
-if_expr     = "if" , expr , block , "else" , ( block | if_expr ) ;   (* منذ 1.35 *)
+if_expr     = "if" , expr , block , "else" , ( block | if_expr ) ;   (* since 1.35 *)
 lambda      = ( "||" | "|" , [ lparam , { "," , lparam } ] , "|" ) , ( block | expr ) ;
 lparam      = IDENT , [ ":" , type ] ;
-field       = IDENT , [ ":" , expr ] ;           (* { name } اختصار لـ { name: name } *)
+field       = IDENT , [ ":" , expr ] ;           (* { name } is shorthand for { name: name } *)
 arm         = pattern , "=>" , ( block | expr ) ;
 pattern     = "_" | IDENT | IDENT , "(" , pattern , ")"
             | path , "." , IDENT , [ "(" , pattern , { "," , pattern } , ")" ]   (* `lib.Level.High` *)
             | [ "-" ] , ( INT | FLOAT ) | STRING | "true" | "false" ;
 ```
 
-- الجملة التي تنتهي بـ `}` لا تحتاج فاصلًا بعدها.
-- في **موضع الجملة** تبدأ `{` كتلةً؛ في **موضع التعبير** تبدأ سجلًا. فرع `match` وجسم الدالة المجهولة اللذان يبدآن بـ `{` كتلة؛ لإرجاع سجل اكتب `( { ... } )`.
-- `{ ...r, age: 31 }` (منذ 1.36) نسخة من السجل `r` بقيمة أخرى في `age`، ولا يتغير `r` نفسه. نوع الناتج نوع `r`، فالحقل يجب أن يكون من حقول `r` (`E1007`) وقيمته من نوعه (`E2001`) ويُذكر مرة واحدة (`E1002`). و`...` تأخذ سجلًا واحدًا (`E2001` لغير السجل) ومكانها أول السجل (`E0101`). يُحسب `r` أولًا ثم القيم بترتيب كتابتها. والاختصار يعمل: `{ ...r, age }`.
-- `fn greet(name: String, times: Int = 1)` (منذ 1.36): الاستدعاء الذي يترك `times`، بالموضع أو بالاسم، يمرر `1`: `greet("Lina")` و`greet("Lina", 2)` و`greet(name: "Lina", times: 3)`. والقيمة الافتراضية ثابتة: عدد (و`-2` أيضًا)، أو نص بلا `{...}`، أو `true`/`false`، أو مدة، أو `None`، أو `Some(c)`، أو قائمة أو قاموس (`[:]`) أو صف أو سجل من الثوابت؛ وغير ذلك `E2010`. ويُتحقق منها مقابل نوع المعامل (`E2001`)، و`Int` يصلح لمعامل `Float`. والمعاملات ذات القيم الافتراضية تأتي في الآخر (`E0101`). وتعمل في استدعاء الدالة باسمها، ومنه دوال `impl`؛ ومعاملات دوال الواجهة (`trait`) ليس لها قيم افتراضية (`E0101`)، والدالة المستخدمة كقيمة تأخذ كل معاملاتها (`E2002`). وتظهر في التوقيع في رسائل الأخطاء والمحرر: `f(a: Int, b: Int = 2)`.
-- `if` في أول الجملة جملةٌ كما كانت. وحيث تُنتظر قيمة (منذ 1.35) يكون `if c { a } else { b }` تعبيرًا: `let kind = if n % 2 == 0 { "even" } else { "odd" }`. ومعناه `match c { true => a, false => b }`، فللفرعين نوع واحد (`E2001`)، والشرط `Bool` (`E2003`). و`else` لازمة (`E0102`)، ويجوز `else if`. والفرع تعبير واحد بين قوسين؛ والفرع الذي فيه جمل يجب أن ينتهي بـ `return` أو `break` أو `continue`، كفرع `match` الذي هو كتلة.
+- A statement that ends with `}` needs no separator after it.
+- In **statement position**, `{` starts a block. In **expression position**, it starts a record. A `match` arm or a lambda body that starts with `{` is a block. To return a record, write `( { ... } )`.
+- `{ ...r, age: 31 }` (since 1.36) is a copy of the record `r` with another value in `age`; `r` itself does not change. The result has the type of `r`, so a field must be one that `r` has (`E1007`), with a value of its type (`E2001`), given once (`E1002`). `...` takes one record (`E2001` for another value) and comes first (`E0101`). `r` is evaluated first, then the values in the order written. The shorthand works: `{ ...r, age }`.
+- `fn greet(name: String, times: Int = 1)` (since 1.36): a call that leaves `times` out, by position or by name, passes `1`: `greet("Lina")`, `greet("Lina", 2)`, `greet(name: "Lina", times: 3)`. A default value is a constant: a number (`-2` too), text without `{...}`, `true`/`false`, a duration, `None`, `Some(c)`, or a list, map (`[:]`), tuple or record of constants; anything else is `E2010`. It is checked against the parameter's type (`E2001`), and an `Int` is a `Float` for a `Float` parameter. Parameters with defaults come last (`E0101`). They apply to calls of the function by its name, methods in an `impl` included; a trait method's parameters have none (`E0101`), and a function used as a value takes every argument (`E2002`). Signatures in errors and the editor show them: `f(a: Int, b: Int = 2)`.
+- At the start of a statement, `if` is a statement, as before. Where a value is expected (since 1.35), `if c { a } else { b }` is an expression: `let kind = if n % 2 == 0 { "even" } else { "odd" }`. It means `match c { true => a, false => b }`, so both branches have one type (`E2001`) and the condition must be a `Bool` (`E2003`). `else` is required (`E0102`), and `else if` chains. A branch is one expression in braces; a branch with statements must end with `return`, `break` or `continue`, like a block arm of a `match`.
 
 ---
 
-## 3. الأسبقية
+## 3. Precedence
 
-| من الأعلى | العمليات | التجميع |
+| From highest | Operators | Associativity |
 |---|---|---|
-| 1 | `.f` `f()` `a[i]` `x?` | يسار |
+| 1 | `.f` `f()` `a[i]` `x?` | left |
 | 2 | `-x` `!x` `await x` | — |
-| 3 | `*` `/` `div` `%` | يسار |
-| 4 | `+` `-` | يسار |
-| 5 | `..` `..=` | غير تجميعي |
-| 6 | `<` `<=` `>` `>=` | يسار |
-| 7 | `==` `!=` | يسار |
-| 8 | `&&` | يسار، قصير الدارة |
-| 9 | `\|\|` | يسار، قصير الدارة |
+| 3 | `*` `/` `div` `%` | left |
+| 4 | `+` `-` | left |
+| 5 | `..` `..=` | non-associative |
+| 6 | `<` `<=` `>` `>=` | left |
+| 7 | `==` `!=` | left |
+| 8 | `&&` | left, short-circuit |
+| 9 | `\|\|` | left, short-circuit |
 
-### 3.1 فك الغموض بين `<` ومعاملات النوع
+### 3.1 Disambiguating `<` and Type Arguments
 
-بعد اسم أو `a.b`، يحاول المحلل قراءة `<T, ...>`؛ إن نجح وتلاه `(` مباشرة فهو
-استدعاء بمعاملات نوع (`ai.infer<Ticket>(x)` أو `first<Int>(xs)`)، وإلا فهو المقارنة `<`.
-تقبل معاملات النوع `ai.infer` و`json.parse` والدوال العامة؛ وفي غيرها تُرفض بـ `E0103`.
+After a name or `a.b`, the parser tries to read `<T, ...>`. If that succeeds and `(` follows directly, it is
+a call with type arguments (`ai.infer<Ticket>(x)` or `first<Int>(xs)`). Otherwise it is the comparison `<`.
+Type arguments are accepted by `ai.infer`, `json.parse` and generic functions. Anywhere else they are rejected with `E0103`.
 
-### 3.2 الشريط `|`
+### 3.2 The Bar `|`
 
-`|` لا يظهر إلا حول معاملات الدالة المجهولة (`|x| x * 2`)، و`||` في موضع القيمة
-دالة مجهولة بلا معاملات (`|| 1`)، وبين قيمتين هو "أو" المنطقية.
+`|` appears only around lambda parameters (`|x| x * 2`). `||` in value position
+is a lambda with no parameters (`|| 1`). Between two values it is logical "or".
 
 ---
 
-## 4. نظام الأنواع
+## 4. Type System
 
-| النوع | القيم | ملاحظات |
+| Type | Values | Notes |
 |---|---|---|
-| `Int` | أعداد صحيحة 64 بت | التجاوز خطأ تنفيذي `R0002` |
-| `Float` | IEEE-754 64 بت | يُطبع `85.0` لا `85` |
-| `Bool` | `true` `false` | الشروط تقبل `Bool` فقط |
-| `String` | نص Unicode | `+` للدمج، و`"{x}"` للإدراج؛ لا فهرسة بالأرقام |
-| `Unit` | لا قيمة | نوع الدالة بلا `->` |
-| `List<T>` | `[1, 2]` | عناصر متجانسة؛ `+` للدمج |
-| `(A, B, ...)` | `(1, "a")` | صف (tuple) من قيمتين أو أكثر؛ `t.0` و`t.1` للوصول، و`let (a, b) = t` للتفريق، و`(x, _)` كنمط. يُقارن ويُرتَّب عنصرًا عنصرًا |
+| `Int` | 64-bit integers | Overflow is runtime error `R0002` |
+| `Float` | IEEE-754 64-bit | Prints `85.0`, not `85` |
+| `Bool` | `true` `false` | Conditions accept only `Bool` |
+| `String` | Unicode text | `+` concatenates, `"{x}"` interpolates. No indexing by number |
+| `Unit` | no value | The type of a function without `->` |
+| `List<T>` | `[1, 2]` | Elements of one type. `+` concatenates |
+| `(A, B, ...)` | `(1, "a")` | A tuple of two or more values. `t.0` and `t.1` for access, `let (a, b) = t` to destructure, and `(x, _)` as a pattern. Compared and sorted element by element |
 | `Option<T>` | `Some(x)` `None` | |
 | `Result<T, E>` | `Ok(x)` `Err(e)` | |
-| `Range` | `a..b` `a..=b` | للحلقات |
-| `Duration` | `500ms` `10s` `2m` `1h` | `+` و`-` والمقارنة؛ `.millis()` و`.seconds()` |
-| `Future<T>` | ناتج استدعاء `async fn` أو `ai.infer` | يُستخرج `T` بـ `await` |
-| `Map<K, V>` | `["a": 1]` و`[:]` | المفاتيح `String` أو `Int`؛ الترتيب بحسب المفتاح |
-| `Set<T>` | `set([1, 2])` | العناصر `String` أو `Int` بلا تكرار، مرتبة؛ تُطبع `set([1, 2])` |
-| أنواع معدودة | `Shape.Circle(1.0)` `Priority.High` | اسمية: `enum` بالحالات نفسها نوع مختلف |
-| `AIError` | `AIError.Timeout("...")` | نوع معدود مدمج؛ كل حالة تحمل رسالة |
-| `FsError` | `NotFound` · `PermissionDenied` · `PolicyDenied` · `InvalidData` · `Other` | لـ `std.fs`؛ كل حالة تحمل رسالة |
-| `JsonError` | `InvalidJson` · `TypeMismatch` | لـ `std.json`؛ كل حالة تحمل رسالة |
-| `{ f: T, ... }` | `{ f: v }` | **بنيوي**: الحقول نفسها بالأنواع نفسها = النوع نفسه |
+| `Range` | `a..b` `a..=b` | For loops |
+| `Duration` | `500ms` `10s` `2m` `1h` | `+`, `-` and comparison. `.millis()` and `.seconds()` |
+| `Future<T>` | Result of calling an `async fn` or `ai.infer` | `T` is extracted with `await` |
+| `Map<K, V>` | `["a": 1]` and `[:]` | Keys are `String` or `Int`. Ordered by key |
+| `Set<T>` | `set([1, 2])` | Elements are `String` or `Int`, no duplicates, sorted. Prints as `set([1, 2])` |
+| Enums | `Shape.Circle(1.0)` `Priority.High` | Nominal: an `enum` with the same variants is a different type |
+| `AIError` | `AIError.Timeout("...")` | Built-in enum. Each variant carries a message |
+| `FsError` | `NotFound` · `PermissionDenied` · `PolicyDenied` · `InvalidData` · `Other` | For `std.fs`. Each variant carries a message |
+| `JsonError` | `InvalidJson` · `TypeMismatch` | For `std.json`. Each variant carries a message |
+| `{ f: T, ... }` | `{ f: v }` | **Structural**: the same fields with the same types = the same type |
 
-- `type X = ...` اسم مستعار، والأسماء المستعارة الدائرية خطأ `E1006`.
-- **الاستنتاج المحلي** بالتوحيد (Unification): `let xs = []` ثم `xs.push(1)` يجعلها `List<Int>`.
-  الدوال يجب أن تعلن أنواع معاملاتها؛ نوع الإرجاع الافتراضي `Unit`.
-- **لا تحويل ضمني**، باستثناءين محددين:
-  1. **الترقية العددية:** في `+ - * / %` والمقارنات، إذا كان أحد الطرفين `Float` تُرقّى `Int`.
-  2. **الأعداد الحرفية:** العدد الصحيح الحرفي في موضع يُتوقع فيه `Float` يصبح عشريًا (`var t: Float = 0`).
-- `/` تعطي **دائمًا** `Float`؛ `div` قسمة صحيحة تقطع نحو الصفر و`%` باقيها (`Int` فقط لـ `div`).
-- القسمة على صفر (`/` `div` `%` صحيحة أو عشرية) خطأ `R0001`.
+- `type X = ...` is an alias. Circular aliases are error `E1006`.
+- **Local inference** by unification: `let xs = []` followed by `xs.push(1)` makes it `List<Int>`.
+  Functions must declare their parameter types. The default return type is `Unit`.
+- **No implicit conversion**, with two specific exceptions:
+  1. **Numeric promotion:** in `+ - * / %` and comparisons, if one side is `Float`, the `Int` is promoted.
+  2. **Literals:** an integer literal where a `Float` is expected becomes a float (`var t: Float = 0`).
+- `/` **always** gives a `Float`. `div` is integer division that truncates toward zero, and `%` is its remainder (`Int` only for `div`).
+- Division by zero (`/` `div` `%`, integer or float) is error `R0001`.
 
-### 4.1 دلالة القيمة
+### 4.1 Value Semantics
 
-الإسناد والتمرير ينسخان القيمة منطقيًا (التنفيذ: عدّ مراجع مع نسخ عند الكتابة).
-التعديل عبر `x = ...` و`x[i] = ...` و`x.f = ...` و`x.push(...)`... مسموح فقط إذا كان
-جذر المسار متغير `var` محليًا؛ المعاملات و`let` والثوابت غير قابلة للتعديل (`E1003`).
+Assignment and passing copy the value logically (implementation: reference counting with copy on write).
+Modification through `x = ...`, `x[i] = ...`, `x.f = ...`, `x.push(...)`... is allowed only if
+the root of the path is a local `var` variable. Parameters, `let` bindings and constants cannot be modified (`E1003`).
 
-### 4.2 الأسماء والنطاقات
+### 4.2 Names and Scopes
 
-- لكل كتلة نطاق. تعريف الاسم مرتين في النطاق نفسه `E1002`؛ حجب متغير من نطاق خارجي تحذير `W1001`.
-- البحث: المتغيرات المحلية ← ثوابت الملف ← الدوال ← الـ Prelude.
-- ثوابت الملف (`let` على مستوى الملف) تُقيَّم بالترتيب قبل `main`، ولا ترى إلا ما قبلها.
-- الدوال ترى كل الدوال وكل الثوابت بغض النظر عن الترتيب.
-- الدوال المسماة قيم يمكن تمريرها (§4.15)، وكذلك الدوال المدمجة مثل `print` و`to_string` (منذ 1.9).
+- Every block has a scope. Defining a name twice in the same scope is `E1002`. Shadowing a variable from an outer scope is warning `W1001`.
+- Lookup order: local variables → file constants → functions → the Prelude.
+- File constants (`let` at file level) are evaluated in order before `main`, and see only what comes before them.
+- Functions see all functions and all constants regardless of order.
+- Named functions are values that can be passed around (§4.15), and so are built-in functions such as `print` and `to_string` (since 1.9).
 
 ### 4.3 `match`
 
-- فرع يبدأ بـ `return` أو `break` أو `continue` اختصار لكتلة: `None => return 0` تعني `None => { return 0 }`.
-- فحص التغطية يشمل الأنماط المتداخلة: `Ok(Some(x))` و`Ok(None)` و`Err(e)` معًا تغطي `Result<Option<T>, E>`، ورسالة `E2009` تذكر الحالة الناقصة بدقة (مثل `Ok(None)`).
-- الأنماط: `_`، اسم ربط، `Some(p)`/`Ok(p)`/`Err(p)`/`None`، صفوف `(p, q)`، أعداد ونصوص و`true`/`false`، وبدائل بـ `|` (`"Fri" | "Sat" =>`، ولا تربط أسماء: `E2024`)، ونطاقات أعداد صحيحة `90..=100` و`0..10` (النطاق الفارغ `E2025`).
-- **الشمول إلزامي** (`E2009`): `Option` يحتاج `Some(_)` و`None`، و`Result` يحتاج `Ok(_)` و`Err(_)`،
-  و`Bool` يحتاج `true` و`false`، وغيرها يحتاج `_` أو اسم ربط.
-- كتعبير: كل الفروع بنوع واحد. كجملة: لا يُشترط توافق أنواع الفروع.
+- An arm that starts with `return`, `break` or `continue` is shorthand for a block: `None => return 0` means `None => { return 0 }`.
+- The coverage check includes nested patterns: `Ok(Some(x))`, `Ok(None)` and `Err(e)` together cover `Result<Option<T>, E>`, and the `E2009` message names the exact missing case (such as `Ok(None)`).
+- Patterns: `_`, a binding name, `Some(p)`/`Ok(p)`/`Err(p)`/`None`, tuples `(p, q)`, numbers, strings and `true`/`false`, alternatives with `|` (`"Fri" | "Sat" =>`; they cannot bind names: `E2024`), and integer ranges `90..=100` and `0..10` (an empty range is `E2025`).
+- **Exhaustiveness is required** (`E2009`): `Option` needs `Some(_)` and `None`, `Result` needs `Ok(_)` and `Err(_)`,
+  `Bool` needs `true` and `false`, and other types need `_` or a binding name.
+- As an expression: all arms have one type. As a statement: arm types do not have to match.
 
-### 4.3.1 الصفوف (Tuples) والتفريق
+### 4.3.1 Tuples and Destructuring
 
 ```elomar
 fn min_max(xs: List<Int>) -> (Int, Int) {
@@ -308,65 +218,65 @@ fn min_max(xs: List<Int>) -> (Int, Int) {
 }
 
 fn main() {
-    let (lo, hi) = min_max([4, 9, 2])          // التفريق؛ `_` لتجاهل عنصر
+    let (lo, hi) = min_max([4, 9, 2])          // destructuring; `_` to ignore an element
     let pair = (1, "one")
     print(pair.0, pair.1)
-    for (name, score) in ["Lina": 91] {        // على قاموس: المفتاح والقيمة
+    for (name, score) in ["Lina": 91] {        // over a map: the key and the value
         print(name, score)
     }
-    for (i, w) in [(1, "a"), (2, "b")] {       // على قائمة صفوف: العناصر
+    for (i, w) in [(1, "a"), (2, "b")] {       // over a list of tuples: the elements
         print(i, w)
     }
 }
 ```
 
-`(x)` بقوس واحد ليس صفًا بل تجميع. الصفوف لا تعبر إلى JSON ولا إلى إجابات الذكاء الاصطناعي؛ استخدم سجلًا هناك.
+`(x)` with a single value is not a tuple but grouping. Tuples do not pass to JSON or to AI answers. Use a record there.
 
-### 4.4 الإرجاع
+### 4.4 Return
 
-الدالة ذات نوع إرجاع غير `Unit` يجب أن ينتهي كل مسار فيها بـ `return` (`E2007`).
-يُعد المسار منتهيًا إذا: كان `return`، أو `if/else` كل فروعه منتهية، أو `match` كل
-فروعه كتل منتهية، أو `while true` بلا `break`.
+In a function whose return type is not `Unit`, every path must end with `return` (`E2007`).
+A path counts as ending if it is a `return`, an `if/else` whose branches all end, a `match` whose
+arms are all ending blocks, or a `while true` without `break`.
 
 ---
 
-## 4.5 `async` و`await`
+## 4.5 `async` and `await`
 
-- `async fn f() -> T` عند استدعائها تُرجع `Future<T>` **دون تنفيذ جسمها**.
-- `await e` تنفذ الـ Future عند أول انتظار وتُرجع `T`؛ الانتظار مرة ثانية للقيمة نفسها يعيد النتيجة المحفوظة دون إعادة التنفيذ.
-- `await` مسموحة داخل `async fn` فقط (`E2013`)، وعلى قيمة `Future` فقط (`E2014`).
-- `Future` يُحسب ولا يُنتظر في جملة مستقلة تحذير `W1003` لأنه لن يُنفَّذ.
-- `async fn main()` مسموحة؛ والبيئة تنتظر ناتجها تلقائيًا.
-- `all(List<Future<T>>) -> Future<List<T>>`: `await all([...])` ينتظر كل العمليات ويعيد نتائجها **بالترتيب نفسه**.
-  استدعاءات `ai.infer` التي تُمرَّر مباشرة (مثل `await all(texts.map(|t| ai.infer<Ticket>(...)))`) تُرسل **معًا في الوقت نفسه**
-  عند مزودي OpenAI وAnthropic، بعد فحص الصلاحيات وحد الاستدعاءات لكل منها بالترتيب.
-  واستدعاءات `async fn` **المعزولة** المتجاورة في القائمة تُنفذ **معًا على أنوية المعالج** (منذ 1.2)، والنتيجة هي نفسها
-  لو نُفذت واحدة بعد أخرى. الاستدعاء معزول إن لم يطبع ولم يقرأ إدخالًا، ولم يستخدم ملفات أو قاعدة بيانات أو عمليات أو
-  Python أو MCP أو نموذج ذكاء اصطناعي أو أرقامًا عشوائية، هو وكل دالة قد يستدعيها، ولم تحمل معاملاته دوال غير معزولة
-  أو عمليات `Future`؛ ويجوز له الحساب وطلبات `std.http`. إن فشل أحدها يُعاد خطأ أولها في القائمة وتُوقف التي بعده،
-  و`timeout` حول `all` تسري عليها. غير ذلك يُنفذ واحدًا بعد آخر، وكذلك كل شيء في ساحة التجربة بالمتصفح وتحت المنقّح.
-  `ELOMAR_PARALLEL=0` يُلغي التنفيذ المتوازي.
-- `xs.par_map(f)` (منذ 1.3) تعطي دائمًا ما تعطيه `xs.map(f)`، لكنها تقسّم القائمة أجزاءً متتالية وتنفذها **على أنوية المعالج**
-  إن كانت `f` دالة معزولة بالشروط نفسها (دالة مسماة غير `async`، أو دالة مجهولة يحقق جسمها الشروط ولا تحمل متغيراتها
-  دوال غير معزولة)، وإلا نُفذت مثل `map`. إن فشل عنصر يُعاد خطأ أول عنصر يفشل وتُوقف الأجزاء التي بعده.
-- `xs.par_filter(f)` (منذ 1.4) تعطي دائمًا ما تعطيه `xs.filter(f)`، وتُنفذ `f` على الأنوية بالشروط نفسها.
-- `xs.par_fold(init, f)` (منذ 1.4) حيث `f: fn(T, T) -> T` ونوع `init` هو نوع العناصر: تقسّم القائمة إلى 64 جزءًا متتاليًا
-  على الأكثر (أو جزء لكل عنصر في القوائم الأقصر)، فتطوي أولها بدءًا من `init`، وكل جزء بعده بدءًا من أول عناصره،
-  ثم تطوي نتائج الأجزاء بالترتيب بـ `f` نفسها. يعتمد التقسيم على طول القائمة وحده، فالنتيجة واحدة على كل جهاز ومع
-  التوازي وبدونه، وتساوي `xs.fold(init, f)` إن كانت `f` تجميعية (`f(f(a, b), c) == f(a, f(b, c))`) مثل الجمع
-  و`max` ووصل النصوص. تُطوى الأجزاء على الأنوية بشروط `par_map`، والخطأ خطأ أول جزء يفشل.
-- `par_count(f)` و`par_sort_by(f)` (منذ 1.5) تعطيان دائمًا ما تعطيه `count(f)` و`sort_by(f)` (الترتيب مستقر)، وتُحسب
-  `f` على الأنوية بشروط `par_map`.
-- `par_any(f)` و`par_all(f)` و`par_find(f)` (منذ 1.5) تعطي دائمًا ما تعطيه `any` و`all` و`find`: تبحث الأجزاء معًا عن
-  أول عنصر تعطي له `f` القيمة `true` (أو `false` في `par_all`)، وتُوقف الأجزاء التي بعد أول جزء يجده. ما بعد ذلك العنصر
-  لا يغيّر النتيجة: لا يُعاد خطؤه، ولا تُنتظر حلقة لا تنتهي فيه، كما لو توقفت `find` عنده.
-- `par_flat_map(f)` و`par_group_by(f)` و`par_sum_by(f)` و`par_min_by(f)` و`par_max_by(f)` (منذ 1.6) تعطي دائمًا ما تعطيه
-  نظيراتها بلا `par_`: تُحسب `f` لكل العناصر على الأنوية بشروط `par_map`، ثم يُكمَل العمل بالترتيب. إن فشل عنصر في
-  `par_sum_by` يُعاد المرور على العناصر بالترتيب، فيكون الخطأ خطأ `sum_by` نفسه (فيض الجمع قبل ذلك العنصر إن وقع).
-- `timeout(Future<T>, Duration) -> Future<Option<T>>`: `await timeout(f, 2s)` تعطي `Some(ناتج)`، أو `None` إن لم تنتهِ
-  العملية في الوقت المحدد؛ عندها **تُوقف** عند جملتها التالية (أو تكرار الحلقة التالي)، وينتهي `time.sleep` بانتهاء الوقت.
-  انتظار الشبكة أو نموذج الذكاء الاصطناعي لا يُقطع في منتصفه، لكن العملية تتوقف فور عودته (ولهما مهلتهما الخاصة).
-  في `timeout` متداخلة يفوز الوقت الأقصر. وانتظار عملية أُوقفت مرة أخرى خطأ تنفيذي `R0012`.
+- `async fn f() -> T`, when called, returns a `Future<T>` **without running its body**.
+- `await e` runs the Future at the first await and returns `T`. Awaiting the same value a second time returns the saved result without running it again.
+- `await` is allowed only inside an `async fn` (`E2013`), and only on a `Future` value (`E2014`).
+- A `Future` that is computed but not awaited in a standalone statement is warning `W1003`, because it will not run.
+- `async fn main()` is allowed. The environment awaits its result automatically.
+- `all(List<Future<T>>) -> Future<List<T>>`: `await all([...])` awaits every operation and returns their results **in the same order**.
+  `ai.infer` calls passed directly (such as `await all(texts.map(|t| ai.infer<Ticket>(...)))`) are sent **together at the same time**
+  for the OpenAI and Anthropic providers, after the permission check and the call limit are applied to each one in order.
+  Adjacent **isolated** `async fn` calls in the list run **together on the CPU cores** (since 1.2). The result is the same
+  as if they ran one after another. A call is isolated if it does not print or read input, and does not use files, a database, processes,
+  Python, MCP, an AI model or random numbers — this applies to the call and to every function it may call — and its arguments do not carry non-isolated functions
+  or `Future` operations. It may compute and make `std.http` requests. If one fails, the error of the first one in the list is returned and the ones after it are stopped,
+  and a `timeout` around `all` applies to them. Anything else runs one after another, as does everything in the browser playground and under the debugger.
+  `ELOMAR_PARALLEL=0` turns off parallel execution.
+- `xs.par_map(f)` (since 1.3) always gives what `xs.map(f)` gives, but it splits the list into consecutive parts and runs them **on the CPU cores**
+  if `f` is an isolated function under the same conditions (a named non-`async` function, or a lambda whose body meets the conditions and whose captured variables do not carry
+  non-isolated functions). Otherwise it runs like `map`. If an element fails, the error of the first failing element is returned and the parts after it are stopped.
+- `xs.par_filter(f)` (since 1.4) always gives what `xs.filter(f)` gives, and runs `f` on the cores under the same conditions.
+- `xs.par_fold(init, f)` (since 1.4), where `f: fn(T, T) -> T` and the type of `init` is the element type: splits the list into at most 64 consecutive parts
+  (or one part per element for shorter lists). It folds the first part starting from `init`, and each later part starting from its first element,
+  then folds the part results in order with the same `f`. The split depends only on the list length, so the result is the same on every machine, with
+  and without parallelism, and equals `xs.fold(init, f)` if `f` is associative (`f(f(a, b), c) == f(a, f(b, c))`), such as addition,
+  `max` and string concatenation. The parts are folded on the cores under the `par_map` conditions. The error is the error of the first failing part.
+- `par_count(f)` and `par_sort_by(f)` (since 1.5) always give what `count(f)` and `sort_by(f)` give (the sort is stable). `f` is computed
+  on the cores under the `par_map` conditions.
+- `par_any(f)`, `par_all(f)` and `par_find(f)` (since 1.5) always give what `any`, `all` and `find` give: the parts search together for
+  the first element for which `f` gives `true` (or `false` for `par_all`), and the parts after the first part that finds it are stopped. What comes after that element
+  does not change the result: its error is not returned, and an endless loop in it is not waited on, as if `find` had stopped there.
+- `par_flat_map(f)`, `par_group_by(f)`, `par_sum_by(f)`, `par_min_by(f)` and `par_max_by(f)` (since 1.6) always give what
+  their counterparts without `par_` give: `f` is computed for all elements on the cores under the `par_map` conditions, then the work is finished in order. If an element fails in
+  `par_sum_by`, the elements are walked again in order, so the error is the same error `sum_by` gives (an addition overflow before that element, if one occurs).
+- `timeout(Future<T>, Duration) -> Future<Option<T>>`: `await timeout(f, 2s)` gives `Some(result)`, or `None` if the operation does not finish
+  in the given time. In that case it is **stopped** at its next statement (or the next loop iteration), and `time.sleep` ends when the time runs out.
+  A wait on the network or on an AI model is not cut off in the middle, but the operation stops as soon as it returns (both have their own timeouts).
+  With nested `timeout`s, the shortest time wins. Awaiting a stopped operation again is runtime error `R0012`.
 
 ```elomar
 async fn main() {
@@ -376,9 +286,9 @@ async fn main() {
     }
 }
 ```
-- تُحسب تأثيرات الدالة `async` عند موضع استدعائها.
+- The effects of an `async` function are counted at its call site.
 
-## 4.6 الوحدة `std.ai`
+## 4.6 The `std.ai` Module
 
 ```elomar
 use std.ai
@@ -387,141 +297,141 @@ type Ticket = { category: String, priority: String, summary: String }
 
 pub async fn classify(message: String) -> Result<Ticket, AIError> !{ai} {
     return await ai.infer<Ticket>(
-        model: "support.classifier",          // اسم منطقي من elomar.toml
+        model: "support.classifier",          // logical name from elomar.toml
         instructions: "Classify the request.",
-        input: message,                        // بيانات غير موثوقة، لا تعليمات
-        timeout: 10s                           // اختياري
+        input: message,                        // untrusted data, not instructions
+        timeout: 10s                           // optional
     )
 }
 ```
 
-| القاعدة | الرمز |
+| Rule | Code |
 |---|---|
-| استخدام `ai` يتطلب `use std.ai` | `E1001` |
-| `ai.infer<T>(model: String, instructions: String, input, timeout: Duration)` → `Future<Result<T, AIError>>`؛ المعاملات بالموضع أو بالاسم، و`timeout` اختياري | `E2002` / `E2010` |
-| `T` إلزامي ويجب أن يكون له تمثيل JSON: `String` و`Int` و`Float` و`Bool` و`List<T>` و`Option<T>` والسجلات منها؛ والقاعدة نفسها على نوع `input` | `E2008` / `E2015` |
-| الاستدعاء يُحدث التأثير `ai` | `E3001` / `E3002` |
+| Using `ai` requires `use std.ai` | `E1001` |
+| `ai.infer<T>(model: String, instructions: String, input, timeout: Duration)` → `Future<Result<T, AIError>>`. Arguments are positional or named, and `timeout` is optional | `E2002` / `E2010` |
+| `T` is required and must have a JSON representation: `String`, `Int`, `Float`, `Bool`, `List<T>`, `Option<T>` and records of these. The same rule applies to the type of `input` | `E2008` / `E2015` |
+| The call produces the `ai` effect | `E3001` / `E3002` |
 
-**مسار التنفيذ:** فحص السياسة (`max_calls_per_run`) ← البحث عن النموذج ← استدعاء المزود ← تحليل JSON ←
-**التحقق من مطابقة `T`** (الحقول الإلزامية، وغياب الحقول الزائدة، والأنواع) ← `Ok(T)` أو `Err(AIError)`.
-المطابقة البنيوية لا تعني صحة المعلومة واقعيًا. حين يكون `T` هو `String` يُقبل النص الحر.
+**Execution path:** policy check (`max_calls_per_run`) → model lookup → provider call → JSON parsing →
+**check that it matches `T`** (required fields, no extra fields, and types) → `Ok(T)` or `Err(AIError)`.
+A structural match does not mean the information is factually correct. When `T` is `String`, free text is accepted.
 
-**حالات `AIError`** (كل منها تحمل نص الرسالة): `Authentication` · `ProviderUnavailable` · `RateLimited` · `Timeout` · `Network` ·
+**`AIError` variants** (each carries the message text): `Authentication` · `ProviderUnavailable` · `RateLimited` · `Timeout` · `Network` ·
 `UnsupportedCapability` · `InvalidStructuredOutput` · `PolicyDenied` · `BudgetExceeded` · `ContextLimitExceeded` · `Cancelled`.
-كل فشل في الاستدعاء قيمة `Err` يعالجها البرنامج، وليس خطأ تنفيذ يوقفه:
+Every call failure is an `Err` value that the program handles, not a runtime error that stops it:
 
 ```elomar
 match await classify(message) {
     Ok(t) => print(t.summary)
     Err(AIError.Timeout(_)) => print("try again later")
-    Err(e) => print(e.kind(), e.message())   // e.kind() اسم الحالة نصًا
+    Err(e) => print(e.kind(), e.message())   // e.kind() is the variant name as text
 }
 ```
 
-النوع المعدود الذي حالاته أسماء فقط (بلا قيم) يمكن أن يكون جزءًا من `T` أو من `input`، ويُرسل إلى النموذج قيمةً نصية
-من حالاته (`{"type": "string", "enum": [...]}`)؛ والإجابة بقيمة خارج الحالات ← `InvalidStructuredOutput`.
+An enum whose variants are names only (no values) can be part of `T` or of `input`. It is sent to the model as a string value
+from its variants (`{"type": "string", "enum": [...]}`). An answer with a value outside the variants → `InvalidStructuredOutput`.
 
-### 4.6.1 `elomar.toml` والمزود الوهمي (Mock)
+### 4.6.1 `elomar.toml` and the Mock Provider
 
-يُقرأ أقرب `elomar.toml` في مجلد الملف أو المجلدات الأعلى منه. النموذج `mock` متاح دائمًا دون إعداد، ويُرجع قيمة بديلة
-من النوع المطلوب: `"mock"` و`0` و`0.0` و`false` و`[]` و`None`.
+The nearest `elomar.toml` in the file's folder or a folder above it is read. The `mock` model is always available without setup. It returns a placeholder value
+of the requested type: `"mock"`, `0`, `0.0`, `false`, `[]` and `None`.
 
 ```toml
 [ai.models."support.classifier"]
-provider = "mock"          # المزودات السحابية لم تُنفذ بعد: تُرجع ProviderUnavailable
+provider = "mock"          # cloud providers are not implemented yet: they return ProviderUnavailable
 
-[[ai.models."support.classifier".mock]]   # تُجرَّب القواعد بالترتيب
-input_contains = "password"               # اختياري؛ دونه تنطبق القاعدة على كل مدخل
+[[ai.models."support.classifier".mock]]   # rules are tried in order
+input_contains = "password"               # optional; without it the rule applies to every input
 response = '{"category": "account", "priority": "high", "summary": "..."}'
 
 [[ai.models."support.classifier".mock]]
 input_contains = "crash"
-delay_ms = 15000           # زمن استجابة محاكى؛ إن تجاوز timeout ← Timeout (لا انتظار فعلي)
+delay_ms = 15000           # simulated response time; if it exceeds timeout → Timeout (no real wait)
 response = '{}'
 
 [[ai.models."support.classifier".mock]]
-error = "RateLimited"      # أي نوع من AIError.kind
+error = "RateLimited"      # any variant of AIError.kind
 message = "retry later"
 
 [ai.policy]
-max_calls_per_run = 10     # بعده ← BudgetExceeded
+max_calls_per_run = 10     # after this → BudgetExceeded
 default_timeout_ms = 30000
 ```
 
-إن لم تنطبق أي قاعدة يُرجع المزود قيمة بديلة. الأخطاء في الملف (مثل نوع خطأ غير معروف أو مفتاح مكتوب خطأً
-في قاعدة) توقف التشغيل قبل البدء برمز خروج 2.
+If no rule applies, the provider returns a placeholder value. Errors in the file (such as an unknown error type or a misspelled key
+in a rule) stop the run before it starts, with exit code 2.
 
-### 4.6.2 مزود OpenAI والصلاحيات
+### 4.6.2 The OpenAI Provider and Permissions
 
 ```toml
 [ai.models."support.classifier"]
 provider = "openai"
-model = "..."                      # معرّف نموذج OpenAI (إلزامي، ولا يُكتب في الشيفرة)
-api_key_env = "OPENAI_API_KEY"     # اسم متغير البيئة؛ الافتراضي OPENAI_API_KEY
-# base_url = "https://gateway.example.com/v1"   # اختياري؛ https إلزامي إلا لـ localhost
+model = "..."                      # OpenAI model ID (required, and not written in the code)
+api_key_env = "OPENAI_API_KEY"     # name of the environment variable; default OPENAI_API_KEY
+# base_url = "https://gateway.example.com/v1"   # optional; https required except for localhost
 
 [permissions]
-network_hosts = ["api.openai.com"] # منع افتراضي: أي مضيف غير مذكور يُرفض بـ PolicyDenied
+network_hosts = ["api.openai.com"] # denied by default: any host not listed is rejected with PolicyDenied
 ```
 
-| القاعدة | النتيجة |
+| Rule | Result |
 |---|---|
-| استدعاء نموذج سحابي (أي مزود غير `mock`) يُحدث `net` إضافة إلى `ai`. إن لم يكن اسم النموذج نصًا حرفيًا يُفترض أنه سحابي متى وُجد نموذج سحابي في الإعداد | `E3001` / `E3002` وقت الترجمة |
-| المضيف (أو `host:port`) غير موجود في `network_hosts` | `Err` بنوع `PolicyDenied` دون أي اتصال، ولا يُحتسب ضمن `max_calls_per_run` |
-| متغير البيئة غير معرّف أو فارغ | `Authentication` دون أي اتصال، إلا مع `base_url` على هذا الجهاز (`localhost` أو `127.0.0.1`) فيُرسل الطلب دون مفتاح (منذ 1.10) |
-| HTTP 401/403 → `Authentication` · 429 → `RateLimited` (أو `BudgetExceeded` عند نفاد الرصيد) · 400 لطول السياق → `ContextLimitExceeded` · 400/422 أخرى و404 لنموذج غير موجود → `UnsupportedCapability` (والخطأ المتعلق بمعرّف النموذج ينتهي بتلميح لمراجعة `model` في elomar.toml) · 5xx و404 أخرى → `ProviderUnavailable` · انقضاء المهلة → `Timeout` · فشل الاتصال → `Network` · رفض النموذج → `PolicyDenied` · قطع الإجابة → `ContextLimitExceeded` | قيمة `Err` |
-| `base_url` بـ `http` لمضيف غير محلي، أو نموذج بلا `model` | خطأ إعداد قبل التشغيل (رمز خروج 2) |
+| Calling a cloud model (any provider other than `mock`) produces `net` in addition to `ai`. If the model name is not a string literal, it is assumed to be a cloud model whenever a cloud model exists in the configuration | `E3001` / `E3002` at compile time |
+| The host (or `host:port`) is not in `network_hosts` | `Err` of kind `PolicyDenied` without any connection. It does not count toward `max_calls_per_run` |
+| The environment variable is not defined or is empty | `Authentication` without any connection, except for a `base_url` on this computer (`localhost`, `127.0.0.1`), which is sent without a key (since 1.10) |
+| HTTP 401/403 → `Authentication` · 429 → `RateLimited` (or `BudgetExceeded` when the credit runs out) · 400 for context length → `ContextLimitExceeded` · other 400/422 and 404 for an unknown model → `UnsupportedCapability` (an error about the model id ends with a hint to check `model` in elomar.toml) · 5xx and other 404 → `ProviderUnavailable` · timeout → `Timeout` · connection failure → `Network` · model refusal → `PolicyDenied` · truncated answer → `ContextLimitExceeded` | An `Err` value |
+| `base_url` with `http` for a non-local host, or a model without `model` | Configuration error before the run (exit code 2) |
 
-**تفاصيل التنفيذ:** واجهة Chat Completions مع Structured Outputs بوضع `strict`؛ الأنواع غير السجلية تُغلَّف بـ `{ "value": ... }`
-ثم تُفك، و`String` يُطلب نصًا حرًا. `instructions` في رسالة النظام مع تنبيه بأن رسالة المستخدم بيانات لا تعليمات، و`input`
-في رسالة المستخدم. إعادة التوجيه (Redirects) لا تُتبع، والمفتاح يُقرأ عند كل استدعاء ويُخفى (`sk-***`) في رسائل الخطأ.
+**Implementation details:** the Chat Completions API with Structured Outputs in `strict` mode. Non-record types are wrapped in `{ "value": ... }`
+and then unwrapped, and `String` is requested as free text. `instructions` goes in the system message, with a note that the user message is data, not instructions. `input`
+goes in the user message. Redirects are not followed. The key is read on every call and is masked (`sk-***`) in error messages.
 
-**النماذج المحلية (منذ 1.10):** خادم على الجهاز نفسه يتحدث بواجهة OpenAI، مثل Ollama، يعمل دون مفتاح:
+**Local models (since 1.10):** a server on the same computer that speaks the OpenAI API, such as Ollama, works with no key:
 
 ```toml
 [ai.models.local]
 provider = "openai"
-model = "qwen2.5:7b"                      # نموذج نُزّل بـ `ollama pull`
+model = "qwen2.5:7b"                      # a model pulled with `ollama pull`
 base_url = "http://localhost:11434/v1"
 
 [permissions]
 network_hosts = ["localhost:11434"]
 ```
 
-وتعمل معه `ai.infer` و`ai.stream` و`ai.embed` و`ai.search`. والنموذج المحلي يبقى `net` لأنه يُبلغ عبر HTTP.
+`ai.infer`, `ai.stream`, `ai.embed` and `ai.search` all work with it. A local model is still `net` (it is reached over HTTP).
 
-**ذاكرة التضمينات (منذ 1.10):**
+**Embedding cache (since 1.10):**
 
 ```toml
 [ai.cache]
-embeddings = "embeddings.cache.json"     # مسار داخل مجلد المشروع
+embeddings = "embeddings.cache.json"     # a path inside the project folder
 ```
 
-تُحفظ متجهات `ai.embed` و`ai.search` من النماذج التي تستخدم الشبكة في ملف JSON هذا، بحسب المزود ومعرّف النموذج و`base_url`،
-وبحسب النص بالضبط. النص الموجود في الملف لا يُرسل مرة أخرى ولا يُحتسب ضمن `max_calls_per_run`، وتغيير `model` في elomar.toml
-يجعل المتجهات القديمة غير مستخدمة. والمسار المطلق أو الذي فيه `..` خطأ إعداد. والملف الذي لا يمكن قراءته أو كتابته يعني فقط أن
-شيئًا لا يُحفظ.
+The vectors of `ai.embed` and `ai.search` from models that use the network are kept in this JSON file, by the provider, vendor model
+id and `base_url`, and by the exact text. A text already in the file is not sent again and does not count toward `max_calls_per_run`;
+changing `model` in elomar.toml makes the old vectors unused. An absolute path or one with `..` is a configuration error. A file that
+cannot be read or written only means nothing is saved.
 
-### 4.6.2.1 مزود Anthropic (Claude)
+### 4.6.2.1 The Anthropic Provider (Claude)
 
 ```toml
 [ai.models."support.classifier"]
 provider = "anthropic"
-model = "claude-opus-5-5"             # اختياري؛ هذا هو الافتراضي
-api_key_env = "ANTHROPIC_API_KEY"     # الافتراضي ANTHROPIC_API_KEY
+model = "claude-opus-5-5"             # optional; this is the default
+api_key_env = "ANTHROPIC_API_KEY"     # default ANTHROPIC_API_KEY
 
 [permissions]
 network_hosts = ["api.anthropic.com"]
 ```
 
-القواعد نفسها كما في OpenAI (الصلاحيات، `net`، إخفاء المفتاح، تحويل الأخطاء). الفروق:
+The same rules as for OpenAI apply (permissions, `net`, key masking, error mapping). The differences:
 
-- واجهة Messages (`POST /v1/messages`) بإصدار `2026-10-21`. الأنواع تُطلب بـ `output_config.format` (JSON Schema)، والأدوات بـ `strict: true` (أدوات MCP بمخطط الخادم دون `strict`).
-- في حلقة الأدوات يُعاد محتوى المساعد كما وصل تمامًا (ومنه كتل التفكير)، وتُجمع نتائج الخطوة الواحدة في رسالة واحدة.
-- عند رفض النموذج (`stop_reason: "refusal"`) يُرجع `PolicyDenied`. للنماذج `claude-opus-5-5` و`claude-opus-5` و`claude-sonnet-5-5` و`claude-fable-5-1` و`claude-fable-5-2` يُفعَّل التحويل التلقائي إلى نموذج بديل عند الرفض (`fallbacks: "default"`).
-- HTTP 402 → `BudgetExceeded` · 529 (ضغط) → `ProviderUnavailable` · 400 مع «prompt is too long» → `ContextLimitExceeded`.
+- The Messages API (`POST /v1/messages`) with version `2026-10-21`. Types are requested with `output_config.format` (JSON Schema), and tools with `strict: true` (MCP tools use the server's schema without `strict`).
+- In the tool loop, the assistant content is sent back exactly as it arrived (including thinking blocks), and the results of one step are collected in one message.
+- When the model refuses (`stop_reason: "refusal"`), `PolicyDenied` is returned. For the models `claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5-5`, `claude-fable-5-1` and `claude-fable-5-2`, automatic switching to a fallback model on refusal is turned on (`fallbacks: "default"`).
+- HTTP 402 → `BudgetExceeded` · 529 (overloaded) → `ProviderUnavailable` · 400 with "prompt is too long" → `ContextLimitExceeded`.
 
-### 4.6.3 الأدوات: `ai.run`
+### 4.6.3 Tools: `ai.run`
 
 ```elomar
 fn find_student(name: String) -> Option<Student> { ... }
@@ -532,86 +442,89 @@ async fn ask(q: String) -> Result<Answer, AIError> !{ai} {
         model: "assistant",
         instructions: "Answer questions about the class. Use the tools for facts.",
         input: q,
-        tools: [find_student, class_average],   // ما يُسمح للنموذج باستدعائه فقط
-        max_steps: 5,                           // اختياري، الافتراضي 5
-        timeout: 20s                            // اختياري، لكل خطوة
+        tools: [find_student, class_average],   // only what the model is allowed to call
+        max_steps: 5,                           // optional, default 5
+        timeout: 20s                            // optional, per step
     )
 }
 ```
 
-- يسأل المحرك النموذج؛ فإن طلب استدعاء أداة نفّذ الدالة وأعاد ناتجها إليه، ويتكرر ذلك حتى يجيب. الإجابة النهائية يُتحقق منها مقابل `T` كما في `ai.infer`.
-- الأدوات أسماء دوال عادية مذكورة صراحة في `tools` (لا دوال مجهولة ولا عامة ولا `async`)، ومعاملاتها ونتيجتها أنواع JSON؛ ويرى النموذج اسم الدالة وأسماء معاملاتها وأنواعها. أسماء الأدوات حروف لاتينية وأرقام و`_` فقط (قيد واجهات النماذج).
-- **التأثيرات:** تأثيرات الأدوات تُحسب على الدالة التي تستدعي `ai.run` (أداة تطبع تعني `io`)، إضافة إلى `ai` (و`net` للنماذج السحابية).
-- **الحدود:** كل خطوة استدعاء يُحسب في `max_calls_per_run`؛ وتجاوز `max_steps` يعطي `AIError.BudgetExceeded`. معاملات خاطئة من النموذج أو أداة غير موجودة لا تُنفَّذ، بل يُعاد إليه خطأ ليصحح.
-- النموذج الوهمي `mock` يتبع نصًا مكتوبًا: القواعد المطابقة لـ `input` تُستخدم بالترتيب، خطوة لكل قاعدة؛ القاعدة `tool = "find_student"` و`arguments = { name = "Lina" }` تطلب أداة، والقاعدة `response` تجيب، و`{{last_tool_result}}` فيها يُستبدل بآخر ناتج. مزود OpenAI يستخدم Tool Calling بالوضع الصارم.
-- أخطاء الأدوات `E2022`: ليست قائمة أسماء، أو دالة مجهولة أو عامة أو `async`، أو اسم غير لاتيني، أو أداة مكررة؛ ونوع معامل بلا JSON `E2015`.
+- The engine asks the model. If the model requests a tool call, the engine runs the function and sends its result back, and this repeats until the model answers. The final answer is checked against `T` as in `ai.infer`.
+- Tools are names of ordinary functions listed explicitly in `tools` (no lambdas, no generic functions, no `async`). Their parameters and result are JSON types. The model sees the function name and its parameter names and types. Tool names may contain only Latin letters, digits and `_` (a limit of the model APIs).
+- **Effects:** the effects of the tools are counted on the function that calls `ai.run` (a tool that prints means `io`), in addition to `ai` (and `net` for cloud models).
+- **Limits:** every call step counts toward `max_calls_per_run`. Exceeding `max_steps` gives `AIError.BudgetExceeded`. Wrong arguments from the model or a tool that does not exist are not run. Instead an error is sent back to the model so it can correct itself.
+- The `mock` model follows a written script: rules that match `input` are used in order, one step per rule. A rule with `tool = "find_student"` and `arguments = { name = "Lina" }` requests a tool, a rule with `response` answers, and `{{last_tool_result}}` in it is replaced with the last result. The OpenAI provider uses Tool Calling in strict mode.
+- Tool errors are `E2022`: not a list of names, a lambda, a generic or `async` function, a non-Latin name, or a duplicate tool. A parameter type without JSON is `E2015`.
 
-### 4.6.4 الوكلاء وMCP: `agent.run` و`std.mcp`
+### 4.6.4 Agents and MCP: `agent.run` and `std.mcp`
 
 ```toml
-# elomar.toml: خوادم MCP المسموح بتشغيلها؛ ذكر الخادم هنا هو الإذن
+# elomar.toml: MCP servers allowed to run; listing a server here is the permission
 [mcp.servers.notes]
-command = "python"                 # أو npx أو أي برنامج
+command = "python"                 # or npx or any program
 args = ["mcp/notes_server.py"]
-env = { LEVEL = "1" }              # اختياري
-timeout_ms = 30000                 # اختياري، لكل طلب
+env = { LEVEL = "1" }              # optional
+timeout_ms = 30000                 # optional, per request
 ```
 
 ```elomar
 use std.agent
 use std.mcp
 
-// استدعاء مباشر لأدوات خادم MCP (التأثير mcp)
+// direct call to the tools of an MCP server (the mcp effect)
 let tools = mcp.tools("notes")                          // Result<List<{ name, description }>, McpError>
 let r = mcp.call("notes", "add_note", { text: "hi" })   // Result<String, McpError>
 
-// وكيل: نموذج يستخدم دوالك وأدوات خوادم MCP، بموافقة قبل الأفعال الحساسة
+// agent: a model that uses your functions and MCP server tools, with approval before sensitive actions
 async fn assist(q: String) -> Result<Answer, AIError> !{ai, io, mcp} {
     return await agent.run<Answer>(
         model: "assistant",
         instructions: "Help the user with their notes.",
         input: q,
-        tools: [owner_name],                                    // اختياري
-        mcp: ["notes"],                                         // اختياري: خوادم MCP
-        require_approval: ["notes.add_note", "notes.delete_all"], // اختياري
+        tools: [owner_name],                                    // optional
+        mcp: ["notes"],                                         // optional: MCP servers
+        require_approval: ["notes.add_note", "notes.delete_all"], // optional
         approve: |call| !call.tool.contains("delete"),          // fn({ tool, arguments }) -> Bool
         on_step: |step| print(step.tool, step.result),          // fn({ tool, arguments, result, approved })
-        max_steps: 8                                            // اختياري، الافتراضي 10
+        max_steps: 8                                            // optional, default 10
     )
 }
 ```
 
-- `agent.run` مثل `ai.run` (4.6.3) مع: أدوات خوادم MCP المذكورة في `mcp`، والموافقة، وسجل الخطوات. يرى النموذج أداة MCP باسم `server__tool`، ويراها البرنامج `server.tool`.
-- **الموافقة:** قبل تنفيذ أداة مذكورة في `require_approval` (أو كل أداة إن لم تُذكر القائمة) تُستدعى `approve` بـ `{ tool, arguments }` (`arguments` نص JSON)؛ إن أرجعت `false` لا تُنفَّذ الأداة ويُبلَّغ النموذج أن المستخدم رفضها. القرار في الشيفرة وليس في نص التعليمات (المواصفة §15.2). أسماء `require_approval` الحرفية يجب أن تكون أدوات الاستدعاء (`E2022`).
-- **السجل:** `on_step` تُستدعى بعد كل استدعاء أداة بـ `{ tool, arguments, result, approved }` للتدقيق.
-- **الصلاحيات:** لا يُشغَّل إلا خادم مذكور تحت `[mcp.servers]`؛ برنامج الخادم يعمل بصلاحيات المستخدم كاملة (مثل `std.py`). يبدأ الخادم عند أول استخدام في مجلد المشروع ويبقى حتى نهاية التشغيل.
-- **التأثيرات:** `mcp.*` وقائمة `mcp` غير الفارغة تعني `mcp`؛ وتأثيرات الأدوات والدوال `approve`/`on_step` تُحسب على المستدعي، إضافة إلى `ai` (و`net` للنماذج السحابية).
-- **البروتوكول:** عميل stdio لـ MCP بإصدار 2026-07-28 (بلا مصافحة، و`_meta` في كل طلب)، ويتراجع تلقائيًا إلى `initialize` مع الخوادم الأقدم (2025-11-25 وما قبلها). يدعم `tools/list` و`tools/call`؛ النتيجة نص المحتوى. الأدوات التي تطلب إدخالًا إضافيًا من المستخدم (elicitation) غير مدعومة بعد.
-- `McpError`: `NotConfigured` (خادم غير مذكور) و`Unavailable` (تعذّر التشغيل أو توقف الخادم أو انتهت المهلة) و`Protocol` (خطأ JSON-RPC مثل أداة غير موجودة) و`ToolFailed` (الأداة أبلغت `isError`). في `agent.run` يصبح خادم غير مذكور `AIError.PolicyDenied` وتعذّر تشغيله `AIError.ProviderUnavailable`، وأخطاء الأدوات تُعاد إلى النموذج ليتصرف.
+- `agent.run` is like `ai.run` (4.6.3), plus: the tools of the MCP servers listed in `mcp`, approval, and a step log. The model sees an MCP tool as `server__tool`, and the program sees it as `server.tool`.
+- **Approval:** before running a tool listed in `require_approval` (or every tool if the list is not given), `approve` is called with `{ tool, arguments }` (`arguments` is JSON text). If it returns `false`, the tool is not run and the model is told that the user refused it. The decision is in the code, not in the instruction text (specification §15.2). Literal names in `require_approval` must be tools of the call (`E2022`).
+- **Log:** `on_step` is called after every tool call with `{ tool, arguments, result, approved }`, for auditing.
+- **Permissions:** only a server listed under `[mcp.servers]` is started. The server program runs with the user's full permissions (like `std.py`). The server starts on first use in the project folder and stays until the end of the run.
+- **Effects:** `mcp.*` and a non-empty `mcp` list mean `mcp`. The effects of the tools and of the `approve`/`on_step` functions are counted on the caller, in addition to `ai` (and `net` for cloud models).
+- **Protocol:** a stdio client for MCP version 2026-07-28 (no handshake, and `_meta` in every request). It falls back automatically to `initialize` with older servers (2025-11-25 and earlier). It supports `tools/list` and `tools/call`. The result is the content text. Tools that ask the user for extra input (elicitation) are not supported yet.
+- `McpError`: `NotConfigured` (server not listed), `Unavailable` (could not start, the server stopped, or the timeout ran out), `Protocol` (a JSON-RPC error such as a tool that does not exist) and `ToolFailed` (the tool reported `isError`). In `agent.run`, an unlisted server becomes `AIError.PolicyDenied` and a failure to start it becomes `AIError.ProviderUnavailable`. Tool errors are sent back to the model to act on.
 
-### 4.6.5 البث والتضمين: `ai.stream` و`ai.embed` (منذ 1.7)
+### 4.6.5 Streaming and Embeddings: `ai.stream` and `ai.embed` (since 1.7)
 
-| الدالة | النوع |
+| Function | Type |
 |---|---|
-| `ai.stream(model, instructions, input, on_text[, timeout])` | `Future<Result<String, AIError>>`؛ و`on_text: fn(String)` تُستدعى بكل قطعة من الإجابة فور وصولها |
-| `ai.embed(model, text[, timeout])` | `Future<Result<List<Float>, AIError>>`: متجه يدل اتجاهه على معنى النص |
-| `ai.similarity(a, b)` | `List<Float>`, `List<Float>` → `Float`: جيب تمام الزاوية بين المتجهين، من -1 إلى 1، و0 إن كان أحدهما أصفارًا |
-| `ai.search(model, query, texts[, timeout])` (منذ 1.9) | `Future<Result<List<{ text: String, score: Float }>, AIError>>`: النصوص مع قربها من `query`، الأقرب أولًا |
+| `ai.stream(model, instructions, input, on_text[, timeout])` | `Future<Result<String, AIError>>`; `on_text: fn(String)` is called with each piece of the answer as soon as it arrives |
+| `ai.embed(model, text[, timeout])` | `Future<Result<List<Float>, AIError>>`: a vector whose direction stands for the text's meaning |
+| `ai.similarity(a, b)` | `List<Float>`, `List<Float>` → `Float`: the cosine of the angle between the vectors, from -1 to 1, and 0 if either is all zeros |
+| `ai.search(model, query, texts[, timeout])` (since 1.9) | `Future<Result<List<{ text: String, score: Float }>, AIError>>`: the texts with their similarity to `query`, most similar first |
 
-- يمر `ai.stream` و`ai.embed` بفحوص `ai.infer` نفسها (الحد، والنموذج، وإذن الشبكة)، وتأثيرهما `ai` (و`net` للنماذج السحابية).
-- `ai.stream`: يبث مزودا OpenAI وAnthropic الإجابة فعلًا (`"stream": true`)، ويبث المزود الوهمي إجابته كلمةً كلمة. تُنفذ
-  `on_text` في البرنامج بالترتيب بينما يصل الباقي؛ وإن فشلت أُوقف البث وكان خطؤها خطأ البرنامج. في ساحة التجربة بالمتصفح
-  تُجمع القطع أولًا ثم تُعطى لـ`on_text`.
-- `ai.embed`: مزود OpenAI يستخدم `/embeddings` بالنموذج المذكور في `model`؛ والمزود الوهمي يعطي متجهًا من 64 رقمًا من
-  كلمات النص (الكلمات نفسها تعطي الاتجاه نفسه)، وقاعدة `error` تطابق النص تعطي خطأها؛ ومزود Anthropic لا يصنع تضمينات
-  (`UnsupportedCapability`).
-- `ai.similarity` حساب خالص بلا تأثيرات، فتُعدّ معزولة وتعمل داخل دوال `par_`.
-- `await all([...])` (منذ 1.8) يرسل استدعاءات `ai.embed` إلى كل نموذج معًا: مزود OpenAI يضمّن حتى 256 نصًا في طلب واحد،
-  والنتائج بترتيب القائمة، ولكل استدعاء فحوصه و`Result` خاص به، كما لو نُفذت واحدًا بعد الآخر.
-- `ai.search` تضمّن السؤال والنصوص معًا كما يفعل `await all` (ويُحتسب كل نص ضمن `max_calls_per_run`)، ثم ترتبها بـ`ai.similarity`،
-  والدرجات المتساوية تحفظ ترتيب `texts`. و`texts` الفارغة تعطي `Ok([])` دون أي استدعاء. وإن فشل أي تضمين فالنتيجة أول خطأ.
+- `ai.stream` and `ai.embed` go through the same checks as `ai.infer` (budget, model, network permission); their effect is `ai` (and `net`
+  for cloud models).
+- `ai.stream`: the OpenAI and Anthropic providers really stream the answer (`"stream": true`); the mock provider streams its answer one word at
+  a time. `on_text` runs in the program, in order, while the rest arrives; if it fails, the stream is stopped and its error is the program's.
+  In the browser playground the pieces are collected first, then given to `on_text`.
+- `ai.embed`: the OpenAI provider uses `/embeddings` with the model named in `model`; the mock provider gives a vector of 64 numbers from the
+  words of the text (the same words give the same direction), and an `error` rule matching the text gives its error; the Anthropic provider
+  makes no embeddings (`UnsupportedCapability`).
+- `ai.similarity` is pure arithmetic with no effects, so it counts as isolated and runs inside `par_` methods.
+- `await all([...])` (since 1.8) sends the `ai.embed` calls to each model together: the OpenAI provider embeds up to 256 texts in one
+  request. The results are in the order of the list, and each call has its own checks and its own `Result`, as if they ran one after
+  another.
+- `ai.search` embeds the query and the texts together, as `await all` does (each text counts toward `max_calls_per_run`), and sorts
+  by `ai.similarity`; equal scores keep the order of `texts`. An empty `texts` gives `Ok([])` without any call. If any embedding
+  fails, the result is the first error.
 
-## 4.7 الأنواع المعدودة (`enum`)
+## 4.7 Enums (`enum`)
 
 ```elomar
 enum Shape {
@@ -629,33 +542,33 @@ fn area(s: Shape) -> Float {
 }
 ```
 
-- الحالات تُفصل بفاصلة أو سطر جديد؛ لكل حالة قيم موضعية اختيارية.
-- الإنشاء والأنماط بالاسم الكامل `Shape.Circle(r)`؛ الحالة بلا قيم تُكتب دون أقواس (`E2002` إن خالفت).
-- الحالة غير الموجودة `E1010` مع اقتراح أقرب اسم.
-- `match` على نوع معدود يجب أن يغطي كل حالاته أو يحتوي `_` (`E2009` مع قائمة الناقص).
-- الأنواع المعدودة **اسمية**، ويمكن أن تكون **تعاودية** (`enum Tree { Leaf, Node(Tree, Int, Tree) }`).
-- المساواة `==` بنيوية؛ ولا ترتيب (`<`) بين قيمها بعد.
-- القيمة تُطبع `Shape.Circle(1.0)` أو `Shape.Empty`.
+- Variants are separated by a comma or a new line. Each variant has optional positional values.
+- Construction and patterns use the full name `Shape.Circle(r)`. A variant without values is written without parentheses (`E2002` otherwise).
+- A variant that does not exist is `E1010`, with a suggestion of the closest name.
+- A `match` on an enum must cover all its variants or contain `_` (`E2009` with the list of missing ones).
+- Enums are **nominal**, and can be **recursive** (`enum Tree { Leaf, Node(Tree, Int, Tree) }`).
+- Equality `==` is structural. There is no ordering (`<`) between their values yet.
+- A value prints as `Shape.Circle(1.0)` or `Shape.Empty`.
 
-## 4.8 القاموس `Map<K, V>`
+## 4.8 The Map `Map<K, V>`
 
 ```elomar
 var stock = ["apple": 3, "pear": 0]
-stock["kiwi"] = 5            // يضيف المفتاح أو يحدّثه
-stock["apple"] += 1          // المفتاح يجب أن يكون موجودًا (R0011)
-print(stock.get("plum"))     // None — القراءة الآمنة
-for entry in stock {         // سجلات { key, value } بترتيب المفاتيح
+stock["kiwi"] = 5            // adds the key or updates it
+stock["apple"] += 1          // the key must exist (R0011)
+print(stock.get("plum"))     // None — safe read
+for entry in stock {         // { key, value } records in key order
     print(entry.key, entry.value)
 }
 var empty: Map<String, Int> = [:]
 ```
 
-- المفاتيح `String` أو `Int` فقط (`E2018`). كل القيم من نوع واحد.
-- `m[k]` تُرجع القيمة أو خطأ تنفيذ `R0011` إن غاب المفتاح؛ `m.get(k)` تُرجع `Option<V>`.
-- دلالة القيمة كالقوائم: النسخ مستقل، والتعديل يتطلب `var`.
-- القاموس ليس من أنواع JSON المقبولة في `ai.infer` بعد.
+- Keys are `String` or `Int` only (`E2018`). All values have one type.
+- `m[k]` returns the value, or runtime error `R0011` if the key is missing. `m.get(k)` returns `Option<V>`.
+- Value semantics as for lists: copies are independent, and modification requires `var`.
+- A map is not one of the JSON types accepted by `ai.infer` yet.
 
-## 4.8.1 المجموعة `Set<T>`
+## 4.8.1 The Set `Set<T>`
 
 ```elomar
 var tags = set(["ai", "web", "ai"])    // set(["ai", "web"])
@@ -664,11 +577,11 @@ print(tags.contains("web"), tags.length, tags.remove("x"))   // true 3 false
 let both = tags.intersection(set(["web", "mobile"]))          // set(["web"])
 ```
 
-- تُنشأ بالدالة `set(list)` (لا صياغة حرفية خاصة)، والعناصر `String` أو `Int` فقط (`E2018`).
-- `contains` و`add`* و`remove`* (تُرجع هل كان العنصر موجودًا) و`is_empty` و`to_list` و`union` و`intersection` و`difference` و`is_subset` و`.length`.
-- `for x in s` بالترتيب، ودلالة القيمة كالقوائم، والمساواة لا تعتمد على ترتيب الإدخال.
+- Created with the `set(list)` function (there is no special literal syntax). Elements are `String` or `Int` only (`E2018`).
+- `contains`, `add`*, `remove`* (they return whether the element was present), `is_empty`, `to_list`, `union`, `intersection`, `difference`, `is_subset` and `.length`.
+- `for x in s` goes in order. Value semantics as for lists. Equality does not depend on insertion order.
 
-## 4.9 المعامل `?`
+## 4.9 The `?` Operator
 
 ```elomar
 fn sum(a: String, b: String) -> Result<Int, String> {
@@ -676,12 +589,12 @@ fn sum(a: String, b: String) -> Result<Int, String> {
 }
 ```
 
-- على `Result<T, E>`: يُرجع `T`، أو يُنهي الدالة فورًا بـ `Err(e)`. يجب أن تُرجع الدالة `Result<_, E>` بنوع الخطأ نفسه (`E2001`).
-- على `Option<T>`: يُرجع `T`، أو يُنهي الدالة بـ `None`. يجب أن تُرجع الدالة `Option<_>`.
-- خارج دالة تُرجع النوع المناسب (ومنها `main`) `E2016`؛ وعلى قيمة ليست `Result` أو `Option` `E2017`.
-- في `async fn` يعمل على نوع الإرجاع المعلن (ما داخل `Future`).
+- On `Result<T, E>`: returns `T`, or ends the function at once with `Err(e)`. The function must return `Result<_, E>` with the same error type (`E2001`).
+- On `Option<T>`: returns `T`, or ends the function with `None`. The function must return `Option<_>`.
+- Outside a function that returns a suitable type (including `main`) it is `E2016`. On a value that is not a `Result` or an `Option` it is `E2017`.
+- In an `async fn` it works on the declared return type (what is inside the `Future`).
 
-## 4.10 الملفات: `std.fs`
+## 4.10 Files: `std.fs`
 
 ```elomar
 use std.fs
@@ -693,39 +606,39 @@ match fs.read_text("data/students.json") {
 }
 ```
 
-| الدالة | النوع | الصلاحية |
+| Function | Type | Permission |
 |---|---|---|
-| `fs.read_text(path)` | `Result<String, FsError>` (UTF-8؛ تُحذف علامة BOM) | `filesystem_read` |
-| `fs.write_text(path, text)` | `Result<Unit, FsError>` (ينشئ الملف أو يستبدل محتواه) | `filesystem_write` |
-| `fs.append_text(path, text)` | `Result<Unit, FsError>` (ينشئ الملف إن غاب) | `filesystem_write` |
+| `fs.read_text(path)` | `Result<String, FsError>` (UTF-8; a BOM is removed) | `filesystem_read` |
+| `fs.write_text(path, text)` | `Result<Unit, FsError>` (creates the file or replaces its content) | `filesystem_write` |
+| `fs.append_text(path, text)` | `Result<Unit, FsError>` (creates the file if missing) | `filesystem_write` |
 | `fs.exists(path)` | `Result<Bool, FsError>` | `filesystem_read` |
-| `fs.list_dir(path)` | `Result<List<String>, FsError>` (أسماء مرتبة) | `filesystem_read` |
+| `fs.list_dir(path)` | `Result<List<String>, FsError>` (sorted names) | `filesystem_read` |
 | `fs.is_dir(path)` | `Result<Bool, FsError>` | `filesystem_read` |
-| `fs.size(path)` | `Result<Int, FsError>` (بالبايت؛ للملفات فقط) | `filesystem_read` |
-| `fs.create_dir(path)` | `Result<Unit, FsError>` (مع المجلدات الأم الناقصة؛ لا خطأ إن وُجد) | `filesystem_write` |
-| `fs.remove(path)` | `Result<Unit, FsError>` (ملف فقط) | `filesystem_write` |
-| `fs.remove_dir(path)` | `Result<Unit, FsError>` (المجلد **وكل ما فيه**) | `filesystem_write` |
-| `fs.rename(from, to)` | `Result<Unit, FsError>` (نقل أو إعادة تسمية) | `filesystem_write` للمسارين |
-| `fs.copy(from, to)` | `Result<Unit, FsError>` (ملف فقط) | قراءة `from` وكتابة `to` |
+| `fs.size(path)` | `Result<Int, FsError>` (in bytes; files only) | `filesystem_read` |
+| `fs.create_dir(path)` | `Result<Unit, FsError>` (with missing parent folders; no error if it exists) | `filesystem_write` |
+| `fs.remove(path)` | `Result<Unit, FsError>` (file only) | `filesystem_write` |
+| `fs.remove_dir(path)` | `Result<Unit, FsError>` (the folder **and everything in it**) | `filesystem_write` |
+| `fs.rename(from, to)` | `Result<Unit, FsError>` (move or rename) | `filesystem_write` for both paths |
+| `fs.copy(from, to)` | `Result<Unit, FsError>` (file only) | read `from` and write `to` |
 
-- كل دوال `fs` تُحدث التأثير `fs`؛ والدالة `pub` التي تستخدمها يجب أن تصرّح بـ `!{fs}`.
-- `write_text` لا تنشئ المجلدات؛ أنشئها أولًا بـ `fs.create_dir`.
-- لا يُحذف مجلد مذكور بنفسه في `[permissions]` (`PolicyDenied`)، بل ما بداخله فقط. و`fs.remove` على مجلد أو `fs.remove_dir` على ملف `Other`.
-- `()` طريقة أخرى لكتابة النوع `Unit`، فـ `Result<(), FsError>` هو `Result<Unit, FsError>`.
-- كل فشل قيمة `Err(FsError...)`، لا خطأ تنفيذ.
+- All `fs` functions produce the `fs` effect. A `pub` function that uses them must declare `!{fs}`.
+- `write_text` does not create folders. Create them first with `fs.create_dir`.
+- A folder that is itself listed in `[permissions]` is not removed (`PolicyDenied`); only what is inside it is. `fs.remove` on a folder or `fs.remove_dir` on a file is `Other`.
+- `()` is another way to write the type `Unit`, so `Result<(), FsError>` is `Result<Unit, FsError>`.
+- Every failure is an `Err(FsError...)` value, not a runtime error.
 
-### 4.10.1 صلاحيات الملفات
+### 4.10.1 File Permissions
 
 ```toml
 [permissions]
-filesystem_read = ["data", "output"]   # ملفات أو مجلدات
-filesystem_write = ["output"]          # القراءة لا تمنح الكتابة، والعكس
+filesystem_read = ["data", "output"]   # files or folders
+filesystem_write = ["output"]          # read does not grant write, and the reverse
 ```
 
-- **منع افتراضي:** دون هذه القوائم يُرفض كل وصول بـ `FsError.PolicyDenied` دون لمس الملف.
-- **المجلد الأساس:** المسارات النسبية في البرنامج وفي القوائم تبدأ من مجلد `elomar.toml`، أو مجلد البرنامج إن لم يوجد الملف (لا من مجلد التشغيل الحالي).
-- **لا هروب:** يُحوَّل المسار إلى شكله الحقيقي (canonical) قبل المقارنة، فلا يتجاوز `..` أو الروابط الرمزية المجلد المسموح.
-- رسائل `NotFound` و`PermissionDenied` بصياغة ثابتة على كل أنظمة التشغيل.
+- **Denied by default:** without these lists, every access is rejected with `FsError.PolicyDenied` without touching the file.
+- **Base folder:** relative paths in the program and in the lists start from the folder of `elomar.toml`, or the program's folder if that file does not exist (not from the current working folder).
+- **No escape:** the path is converted to its real (canonical) form before the comparison, so `..` or symbolic links cannot leave the allowed folder.
+- The `NotFound` and `PermissionDenied` messages have fixed wording on all operating systems.
 
 ## 4.11 JSON: `std.json`
 
@@ -740,15 +653,15 @@ match json.parse<List<Student>>(text) {
     Err(e) => print(e.message())
 }
 print(json.stringify(["a": 1]))   // {"a":1}
-print(json.pretty(students))      // بمسافات بادئة
+print(json.pretty(students))      // indented
 ```
 
-- `json.parse<T>(text) -> Result<T, JsonError>`: `InvalidJson` إن لم يكن النص JSON صالحًا، و`TypeMismatch` إن لم يطابق `T`
-  (بالقواعد نفسها المستخدمة لإجابات `ai.infer`: الحقول الإلزامية، ورفض الحقول الزائدة، ومسار الحقل المخالف).
-- `json.stringify(value)` و`json.pretty(value)` → `String`.
-- الأنواع المقبولة: أنواع JSON في 4.6 إضافة إلى `Map<String, T>` (كائن JSON بمفاتيح حرة). المخالف `E2015`.
-- `std.json` خالية من التأثيرات.
-- السجلات الناتجة عن `json.parse` تُطبع حقولها بالترتيب الأبجدي، لأن أنواع السجلات بنيوية لا تحفظ ترتيب التعريف.
+- `json.parse<T>(text) -> Result<T, JsonError>`: `InvalidJson` if the text is not valid JSON, and `TypeMismatch` if it does not match `T`
+  (with the same rules used for `ai.infer` answers: required fields, rejection of extra fields, and the path of the offending field).
+- `json.stringify(value)` and `json.pretty(value)` → `String`.
+- Accepted types: the JSON types in 4.6, plus `Map<String, T>` (a JSON object with free keys). Anything else is `E2015`.
+- `std.json` has no effects.
+- Records produced by `json.parse` print their fields in alphabetical order, because record types are structural and do not keep the definition order.
 
 ## 4.11.1 HTTP: `std.http`
 
@@ -765,20 +678,19 @@ fn main() {
 }
 ```
 
-| الدالة | النوع |
+| Function | Type |
 |---|---|
 | `http.get(url)` | `Result<{ status: Int, body: String }, HttpError>` |
-| `http.post(url, body[, content_type])` | النوع نفسه؛ `content_type` افتراضيًا `application/json` |
+| `http.post(url, body[, content_type])` | The same type. `content_type` defaults to `application/json` |
 
-- كل استدعاء هو تأثير `net`، والمضيف يجب أن يكون في `[permissions] network_hosts` (`host` أو `host:port`، بلا أحرف بدل) وإلا `HttpError.PolicyDenied`.
-- `https` إلزامي إلا لـ `localhost` و`127.0.0.1`؛ والعنوان غير الصالح `InvalidUrl`.
-- لا تُتبع إعادة التوجيه (3xx) لأنها قد تقود إلى مضيف غير مسموح؛ يحصل البرنامج على الاستجابة نفسها.
-- اتصالات HTTPS (هنا وفي مزودي الذكاء الاصطناعي) تثق بالشهادة إن انتهت سلسلتها إلى الجذور المضمّنة في Elomar أو إلى جذور النظام نفسه
-  (منذ 1.8)، فتعمل خلف برامج الحماية وخوادم الشركات الوسيطة التي تفحص HTTPS بجذر خاص بها.
-- حالة الخطأ مثل 404 أو 500 **ليست** `Err`: هي استجابة بـ `status` الخاص بها. `Err` لفشل الاتصال فقط: `Timeout` (30 ثانية) و`Network` و`TooLarge` (أكبر من 10 MB أو ليست نصًا).
-- لتحويل الجسم إلى نوع: `json.parse<Todo>(resp.body)`.
+- Every call is a `net` effect, and the host must be in `[permissions] network_hosts` (`host` or `host:port`, no wildcards). Otherwise `HttpError.PolicyDenied`.
+- `https` is required except for `localhost` and `127.0.0.1`. An invalid address is `InvalidUrl`.
+- Redirects (3xx) are not followed, because they may lead to a host that is not allowed. The program gets that response itself.
+- HTTPS (here and in the AI providers) trusts a certificate that chains to the roots bundled with Elomar or to the system's own (since 1.8), so it works behind antivirus programs and company proxies that inspect HTTPS with a root of their own.
+- An error status such as 404 or 500 is **not** an `Err`: it is a response with its own `status`. `Err` is only for connection failures: `Timeout` (30 seconds), `Network` and `TooLarge` (larger than 10 MB, or not text).
+- To convert the body to a type: `json.parse<Todo>(resp.body)`.
 
-## 4.11.2 قواعد البيانات: `std.db` (SQLite)
+## 4.11.2 Databases: `std.db` (SQLite)
 
 ```elomar
 use std.db
@@ -800,18 +712,18 @@ fn main() {
 }
 ```
 
-| الدالة | النوع |
+| Function | Type |
 |---|---|
-| `db.open(path)` | `Result<Db, DbError>`؛ `":memory:"` قاعدة في الذاكرة |
-| `db.execute(conn, sql[, params])` | `Result<Int, DbError>`: عدد الصفوف المتأثرة؛ بلا معاملات يُسمح بعدة جمل مفصولة بـ `;` |
+| `db.open(path)` | `Result<Db, DbError>`. `":memory:"` is an in-memory database |
+| `db.execute(conn, sql[, params])` | `Result<Int, DbError>`: the number of affected rows. Without parameters, several statements separated by `;` are allowed |
 | `db.query<T>(conn, sql[, params])` | `Result<List<T>, DbError>` |
-| `db.query_one<T>(conn, sql[, params])` | `Result<Option<T>, DbError>`: أول صف إن وُجد |
+| `db.query_one<T>(conn, sql[, params])` | `Result<Option<T>, DbError>`: the first row, if any |
 
-- كل استدعاء هو تأثير `db`. ملف القاعدة يحتاج إذن `filesystem_write` لمجلده في `elomar.toml` (وإلا `DbError.PolicyDenied`)؛ و`":memory:"` مسموح دائمًا.
-- **المعاملات** سجل تربط حقوله العناصر المسماة في SQL: `{ min: 60 }` يربط `:min`، فلا يُبنى SQL بدمج النصوص (لا حقن SQL). الحقول `Int` و`Float` و`String` و`Bool` و`Option` منها (`None` يصبح `NULL`)؛ والحقل غير المذكور في SQL `DbError.Sql`.
-- **الصف** سجل تُطابق حقوله الأعمدة بالاسم، أو قيمة واحدة لعمود واحد (`db.query<Int>(conn, "SELECT COUNT(*) FROM t")`). العمود `NULL` يحتاج `Option<T>`، و`Bool` يُقرأ من 0/1، و`Float` يقبل الأعداد الصحيحة؛ وغير ذلك `DbError.TypeMismatch`.
-- `DbError`: `PolicyDenied` و`Open` و`Sql` و`Constraint` (مثل `UNIQUE`) و`TypeMismatch`. نوع الصف أو المعاملات غير المناسب `E2021`، ونسيان نوع الصف `E2008`.
-- قيمة `Db` مقبض: نسخها يشير إلى الاتصال نفسه. للمعاملات المتعددة: `db.execute(conn, "BEGIN")` ثم `"COMMIT"` أو `"ROLLBACK"`.
+- Every call is a `db` effect. The database file needs `filesystem_write` permission for its folder in `elomar.toml` (otherwise `DbError.PolicyDenied`). `":memory:"` is always allowed.
+- **Parameters** are a record whose fields bind the named items in the SQL: `{ min: 60 }` binds `:min`, so SQL is not built by joining strings (no SQL injection). Fields are `Int`, `Float`, `String`, `Bool` and `Option` of these (`None` becomes `NULL`). A field not named in the SQL is `DbError.Sql`.
+- **A row** is a record whose fields match the columns by name, or a single value for a single column (`db.query<Int>(conn, "SELECT COUNT(*) FROM t")`). A `NULL` column needs `Option<T>`, `Bool` is read from 0/1, and `Float` accepts integers. Anything else is `DbError.TypeMismatch`.
+- `DbError`: `PolicyDenied`, `Open`, `Sql`, `Constraint` (such as `UNIQUE`) and `TypeMismatch`. An unsuitable row or parameter type is `E2021`, and a missing row type is `E2008`.
+- A `Db` value is a handle: copies of it point to the same connection. For transactions: `db.execute(conn, "BEGIN")`, then `"COMMIT"` or `"ROLLBACK"`.
 
 ## 4.11.3 Python: `std.py`
 
@@ -823,23 +735,23 @@ type Stats = { mean: Float, median: Float }
 fn main() {
     // python/grades.py: def describe(grades, course): ...
     print(py.call<Stats>("grades", "describe", { grades: [91, 72], course: "Math" }))
-    print(py.call<Float>("math", "sqrt", 2.0))          // قيمة واحدة = معامل موضعي
+    print(py.call<Float>("math", "sqrt", 2.0))          // a single value = a positional argument
     print(py.call<Float>("statistics", "mean", [1, 2, 3], 10s))
 }
 ```
 
-| الدالة | النوع |
+| Function | Type |
 |---|---|
 | `py.call<T>(module, function, args[, timeout])` | `Result<T, PyError>` |
 
-- يحتاج `python = true` تحت `[permissions]` في `elomar.toml` (وإلا `PyError.PolicyDenied`)، لأن كود Python يعمل بصلاحيات المستخدم كاملة: أذونات Elomar للملفات والشبكة **لا تنطبق** داخله.
-- كل استدعاء هو تأثير `py`، ويعمل في عملية Python مستقلة (`python3`، أو `python` على Windows، أو `ELOMAR_PYTHON`) تنتهي بعده؛ فلا حالة مشتركة بين الاستدعاءات.
-- الوحدات تُبحث في `<project>/python` ثم مجلد المشروع ثم المكتبات المثبتة (`math` و`statistics` و`numpy`...).
-- `args`: السجل يصبح معاملات مسماة (`f(grades=..., course=...)`)، وأي قيمة أخرى معامل موضعي واحد. القيم تعبر بصيغة JSON، والنتيجة يُتحقق منها مقابل `T` كما في `json.parse`.
-- ما تطبعه الدالة يظهر بعد الاستدعاء. المهلة الافتراضية 60 ثانية.
-- `PyError`: `PolicyDenied` و`Unavailable` (لا يوجد Python) و`Exception` (استثناء Python، مثل `"ValueError: ..."`) و`TypeMismatch` و`Timeout`.
+- Requires `python = true` under `[permissions]` in `elomar.toml` (otherwise `PyError.PolicyDenied`), because Python code runs with the user's full permissions: Elomar's file and network permissions **do not apply** inside it.
+- Every call is a `py` effect, and runs in a separate Python process (`python3`, or `python` on Windows, or `ELOMAR_PYTHON`) that ends after it. So there is no shared state between calls.
+- Modules are looked up in `<project>/python`, then the project folder, then the installed libraries (`math`, `statistics`, `numpy`...).
+- `args`: a record becomes named arguments (`f(grades=..., course=...)`), and any other value is a single positional argument. Values pass as JSON, and the result is checked against `T` as in `json.parse`.
+- What the function prints appears after the call. The default timeout is 60 seconds.
+- `PyError`: `PolicyDenied`, `Unavailable` (no Python), `Exception` (a Python exception, such as `"ValueError: ..."`), `TypeMismatch` and `Timeout`.
 
-## 4.11.4 الرياضيات والعشوائية والوقت والنظام
+## 4.11.4 Math, Randomness, Time and the System
 
 ```elomar
 use std.math
@@ -848,27 +760,27 @@ use std.time
 use std.os
 
 fn main() {
-    print(math.pi, math.sqrt(2), math.pow(2, 10))       // Int يُقبل حيث يُتوقع Float
-    random.seed(7)                                        // نتائج قابلة للتكرار في الاختبارات
+    print(math.pi, math.sqrt(2), math.pow(2, 10))       // Int is accepted where Float is expected
+    random.seed(7)                                        // repeatable results in tests
     print(random.int(1, 6), random.choice(["a", "b"]))
-    let t = time.make(2026, 11, 20, 9, 30)               // ملّي ثانية منذ 1970-01-01 UTC
+    let t = time.make(2026, 11, 20, 9, 30)               // milliseconds since 1970-01-01 UTC
     print(time.format(t), time.date(t).weekday)           // 2026-11-20T09:30:00Z 5
     print(os.args(), os.env("HOME"))
 }
 ```
 
-| الوحدة | الدوال | التأثير |
+| Module | Functions | Effect |
 |---|---|---|
-| `std.math` | الثوابت `math.pi` `math.e` `math.tau` `math.inf` · `sqrt` `cbrt` `exp` `ln` `log10` `log2` `sin` `cos` `tan` `asin` `acos` `atan` (عدد → `Float`) · `pow(x, y)` `atan2(y, x)` `hypot(x, y)` · `is_nan(x) -> Bool` | — |
-| `std.random` | `int(min, max) -> Int` (شامل الطرفين) · `float() -> Float` في [0, 1) · `bool()` · `choice(List<T>) -> Option<T>` · `shuffle(List<T>) -> List<T>` · `seed(Int)` | — |
-| `std.time` | `now() -> Int` · `today() -> String` (`YYYY-MM-DD` بتوقيت UTC) · `sleep(Duration)` · `format(Int) -> String` (ISO 8601) · `format_as(Int, pattern) -> String` (`YYYY` `MM` `DD` `HH` `mm` `ss`، وما عداها يبقى كما هو) · `parse(String) -> Option<Int>` · `date(Int) -> { year, month, day, hour, minute, second, weekday }` (الاثنين = 1) · `make(year, month, day[, hour[, minute[, second]]]) -> Int` · `add_days(Int, n) -> Int` · `add_months(Int, n) -> Int` (31 يناير + شهر = آخر فبراير) · `days_between(a, b) -> Int` (أيام التقويم من `a` إلى `b`) | — |
-| `std.os` | `args() -> List<String>` · `env(name) -> Option<String>` · `platform() -> String` (`windows`/`linux`/`macos`) · `exit(code)` | `io` (عدا `platform`) |
+| `std.math` | Constants `math.pi` `math.e` `math.tau` `math.inf` · `sqrt` `cbrt` `exp` `ln` `log10` `log2` `sin` `cos` `tan` `asin` `acos` `atan` (number → `Float`) · `pow(x, y)` `atan2(y, x)` `hypot(x, y)` · `is_nan(x) -> Bool` | — |
+| `std.random` | `int(min, max) -> Int` (both ends included) · `float() -> Float` in [0, 1) · `bool()` · `choice(List<T>) -> Option<T>` · `shuffle(List<T>) -> List<T>` · `seed(Int)` | — |
+| `std.time` | `now() -> Int` · `today() -> String` (`YYYY-MM-DD` in UTC) · `sleep(Duration)` · `format(Int) -> String` (ISO 8601) · `format_as(Int, pattern) -> String` (`YYYY` `MM` `DD` `HH` `mm` `ss`; anything else stays as it is) · `parse(String) -> Option<Int>` · `date(Int) -> { year, month, day, hour, minute, second, weekday }` (Monday = 1) · `make(year, month, day[, hour[, minute[, second]]]) -> Int` · `add_days(Int, n) -> Int` · `add_months(Int, n) -> Int` (January 31 + one month = the last day of February) · `days_between(a, b) -> Int` (calendar days from `a` to `b`) | — |
+| `std.os` | `args() -> List<String>` · `env(name) -> Option<String>` · `platform() -> String` (`windows`/`linux`/`macos`) · `exit(code)` | `io` (except `platform`) |
 
-- `random` عشوائية زائفة (xorshift) تصلح للألعاب والمحاكاة، **لا** لكلمات المرور والمفاتيح.
-- `time.parse` يقبل `YYYY-MM-DD` ثم اختياريًا `THH:MM[:SS[.fff]]` ومنطقة زمنية (`Z` أو `+03:00`)؛ بلا منطقة يُعدّ UTC. التاريخ غير الموجود (مثل 2001-02-29) يعطي `None`، و`time.make` بتاريخ غير صالح خطأ تنفيذي `R0006`.
-- معاملات البرنامج: `elomar run main.elo a b --flag` ثم `os.args()` تعطي `["a", "b", "--flag"]`. و`os.exit(code)` ينهي البرنامج فورًا برمز الخروج (0–255).
+- `random` is pseudo-random (xorshift). It is fit for games and simulations, **not** for passwords and keys.
+- `time.parse` accepts `YYYY-MM-DD`, then optionally `THH:MM[:SS[.fff]]` and a time zone (`Z` or `+03:00`). Without a zone it is taken as UTC. A date that does not exist (such as 2001-02-29) gives `None`, and `time.make` with an invalid date is runtime error `R0006`.
+- Program arguments: `elomar run main.elo a b --flag`, then `os.args()` gives `["a", "b", "--flag"]`. `os.exit(code)` ends the program at once with the exit code (0–255).
 
-## 4.11.5 التعابير النمطية والترميز والتشفير
+## 4.11.5 Regular Expressions, Encoding and Cryptography
 
 ```elomar
 use std.regex
@@ -878,33 +790,33 @@ use std.crypto
 fn main() {
     print(regex.find_all("[0-9]+", "order 12 and 7"))          // ["12", "7"]
     print(regex.replace(r"(\d+)", "order 12", "#$1"))            // order #12
-    print(encoding.base64_encode("مرحبا"), encoding.url_encode("a b"))
+    print(encoding.base64_encode("hello"), encoding.url_encode("a b"))
     print(crypto.sha256("abc"), crypto.uuid())
 }
 ```
 
-| الوحدة | الدوال |
+| Module | Functions |
 |---|---|
-| `std.regex` | `is_match(p, text) -> Bool` · `find(p, text) -> Option<String>` · `find_all(p, text) -> List<String>` · `captures(p, text) -> Option<List<String>>` (العنصر 0 المطابقة كلها ثم المجموعات) · `replace(p, text, with) -> String` (كل المطابقات، و`$1` للمجموعة) · `split(p, text) -> List<String>` |
-| `std.encoding` | `base64_encode` · `hex_encode` · `url_encode` (`String -> String`) · `base64_decode` · `hex_decode` · `url_decode` (`String -> Option<String>`؛ `None` إن لم يكن الإدخال صالحًا أو لم تكن النتيجة UTF-8) |
-| `std.crypto` | `sha256(text) -> String` (hex) · `hmac_sha256(key, message) -> String` (hex) · `uuid() -> String` (الإصدار 4) · `token(bytes) -> String` (hex، من 1 إلى 1024 بايت) · `hash_password(password) -> String` · `verify_password(password, stored) -> Bool` |
+| `std.regex` | `is_match(p, text) -> Bool` · `find(p, text) -> Option<String>` · `find_all(p, text) -> List<String>` · `captures(p, text) -> Option<List<String>>` (element 0 is the whole match, then the groups) · `replace(p, text, with) -> String` (all matches, and `$1` for a group) · `split(p, text) -> List<String>` |
+| `std.encoding` | `base64_encode` · `hex_encode` · `url_encode` (`String -> String`) · `base64_decode` · `hex_decode` · `url_decode` (`String -> Option<String>`; `None` if the input is not valid or the result is not UTF-8) |
+| `std.crypto` | `sha256(text) -> String` (hex) · `hmac_sha256(key, message) -> String` (hex) · `uuid() -> String` (version 4) · `token(bytes) -> String` (hex, from 1 to 1024 bytes) · `hash_password(password) -> String` · `verify_password(password, stored) -> Bool` |
 
-- صيغة التعابير النمطية هي صيغة مكتبة Rust `regex` (بلا رجوع للخلف backreferences، وزمن تنفيذ خطي مضمون). اكتب الأنماط نصوصًا خامًا: `r"\d{2,4}"`، لأن `{` في النص العادي يبدأ إدراجًا والشرطة المائلة تحتاج مضاعفة.
-- النمط المكتوب نصًا حرفيًا يُفحص وقت الترجمة (`E2023`)؛ والنمط المبني وقت التشغيل إن كان غير صالح فخطأ تنفيذي `R0006`.
-- `uuid` و`token` من مصدر عشوائي آمن يوفره النظام، فتصلح لمعرّفات الجلسات والمفاتيح، بخلاف `std.random`.
-- لا تخزّن كلمات المرور بـ `sha256` وحده، بل خزّن ما ترجعه `hash_password` (منذ 1.19): Argon2id بالإعدادات التي
-  توصي بها OWASP (‏19 MiB من الذاكرة، ومروران، ومسار واحد) وملح جديد من 16 بايت من المصدر الآمن في كل مرة، بصيغة
-  PHC النصية القياسية (`$argon2id$v=19$m=19456,t=2,p=1$...`). و`verify_password` تتحقق من كلمة مرور مقابل هذا النص
-  بالإعدادات المكتوبة فيه، والنص الذي ليس تجزئة صالحة يعطي `false`.
+- The regular expression syntax is that of the Rust `regex` library (no backreferences, and guaranteed linear run time). Write patterns as raw strings: `r"\d{2,4}"`, because `{` in a normal string starts interpolation and the backslash needs doubling.
+- A pattern written as a string literal is checked at compile time (`E2023`). A pattern built at run time, if invalid, is runtime error `R0006`.
+- `uuid` and `token` come from a secure random source provided by the system, so they are fit for session IDs and keys, unlike `std.random`.
+- Do not store passwords with `sha256` alone: store what `hash_password` gives (since 1.19). It is Argon2id with the
+  parameters OWASP recommends (19 MiB of memory, 2 passes, 1 lane) and a new 16-byte salt from the secure source each
+  time, in the standard PHC text form (`$argon2id$v=19$m=19456,t=2,p=1$...`). `verify_password` checks a password
+  against such a text, with the parameters written in it; a text that is not a valid hash gives `false`.
 
-## 4.11.6 خادم الويب: `std.server`
+## 4.11.6 Web Server: `std.server`
 
 ```elomar
 use std.server
 
 fn handle(req: HttpRequest) -> HttpResponse {
     return match req.path {
-        "/" => server.html(200, "<h1>مرحبًا</h1>")
+        "/" => server.html(200, "<h1>Hello</h1>")
         "/hello" => server.text(200, "Hello, {req.query.get_or("name", "guest")}!")
         "/api/time" => server.json(200, { ok: true })
         _ => server.text(404, "not found")
@@ -918,57 +830,61 @@ fn main() {
 
 ```toml
 [permissions]
-listen = ["127.0.0.1:8080"]     # منع افتراضي؛ "0.0.0.0:8080" للاستقبال من أجهزة أخرى
+listen = ["127.0.0.1:8080"]     # denied by default; "0.0.0.0:8080" to accept connections from other machines
 ```
 
-| الاسم | النوع |
+| Name | Type |
 |---|---|
 | `HttpRequest` | `{ method: String, path: String, query: Map<String, String>, headers: Map<String, String>, body: String }` |
 | `HttpResponse` | `{ status: Int, headers: Map<String, String>, body: String }` |
-| `server.serve(address, handler[, max_requests])` | `Result<Unit, HttpError>`؛ تأثير `net`. لا تعود إلا بعد `max_requests` طلبًا (إن أُعطي وكان أكبر من 0) |
-| `server.text(status, body)` · `server.html(status, body)` | `HttpResponse` بنوع المحتوى المناسب |
-| `server.json(status, value)` | `HttpResponse`؛ أي قيمة تُحوَّل إلى JSON كما في `json.stringify` |
-| `server.redirect(url)` | `HttpResponse` بالحالة 303 و`Location` |
-| `server.form(req)` | `Map<String, String>`: الجسم مقروءًا نموذجَ HTML ‏(`application/x-www-form-urlencoded`) |
-| `server.cookies(req)` | `Map<String, String>`: ملفات الارتباط في رأس `cookie`، وقيمها بعد فك ترميزها |
-| `server.with_cookie(reply, name, value[, life])` | `HttpResponse`: الرد `reply` مضافًا إليه ملف ارتباط؛ و`life` مدة `Duration` |
-| `server.static(req, folder)` | `Option<HttpResponse>`: الملف الذي يطلبه الطلب داخل `folder` (أثر `fs`) |
-| `server.escape(text)` | `String`: النص `text` بعد تحويل `&` و`<` و`>` و`"` و`'` إلى ما يقابلها في HTML |
-| `server.markdown(text)` | `String`: نص Markdown `text` بصيغة HTML آمنة |
-| `server.render(file, values)` | `String`: القالب في `file` مملوءًا من `values: Map<String, String>` (أثر `fs`) |
-| `server.match_path(pattern, path)` | `Option<Map<String, String>>`: متغيرات `path` (`:name`) إن كان على شكل `pattern` |
+| `server.serve(address, handler[, max_requests])` | `Result<Unit, HttpError>`; `net` effect. It returns only after `max_requests` requests (if given and greater than 0) |
+| `server.text(status, body)` · `server.html(status, body)` | `HttpResponse` with the matching content type |
+| `server.json(status, value)` | `HttpResponse`. Any value is converted to JSON as in `json.stringify` |
+| `server.redirect(url)` | `HttpResponse` with status 303 and `Location` |
+| `server.form(req)` | `Map<String, String>`: the body read as an HTML form (`application/x-www-form-urlencoded`) |
+| `server.cookies(req)` | `Map<String, String>`: the cookies in the request's `cookie` header, their values percent-decoded |
+| `server.with_cookie(reply, name, value[, life])` | `HttpResponse`: `reply` with a cookie added; `life` is a `Duration` |
+| `server.static(req, folder)` | `Option<HttpResponse>`: the file under `folder` that the request asks for (`fs` effect) |
+| `server.escape(text)` | `String`: `text` with `&`, `<`, `>`, `"` and `'` turned into HTML entities |
+| `server.markdown(text)` | `String`: the Markdown `text` as safe HTML |
+| `server.render(file, values)` | `String`: the template in `file` filled from `values: Map<String, String>` (`fs` effect) |
+| `server.match_path(pattern, path)` | `Option<Map<String, String>>`: the variables (`:name`) of `path` if it has the shape of `pattern` |
 
-- العنوان غير المذكور في `[permissions] listen` يعطي `HttpError.PolicyDenied` دون فتح أي منفذ، وفشل فتح المنفذ `HttpError.Network`.
-- الطلبات تُعالج **واحدًا تلو الآخر**، فلا يعمل المعالج مرتين في الوقت نفسه. كل اتصال يحمل طلبًا واحدًا (`Connection: close`).
-- `path` بعد فك ترميز URL، و`query` من `?a=1&b=2`، وأسماء `headers` بأحرف صغيرة. الجسم نص UTF-8 بحد أقصى 10 ميغابايت ويحتاج `Content-Length` (الإرسال المجزأ chunked يُرد بـ 411)، والرؤوس بحد أقصى 64 كيلوبايت، ومهلة القراءة 10 ثوانٍ.
-- خطأ تنفيذي داخل المعالج يُرد عليه بـ 500، ويُطبع الخطأ، ويستمر الخادم. رؤوس الاستجابة التي تحوي سطرًا جديدًا تُحذف (حماية من حقن الرؤوس)، و`Content-Length` يُحسب تلقائيًا.
-- طلب `HEAD` يُمرَّر للمعالج كما هو، ويُرسل الرد بلا جسم.
-- `with_cookie` (منذ 1.20) تضيف `Set-Cookie: name=value; Path=/; HttpOnly; SameSite=Lax`، وتُرمَّز القيمة
-  (percent-encoding) و`cookies` تفك ترميزها، والقيمة الفارغة تحذف ملف الارتباط (`Max-Age=0`). ومع `life` (منذ 1.28)
-  يحفظه المتصفح تلك المدة: `Max-Age` بالثواني الكاملة، فـ`720h` تعطي `Max-Age=2592000`. ويمكن إضافة أكثر من ملف
-  إلى الرد الواحد: تُحفظ أسطرًا في رأس `Set-Cookie`، ويُرسل كل سطر رأسًا مستقلًا. والاسم الذي ليس رمزًا صالحًا في HTTP
-  (فيه مسافة أو `=` أو `;` أو حروف غير لاتينية) خطأ تنفيذي `R0006`. وتُضاف `Secure` (منذ 1.23) إن جاء
-  الطلب عبر وكيل HTTPS، أي كان رأسه `X-Forwarded-Proto` هو `https`. مثال كامل: `examples/login`.
-- `static` (منذ 1.22) لا تجيب إلا `GET` و`HEAD`، وترجع `None` لغيرهما. ويؤخذ مسار الطلب داخل `folder`؛ والمسار الذي فيه
-  جزء يبدأ بـ`.` (`..` و`.env`) أو فيه `\` أو `:` يعطي `None`، وكذلك الملف غير الموجود، والمجلد يعطي `index.html` الذي فيه.
-  ويجب أن يكون `folder` داخل `filesystem_read` وإلا فهو خطأ تنفيذي `R0006`. والرد بالحالة 200، و`Content-Type` من امتداد
-  الملف، و`X-Content-Type-Options: nosniff` و`Cache-Control: no-cache`. والملف النصي (UTF-8) يكون `body` الرد؛ وأي ملف
-  آخر (صورة) يكون `body` فيه فارغًا ويرسل الخادم الملف نفسه بعد أن يفحص `filesystem_read` مرة أخرى.
-- `escape` (منذ 1.23) تجعل النص آمنًا محتوى لعنصر أو قيمة خاصية بين علامتي تنصيص. استعملها مع كل نص من الخارج (نموذج أو
-  مسار أو قاعدة بيانات) يدخل HTML.
-- `markdown` (منذ 1.29) تتبع CommonMark، مع الجداول و`~~المشطوب~~`. وHTML المكتوب في النص يُهرَّب ولا يُستعمل، والرابط أو
-  الصورة التي عنوانها ليس `http:` ولا `https:` ولا `mailto:` ولا نسبيًا (بلا مخطط) يصير عنوانها `#`، فلا يشغّل نص الزوار
-  سكربتًا. والناتج HTML، فضعه في القالب بـ `{{{name}}}`.
-- `render` (منذ 1.24) تقرأ `file`، ويجب أن يكون داخل `filesystem_read`، في كل استدعاء. وتُستبدل `{{name}}` بـ`values[name]`
-  مهرَّبة كما في `escape`، و`{{{name}}}` بالقيمة كما هي؛ والاسم حروف وأرقام و`_`، وتُسمح المسافات حوله. و`{{` التي لا
-  يتبعها اسم و`}}` تبقى كما هي. والاسم الغائب عن `values`، والملف خارج `filesystem_read`، والملف الذي تتعذر قراءته خطأ
-  تنفيذي `R0006`؛ والقيم التي لا يستعملها الملف تُترك.
-- `match_path` (منذ 1.25) تقسم `pattern` و`path` عند `/` وتتخطى الأجزاء الفارغة (فلا تهم `/` في الآخر). وترجع `None` ما
-  لم يكن لهما عدد الأجزاء نفسه؛ وجزء النمط `:name` يأخذ جزء المسار باسم `name`، وبقية الأجزاء يجب أن تتساوى. و`req.path`
-  مفكوك الترميز أصلًا.
-- لحفظ حالة بين الطلبات استخدم قاعدة بيانات (`std.db`) ومرّر الاتصال بدالة مجهولة: `server.serve(addr, |req| handle(conn, req))`. مثال كامل: `examples/web-api`.
+- An address not listed in `[permissions] listen` gives `HttpError.PolicyDenied` without opening any port. A failure to open the port is `HttpError.Network`.
+- Requests are handled **one after another**, so the handler never runs twice at the same time. Each connection carries one request (`Connection: close`).
+- `path` is URL-decoded, `query` comes from `?a=1&b=2`, and `headers` names are lowercase. The body is UTF-8 text of at most 10 MB and needs `Content-Length` (chunked sending gets a 411 response). Headers are at most 64 KB, and the read timeout is 10 seconds.
+- A runtime error inside the handler gets a 500 response, the error is printed, and the server keeps running. Response headers that contain a new line are removed (protection against header injection), and `Content-Length` is computed automatically.
+- A `HEAD` request is passed to the handler as is, and the response is sent without a body.
+- `with_cookie` (since 1.20) adds `Set-Cookie: name=value; Path=/; HttpOnly; SameSite=Lax`; the value is
+  percent-encoded (and `cookies` decodes it), and an empty value deletes the cookie (`Max-Age=0`). With `life` (since
+  1.28) the browser keeps it that long: `Max-Age` in whole seconds, so `720h` is `Max-Age=2592000`. Several cookies can
+  be added to one reply: they are kept as lines of its `Set-Cookie` header, and each line is sent as its own header. A
+  name that is not an HTTP token (a space, `=` or `;`, non-Latin letters) is runtime error `R0006`. `Secure` is added
+  (since 1.23) when the request came through an HTTPS proxy, that is, its `X-Forwarded-Proto` header is `https`. Full example:
+  `examples/login`.
+- `static` (since 1.22) answers only `GET` and `HEAD`; for others it gives `None`. The request path is taken under
+  `folder`; a path with a part that starts with `.` (`..`, `.env`) or holds `\` or `:` gives `None`, as does a file that does
+  not exist, and a folder gives its `index.html`. `folder` must be inside `filesystem_read`, or it is runtime error `R0006`.
+  The reply has status 200, a `Content-Type` from the file's extension, `X-Content-Type-Options: nosniff` and
+  `Cache-Control: no-cache`. A text file (UTF-8) is the reply's `body`; for any other file (an image) the `body` is empty and
+  the server sends the file itself, checking `filesystem_read` again.
+- `escape` (since 1.23) makes a text safe as an element's content or a quoted attribute value. Use it on every text
+  from outside (a form, the path, the database) that goes into HTML.
+- `markdown` (since 1.29) follows CommonMark, with tables and `~~strikethrough~~`. HTML written in the text is
+  escaped, not used, and a link or image whose address is not `http:`, `https:`, `mailto:` or relative (no scheme)
+  gets the address `#`, so text from visitors cannot run scripts. The result is HTML: put it in a template with
+  `{{{name}}}`.
+- `render` (since 1.24) reads `file`, which must be inside `filesystem_read`, on every call. `{{name}}` is replaced by
+  `values[name]` escaped as by `escape`, and `{{{name}}}` by the value as it is; a name is letters, digits and `_`, with
+  spaces allowed around it. A `{{` not followed by a name and `}}` stays as it is. A name missing from `values`, a file
+  outside `filesystem_read` and a file that cannot be read are runtime error `R0006`; values the file does not use are
+  ignored.
+- `match_path` (since 1.25) splits `pattern` and `path` at `/`, skipping empty parts (so a trailing `/` does not matter).
+  It gives `None` unless both have the same number of parts; a pattern part `:name` takes the path's part as `name`, and
+  every other part must be equal. `req.path` is already URL-decoded.
+- To keep state between requests, use a database (`std.db`) and pass the connection with a lambda: `server.serve(addr, |req| handle(conn, req))`. Full example: `examples/web-api`.
 
-## 4.11.7 تشغيل البرامج: `std.process`
+## 4.11.7 Running Programs: `std.process`
 
 ```elomar
 use std.process
@@ -983,25 +899,25 @@ fn main() {
 
 ```toml
 [permissions]
-commands = ["git"]     # منع افتراضي: البرامج المسموح بتشغيلها بالاسم
+commands = ["git"]     # denied by default: programs allowed to run, by name
 ```
 
-| الدالة | النوع |
+| Function | Type |
 |---|---|
-| `process.run(command, args[, timeout])` | `Result<{ status: Int, stdout: String, stderr: String }, ProcessError>`؛ تأثير `process` |
+| `process.run(command, args[, timeout])` | `Result<{ status: Int, stdout: String, stderr: String }, ProcessError>`; `process` effect |
 
-- يُشغَّل البرنامج **مباشرة بلا shell**، فكل عنصر في `args` يصل كما هو: `"; rm -rf /"` نص عادي وليس أمرًا.
-- المجلد الحالي هو مجلد المشروع، والمهلة الافتراضية 60 ثانية (ثم يُوقف البرنامج: `Timeout`). المخرجات بحد أقصى 16 ميغابايت لكل منهما.
-- رمز خروج غير الصفر **ليس** خطأً: هو `status` في النتيجة. أما `ProcessError` فهو `PolicyDenied` (الاسم غير موجود في `commands`) و`NotFound` و`Failed` و`Timeout`.
-- البرنامج المسموح يعمل بصلاحيات المستخدم كاملة، وأذونات Elomar للملفات والشبكة لا تنطبق داخله.
+- The program runs **directly, without a shell**, so every element of `args` arrives as is: `"; rm -rf /"` is plain text, not a command.
+- The current folder is the project folder, and the default timeout is 60 seconds (then the program is stopped: `Timeout`). Output is at most 16 MB for each stream.
+- A non-zero exit code is **not** an error: it is `status` in the result. `ProcessError` is `PolicyDenied` (the name is not in `commands`), `NotFound`, `Failed` and `Timeout`.
+- An allowed program runs with the user's full permissions, and Elomar's file and network permissions do not apply inside it.
 
-## 4.11.8 الجداول: `std.csv`
+## 4.11.8 Tables: `std.csv`
 
 ```elomar
 use std.csv
 
 fn main() {
-    match csv.parse_records("name,city\nLina,Amman\nعمر,\"إربد, الأردن\"\n") {
+    match csv.parse_records("name,city\nLina,Amman\nOmar,\"Irbid, Jordan\"\n") {
         Ok(rows) => {
             for row in rows {
                 print(row["name"], row["city"])
@@ -1013,23 +929,23 @@ fn main() {
 }
 ```
 
-| الدالة | النوع |
+| Function | Type |
 |---|---|
-| `csv.parse(text)` | `Result<List<List<String>>, String>`: كل الصفوف |
-| `csv.parse_records(text)` | `Result<List<Map<String, String>>, String>`: الصف الأول أسماء الأعمدة |
-| `csv.stringify(rows)` | `List<List<String>> -> String` (سطر لكل صف) |
+| `csv.parse(text)` | `Result<List<List<String>>, String>`: all rows |
+| `csv.parse_records(text)` | `Result<List<Map<String, String>>, String>`: the first row holds the column names |
+| `csv.stringify(rows)` | `List<List<String>> -> String` (one line per row) |
 
-- الصيغة RFC 4180: الحقل بين علامتي تنصيص يحمل الفواصل والأسطر، و`""` داخله علامة تنصيص. الأسطر تنتهي بـ `\n` أو `\r\n`، وتُحذف علامة BOM.
-- الأخطاء نص يذكر رقم السطر: حقل لم يُغلق، أو نص بعد علامة الإغلاق، أو صف عدد حقوله غير عدد الأعمدة في `parse_records`.
-- لا تأثير لها: لقراءة ملف استخدم `fs.read_text` ثم `csv.parse`.
+- The format is RFC 4180: a field in double quotes can hold commas and new lines, and `""` inside it is a quote mark. Lines end with `\n` or `\r\n`, and a BOM is removed.
+- Errors are text that names the line number: an unclosed field, text after the closing quote, or (in `parse_records`) a row whose field count differs from the column count.
+- It has no effect: to read a file, use `fs.read_text` and then `csv.parse`.
 
-## 4.12 الوحدات متعددة الملفات
+## 4.12 Multi-File Modules
 
 ```text
 school/
 ├── elomar.toml
 └── src/
-    ├── main.elo        ← البرنامج الرئيسي (يحتوي main)
+    ├── main.elo        ← the main program (contains main)
     ├── students.elo    ← use app.students
     └── grading.elo     ← use app.grading
 ```
@@ -1044,7 +960,7 @@ pub fn level(s: Student) -> grading.Level {
     return grading.level_for(average(s))
 }
 
-fn round1(x: Float) -> Float {      // خاصة: لا تُرى خارج هذا الملف
+fn round1(x: Float) -> Float {      // private: not visible outside this file
     return (x * 10).round() / 10
 }
 ```
@@ -1063,68 +979,68 @@ fn main() {
 }
 ```
 
-- `use app.a.b` يحمّل الملف `src/a/b.elo` من مجلد المشروع (مجلد `elomar.toml`، أو مجلد البرنامج إن لم يوجد)؛ وإن لم يوجد
-  مجلد `src/` يُبحث بجانب `elomar.toml`. الاسم المختصر هو آخر جزء (`b`).
-  ويجوز أن يكون اسم وحدة قياسية (`use app.csv` للملف `src/csv.elo`)؛ ولا يكون `E1002` إلا في ملف يستورد `std.csv` و`app.csv` معًا.
-- الوصول بالاسم المؤهَّل: `students.level(s)` و`students.Student` و`grading.Level.Excellent` (في التعابير والأنماط والأنواع).
-- أو باستيراد أسماء محددة: `use app.students.{Student, level}` ثم `level(s)` و`Student` مباشرة (ومنها الأنواع المعدودة: `use app.grading.{Level}` ثم `Level.Excellent`).
-  الاسم المستورد الذي يتعارض مع عنصر في الملف نفسه أو مع استيراد آخر `E1002`، وغير الموجود `E1008`، وغير `pub` `E1012`.
-- **الخصوصية افتراضية:** لا يُرى من ملف آخر إلا ما عُلّم بـ `pub` (`pub fn` و`pub type` و`pub enum` و`pub let`)؛ وإلا `E1012`
-  مع تلميح بمكان إضافة `pub`. العنصر غير الموجود `E1008` مع اقتراح أقرب اسم.
-- **الاستيرادات خاصة بكل ملف:** `use std.ai` أو `use app.x` في ملف لا تنطبق على ملف آخر.
-- داخل الوحدة تُستخدم عناصرها بأسمائها المختصرة (`average(s)`)؛ ويمكن للوحدات أن يستورد بعضها بعضًا، ولو بشكل دائري.
-- الدوال `pub` يجب أن تصرّح بتأثيراتها (`E3002`)، فلا يُفاجأ من يستخدم الوحدة باتصال شبكي أو كتابة ملف.
-- رسائل الأخطاء تشير إلى الملف الصحيح، مع سطر `:::` للمواضع في ملفات أخرى.
-- الوحدة غير الموجودة `E1011` مع المسار المتوقع.
-- ثوابت `let` في الوحدات تُقيَّم قبل ثوابت الملف الرئيسي.
+- `use app.a.b` loads the file `src/a/b.elo` from the project folder (the folder of `elomar.toml`, or the program's folder if there is none). If there is no
+  `src/` folder, it looks next to `elomar.toml`. The short name is the last part (`b`).
+  It may be the name of a standard module (`use app.csv` for `src/csv.elo`); only a file that imports both `std.csv` and `app.csv` is `E1002`.
+- Access by qualified name: `students.level(s)`, `students.Student` and `grading.Level.Excellent` (in expressions, patterns and types).
+- Or by importing specific names: `use app.students.{Student, level}`, then `level(s)` and `Student` directly (enums too: `use app.grading.{Level}`, then `Level.Excellent`).
+  An imported name that conflicts with an item in the same file or with another import is `E1002`, one that does not exist is `E1008`, and one that is not `pub` is `E1012`.
+- **Private by default:** from another file, only what is marked `pub` is visible (`pub fn`, `pub type`, `pub enum` and `pub let`). Otherwise `E1012`,
+  with a hint about where to add `pub`. An item that does not exist is `E1008`, with a suggestion of the closest name.
+- **Imports are per file:** `use std.ai` or `use app.x` in one file does not apply to another file.
+- Inside a module, its items are used by their short names (`average(s)`). Modules can import each other, even in a cycle.
+- `pub` functions must declare their effects (`E3002`), so a user of the module is not surprised by a network connection or a file write.
+- Error messages point to the correct file, with a `:::` line for locations in other files.
+- A module that does not exist is `E1011`, with the expected path.
+- `let` constants in modules are evaluated before the constants of the main file.
 
-### 4.12.1 الحزم (الاعتماديات)
+### 4.12.1 Packages (Dependencies)
 
 ```toml
 # elomar.toml
 [dependencies]
-geometry = { path = "vendor/geometry" }                              # مجلد محلي
-textkit = { git = "https://github.com/user/textkit", tag = "v1.0" }  # أو branch / rev
+geometry = { path = "vendor/geometry" }                              # local folder
+textkit = { git = "https://github.com/user/textkit", tag = "v1.0" }  # or branch / rev
 ```
 
 ```elomar
-use geometry.shapes               // src/shapes.elo في الحزمة geometry
+use geometry.shapes               // src/shapes.elo in the geometry package
 use geometry.shapes.{Rect, area}
 ```
 
-- الحزمة مجلد فيه `elomar.toml` ووحداته في `src/` (أو بجوار `elomar.toml`). تُستخدم بـ `use <package>.<module>` بقواعد `pub` نفسها، وداخل الحزمة يعني `use app.x` وحدتها هي `x`.
-- اعتماديات الحزم تُحل أيضًا، والاسم الواحد يجب أن يشير دائمًا إلى المصدر نفسه. اسم الحزمة حروف لاتينية صغيرة وأرقام و`_`، وليس `app` ولا `std`.
-- حزم git تُنزَّل بالأمر `git` إلى `~/.elomar/git` (أو `$ELOMAR_HOME/git`)، ويثبّت `elomar.lock` الـ commit الدقيق لكل منها حتى `elomar update`. الفحص في المحرر لا يتصل بالشبكة؛ أما `elomar run` و`elomar test` فينزّلان الناقص.
-- الأوامر: `elomar add <name> --path <folder>` أو `--git <url> [--tag|--branch|--rev]`، و`elomar remove <name>`، و`elomar update`.
-- خطأ في الاعتماديات (مجلد غير موجود، تعارض مصادر، حزمة لم تُنزَّل) `E1015`؛ ووحدة غير موجودة في حزمة `E1011`.
+- A package is a folder with an `elomar.toml` and its modules in `src/` (or next to `elomar.toml`). It is used with `use <package>.<module>` under the same `pub` rules. Inside the package, `use app.x` means its own module `x`.
+- Dependencies of packages are resolved too, and one name must always point to the same source. A package name is lowercase Latin letters, digits and `_`, and is not `app` or `std`.
+- git packages are downloaded with the `git` command into `~/.elomar/git` (or `$ELOMAR_HOME/git`), and `elomar.lock` pins the exact commit of each one until `elomar update`. The check in the editor does not connect to the network. `elomar run` and `elomar test` download what is missing.
+- Commands: `elomar add <name> --path <folder>` or `--git <url> [--tag|--branch|--rev]`, `elomar remove <name>`, and `elomar update`.
+- An error in the dependencies (a folder that does not exist, conflicting sources, a package that was not downloaded) is `E1015`. A module that does not exist in a package is `E1011`.
 
-#### سجل الحزم (Registry)
+#### Package Registry
 
 ```toml
-# elomar.toml للتطبيق
-[registry]                       # اختياري: الافتراضي السجل العام https://github.com/abobasel86/elomar-registry
-index = "../my-registry"         # مستودع git أو مجلد محلي (أو متغير البيئة ELOMAR_REGISTRY)
+# elomar.toml of the application
+[registry]                       # optional: the default is the public registry https://github.com/abobasel86/elomar-registry
+index = "../my-registry"         # a git repository or a local folder (or the ELOMAR_REGISTRY environment variable)
 
 [dependencies]
-strings = "1.2"                 # أحدث إصدار يحقق ^1.2 من السجل
+strings = "1.2"                 # the newest version that satisfies ^1.2 from the registry
 other = { version = ">=1, <3" }
 ```
 
-- السجل **فهرس** وليس خادمًا: مستودع git (أو مجلد) فيه ملف لكل حزمة `packages/<name>.toml` يذكر `description` و`git` وقائمة `[[versions]]`، لكل إصدار `version` و`commit` كامل (40 خانة)، فلا تتغير شيفرة إصدار بعد نشره. `yanked = true` يخفي إصدارًا عن الحلول الجديدة دون كسر ملفات القفل الموجودة.
-- متطلبات الإصدار بصيغة Cargo/semver: `"1.2"` تعني `^1.2`، و`"=1.0.0"`، و`">=1, <3"`. يُختار أحدث إصدار مطابق غير مسحوب، ويُسجَّل الإصدار والـ commit في `elomar.lock`؛ ولا يُعاد الحل إلا إذا لم يعد القفل يحقق المتطلب أو عند `elomar update`.
-- لكل حزمة إصدار واحد في المشروع: إن طلبت حزمتان إصدارين غير متوافقين فهو خطأ `E1015` يذكر من طلب ماذا.
-- الأوامر: `elomar add strings` (يكتب `"^<أحدث إصدار>"`) أو `elomar add strings@1.2`، و`elomar search [text]`.
-- النشر: في مجلد الحزمة (مستودع git نظيف، و`version` تحت `[package]`) شغّل `elomar publish --index <نسخة محلية من مستودع السجل> [--git <URL>]`؛ يضيف الإصدار إلى ملف الحزمة في الفهرس، ثم تعمل commit وpush للفهرس (أو pull request). لا يرسل الأمر شيئًا إلى الشبكة بنفسه، ويحذّر إن لم يكن الـ commit مدفوعًا إلى فرع بعيد.
+- The registry is an **index**, not a server: a git repository (or folder) with one file per package, `packages/<name>.toml`, which lists `description`, `git` and a list of `[[versions]]`. Each version has `version` and a full `commit` (40 characters), so the code of a version cannot change after it is published. `yanked = true` hides a version from new resolutions without breaking existing lock files.
+- Version requirements use Cargo/semver syntax: `"1.2"` means `^1.2`, plus `"=1.0.0"` and `">=1, <3"`. The newest matching version that is not yanked is chosen, and the version and commit are recorded in `elomar.lock`. Resolution runs again only if the lock no longer satisfies the requirement, or on `elomar update`.
+- Each package has one version in the project: if two packages require incompatible versions, it is error `E1015`, which names who required what.
+- Commands: `elomar add strings` (writes `"^<newest version>"`) or `elomar add strings@1.2`, and `elomar search [text]`.
+- Publishing: in the package folder (a clean git repository, with `version` under `[package]`), run `elomar publish --index <local copy of the registry repository> [--git <URL>]`. It adds the version to the package file in the index. Then you commit and push the index (or open a pull request). The command sends nothing to the network itself, and it warns if the commit has not been pushed to a remote branch.
 
-## 4.13 المشاريع والاختبارات
+## 4.13 Projects and Tests
 
-`elomar new myapp` ينشئ مشروعًا يعمل وتنجح اختباراته:
+`elomar new myapp` creates a project that runs and whose tests pass:
 
 ```text
 myapp/
-├── elomar.toml               ← [package] و[permissions] (كلها مغلقة افتراضيًا)
+├── elomar.toml               ← [package] and [permissions] (all closed by default)
 ├── src/main.elo              ← elomar run src/main.elo
-├── src/greeting.elo          ← وحدة: use app.greeting
+├── src/greeting.elo          ← module: use app.greeting
 └── tests/greeting_test.elo   ← elomar test
 ```
 
@@ -1137,34 +1053,34 @@ fn test_greets_by_name() {
 }
 ```
 
-- **الاكتشاف:** كل ملف `.elo` داخل `tests/` (ومجلداته الفرعية) ملف اختبار؛ وكل دالة فيه اسمها يبدأ بـ `test_` (أو `اختبار_`، منذ 1.20) وبلا معاملات اختبار.
-- **النجاح والفشل:** يفشل الاختبار إن وقع خطأ تنفيذ (مثل فشل `assert` أو `assert_eq`) أو أرجع `Err(...)`؛ ويجوز أن يكون `async`.
-- **العزل:** كل اختبار يعمل في مفسّر جديد بميزانية AI جديدة، ولا تُعرض مخرجاته إلا إن فشل.
-- **الوصول للكود:** ملفات الاختبار تستخدم عناصر المشروع المعلّمة بـ `pub` عبر `use app.<module>`، وتنطبق عليها صلاحيات `elomar.toml` ونماذجه.
-- `elomar test [PATH] [--filter TEXT]`: المسار مجلد المشروع (الافتراضي المجلد الحالي) أو ملف اختبار واحد؛ ورمز الخروج 1 عند أي فشل.
-- `elomar new` لا يكتب فوق مجلد موجود غير فارغ.
-- `elomar new NAME --ai PROVIDER` (منذ 1.11)، مع `mock` أو `ollama` أو `openai` أو `anthropic`: مشروع يستدعي فيه `src/tickets.elo`
-  `ai.infer<Ticket>`، وتبحث `main` فيه أيضًا بـ`ai.search` (إلا مع `anthropic` الذي لا يصنع تضمينات)، و`elomar.toml` فيه مضبوط
-  لذلك المزود (النماذج و`[ai.cache]` و`max_calls_per_run` و`network_hosts`). وتنجح اختباراته دون إنترنت.
-- `elomar new NAME --web` (منذ 1.21): موقع بحسابات مكتوب بالعربية: موقع `examples/login` واختباراته، و`main` تحفظ
-  الحسابات في `data/site.db`، و`elomar.toml` لا يسمح إلا بـ`listen = ["127.0.0.1:8080"]` و`filesystem_write = ["data"]`.
-  وتنجح اختباراته الستة دون شبكة. ولا يجتمع `--web` و`--ai`.
-- `elomar doctor` (منذ 1.11) يفحص إعداد الذكاء الاصطناعي في المشروع ويقول ما يجب إصلاحه: صحة `elomar.toml`؛ ولكل نموذج: وجود
-  متغير بيئة المفتاح (ولا يلزم لخادم على `localhost`)، ووجود مضيفه في `network_hosts`، واستجابة خادمه، ووجود معرّف النموذج بين ما
-  يعرضه `GET .../models` (وهو مجاني). لا تُطبع المفاتيح أبدًا، ولا يُسأل إلا المضيفات المسموحة. ورمز الخروج 1 إن وُجدت مشكلة. ومنذ
-  1.12 يفحص أيضًا الحزم (منزّلة ومثبّتة)، وPython (حين `python = true`)، وأوامر خوادم MCP و`[permissions] commands`، ومجلدات
-  `filesystem_read` و`filesystem_write`.
-- `elomar upgrade` (منذ 1.12) يسأل GitHub عن أحدث إصدار، وإن كان أحدث شغّل المثبّت الرسمي (`install.ps1` أو `install.sh`، ويتحقق
-  من التنزيل بـ`SHA256SUMS.txt`) في مجلد `elomar` الذي يعمل. `--check` يخبر فقط إن كان هناك أحدث، و`--force` يعيد التثبيت.
-  و`elomar` المثبّت بـ`cargo install` يُطلب منه التحديث بالطريقة نفسها.
-- `elomar build FILE [-o OUT]` يفحص البرنامج ثم يكتب ملفًا تنفيذيًا واحدًا: نسخة من `elomar` نفسه وبآخرها ملفات البرنامج
-  (الملف الرئيسي ووحداته ووحدات حزمه) و`elomar.toml`. عند تشغيله ينفّذ البرنامج مباشرة، وكل المعاملات تصل إلى `os.args()`،
-  ولا يحتاج تثبيت Elomar-Lang. البرنامج الذي فيه أخطاء لا يُبنى (رمز الخروج 1). الملف للنظام الذي بُني عليه فقط.
-  في البرنامج المبني تبدأ المسارات النسبية وقوائم `[permissions]` من **مجلد التشغيل الحالي**، لا من مجلد المشروع،
-  وما يقرؤه البرنامج وقت التشغيل (ملفات البيانات، سكربتات Python، خوادم MCP) لا يُضمَّن فيه.
-- `elomar fmt [PATHS] [--check]` ينسّق الملفات بأسلوب واحد: 4 مسافات لكل مستوى، ومسافات حول العوامل الثنائية، و`f(x, y)` و`{ a: 1 }` و`0..10` و`!{ai, net}`، وحذف `;` في نهاية السطر، ودمج الأسطر الفارغة المتتالية. يحتفظ بالتعليقات وبفواصل الأسطر التي كتبها المؤلف، ويتحقق أن الناتج يُنتج الرموز نفسها قبل الكتابة.
+- **Discovery:** every `.elo` file inside `tests/` (and its subfolders) is a test file. Every function in it whose name starts with `test_` and that has no parameters is a test.
+- **Pass and fail:** a test fails if a runtime error occurs (such as a failed `assert` or `assert_eq`) or if it returns `Err(...)`. It may be `async`.
+- **Isolation:** each test runs in a new interpreter with a new AI budget, and its output is shown only if it fails.
+- **Access to the code:** test files use the project items marked `pub` through `use app.<module>`. The permissions and models of `elomar.toml` apply to them.
+- `elomar test [PATH] [--filter TEXT]`: the path is the project folder (default: the current folder) or a single test file. The exit code is 1 on any failure.
+- `elomar new` does not write over an existing folder that is not empty.
+- `elomar new NAME --ai PROVIDER` (since 1.11), with `mock`, `ollama`, `openai` or `anthropic`: a project whose `src/tickets.elo` calls
+  `ai.infer<Ticket>` and whose `main` also searches with `ai.search` (except for `anthropic`, which makes no embeddings), with
+  `elomar.toml` set for that provider (models, `[ai.cache]`, `max_calls_per_run`, `network_hosts`). Its tests pass offline.
+- `elomar new NAME --web` (since 1.21): a website with accounts: the site and tests of `examples/login`,
+  a `main` that keeps the accounts in `data/site.db`, and an `elomar.toml` that allows only `listen = ["127.0.0.1:8080"]` and
+  `filesystem_write = ["data"]`. Its 6 tests pass without a network. `--web` and `--ai` cannot be used together.
+- `elomar doctor` (since 1.11) checks the project's AI setup and says what to fix: `elomar.toml` is valid; for each model, the key's
+  environment variable is set (not needed for a server on `localhost`), its host is in `network_hosts`, its server answers, and the
+  model id is among those listed by `GET .../models` (which costs nothing). Keys are never printed, and only allowed hosts are asked.
+  The exit code is 1 if there is a problem. Since 1.12 it also checks packages (downloaded and locked), Python (when `python = true`),
+  the commands of MCP servers and of `[permissions] commands`, and the folders of `filesystem_read` and `filesystem_write`.
+- `elomar upgrade` (since 1.12) asks GitHub for the latest release and, when it is newer, runs the official installer (`install.ps1` or
+  `install.sh`, which checks the download against `SHA256SUMS.txt`) into the folder of the running `elomar`. `--check` only says whether a
+  newer version exists; `--force` reinstalls. An `elomar` installed with `cargo install` is told to upgrade the same way.
+- `elomar build FILE [-o OUT]` checks the program, then writes a single executable file: a copy of `elomar` itself with the program files at its end
+  (the main file, its modules and the modules of its packages) and `elomar.toml`. When run, it runs the program directly, all arguments reach `os.args()`,
+  and it does not need Elomar-Lang to be installed. A program with errors is not built (exit code 1). The file is only for the system it was built on.
+  In a built program, relative paths and the `[permissions]` lists start from the **current working folder**, not from the project folder,
+  and what the program reads at run time (data files, Python scripts, MCP servers) is not included in it.
+- `elomar fmt [PATHS] [--check]` formats files in one style: 4 spaces per level, spaces around binary operators, `f(x, y)`, `{ a: 1 }`, `0..10` and `!{ai, net}`, removal of `;` at the end of a line, and merging of consecutive blank lines. It keeps comments and the line breaks the author wrote, and it checks that the output produces the same tokens before writing.
 
-## 4.14 الدوال العامة (Generics)
+## 4.14 Generic Functions (Generics)
 
 ```elomar
 fn first<T>(xs: List<T>) -> Option<T> {
@@ -1174,15 +1090,15 @@ fn first<T>(xs: List<T>) -> Option<T> {
     return Some(xs[0])
 }
 
-let n: Option<Int> = first([1, 2])        // T = Int، يُستنتج من المعاملات
-let s = first<String>([])                 // أو يُكتب صراحة
+let n: Option<Int> = first([1, 2])        // T = Int, inferred from the arguments
+let s = first<String>([])                 // or written explicitly
 ```
 
-- معاملات النوع تُكتب بعد اسم الدالة، وتُستنتج عند كل استدعاء من المعاملات أو من النوع المتوقع، أو تُعطى صراحة `f<Int>(...)`.
-- داخل الدالة يكون `T` نوعًا مجهولًا: يُمرَّر ويُخزَّن ويُقارن بـ `==` ويُطبع، لكن لا تُطبَّق عليه عمليات حسابية ولا `<` (`E2005`)، ولا يُعامل كنوع محدد (`E2001`).
-- عدد معاملات النوع الصريحة الخاطئ `E2002`؛ ومعاملات نوع لدالة غير عامة `E0103`.
+- Type parameters are written after the function name. At each call they are inferred from the arguments or from the expected type, or given explicitly as `f<Int>(...)`.
+- Inside the function, `T` is an unknown type: it can be passed, stored, compared with `==` and printed, but arithmetic and `<` cannot be applied to it (`E2005`), and it cannot be treated as a specific type (`E2001`).
+- A wrong number of explicit type arguments is `E2002`. Type arguments for a non-generic function are `E0103`.
 
-### الأنواع والأنواع المعدودة العامة
+### Generic Types and Enums
 
 ```elomar
 type Pair<A, B> = { left: A, right: B }
@@ -1197,14 +1113,14 @@ fn swap<A, B>(p: Pair<A, B>) -> Pair<B, A> {
 }
 
 let t: Tree<Int> = Tree.Leaf
-let names = Tree.Node(Tree.Leaf, "Lina", Tree.Leaf)   // Tree<String> يُستنتج
+let names = Tree.Node(Tree.Leaf, "Lina", Tree.Leaf)   // Tree<String> is inferred
 ```
 
-- `Pair<Int, String>` يعني السجل بعد التعويض، فالسجلات تبقى بنيوية.
-- الأنواع المعدودة العامة اسمية: `Tree<Int>` و`Tree<String>` نوعان مختلفان، ونوع الحالة يُستنتج من قيمها أو من السياق، ونوع القيم في الأنماط يتبع نوع ما يُطابَق.
-- عند الاستخدام يجب ذكر كل معاملات النوع (`Tree` وحده `E1006`). المعامل المكرر `E1002`.
+- `Pair<Int, String>` means the record after substitution, so records stay structural.
+- Generic enums are nominal: `Tree<Int>` and `Tree<String>` are two different types. The type of a variant is inferred from its values or from the context, and the type of the values in patterns follows the type of what is matched.
+- At use, all type parameters must be given (`Tree` alone is `E1006`). A duplicate parameter is `E1002`.
 
-## 4.15 الدوال المجهولة والدوال كقيم
+## 4.15 Lambdas and Functions as Values
 
 ```elomar
 fn double(x: Int) -> Int {
@@ -1212,12 +1128,12 @@ fn double(x: Int) -> Int {
 }
 
 fn adder(n: Int) -> fn(Int) -> Int {
-    return |x| x + n                       // تحتفظ بنسخة من n
+    return |x| x + n                       // keeps a copy of n
 }
 
 let xs = [3, 1, 2]
 xs.map(|x| x * 10)                         // [30, 10, 20]
-xs.map(double)                             // الدالة المسماة قيمة أيضًا
+xs.map(double)                             // a named function is a value too
 xs.fold(0, |sum, x| sum + x)               // 6
 let add5 = adder(5)
 print(add5(1))                             // 6
@@ -1226,17 +1142,17 @@ let f = |a: Int, b: Int| {
 }
 ```
 
-- النوع `fn(Int, String) -> Bool` (و`fn()` تعني إرجاع `Unit`). أنواع المعاملات تُكتب، أو تُستنتج من السياق (`xs.map(|x| ...)`) أو من الجسم.
-- الجسم تعبير أو كتلة؛ داخل الكتلة يُرجع `return` من الدالة المجهولة نفسها، و`?` كذلك.
-- **الالتقاط بالقيمة:** تأخذ الدالة المجهولة نسخة من المتغيرات المرئية عند إنشائها؛ تغيير المتغير لاحقًا لا يؤثر فيها، وتعديل متغير ملتقط داخلها `E1013` (أرجع القيمة الجديدة أو استخدم `fold`).
-- **التأثيرات:** تأثيرات جسم الدالة المجهولة (أو الدالة المسماة المستخدمة كقيمة) تُحسب على الدالة التي تُنشئها، كأن الجسم نُفّذ هناك؛ واستدعاء قيمة دالة لا يضيف تأثيرًا.
-- دوال القوائم: `map` و`filter` و`any` و`all` و`find` و`count` و`fold(init, f)` و`sort_by(f)` (المفتاح `Int` أو `Float` أو `String`، والترتيب مستقر).
-- الدوال المدمجة قيم أيضًا (منذ 1.9): `xs.map(to_string)` و`xs.fold(0, max)` و`let say = print`. تصير الدالة المدمجة الدالة
-  المجهولة `|a, ...| print(a, ...)` بعدد معاملات نوع الدالة المتوقع، أو بعددها المعتاد (اثنان لـ`min` و`max` و`assert_eq`، وواحد
-  للباقي). أما `all` و`timeout` فتعملان على المستقبلات وتبقيان استدعاءً فقط (`E0103`). ومساواة الدوال `==` بالهوية لا بالسلوك.
-- استدعاء قيمة ليست دالة `E2004`، وعدد معاملات خاطئ `E2002`.
+- The type is `fn(Int, String) -> Bool` (and `fn()` means it returns `Unit`). Parameter types are written, or inferred from the context (`xs.map(|x| ...)`) or from the body.
+- The body is an expression or a block. Inside a block, `return` returns from the lambda itself, and so does `?`.
+- **Capture by value:** a lambda takes a copy of the variables visible when it is created. Changing the variable later does not affect it, and modifying a captured variable inside it is `E1013` (return the new value or use `fold`).
+- **Effects:** the effects of a lambda body (or of a named function used as a value) are counted on the function that creates it, as if the body ran there. Calling a function value adds no effect.
+- List functions: `map`, `filter`, `any`, `all`, `find`, `count`, `fold(init, f)` and `sort_by(f)` (the key is `Int`, `Float` or `String`, and the sort is stable).
+- Built-in functions are values too (since 1.9): `xs.map(to_string)`, `xs.fold(0, max)`, `let say = print`. A built-in becomes the closure
+  `|a, ...| print(a, ...)` with as many parameters as the expected function type has, or its usual number (two for `min`, `max` and
+  `assert_eq`, one for the rest). `all` and `timeout` work on futures and stay calls only (`E0103`). Function equality `==` is by identity, not by behavior.
+- Calling a value that is not a function is `E2004`, and a wrong number of arguments is `E2002`.
 
-## 4.16 الواجهات `trait` والدوال التابعة `impl`
+## 4.16 Traits (`trait`) and Methods (`impl`)
 
 ```elomar
 trait Describe {
@@ -1257,13 +1173,13 @@ impl Describe for Int {
     }
 }
 
-impl Student {                         // دوال تابعة بلا واجهة
+impl Student {                         // methods without a trait
     fn passed(self) -> Bool {
         return self.grade >= 60
     }
 }
 
-fn report<T: Describe>(items: List<T>) {   // أي نوع ينفذ Describe
+fn report<T: Describe>(items: List<T>) {   // any type that implements Describe
     for x in items {
         print(x.describe())
     }
@@ -1274,194 +1190,194 @@ print(s.describe(), s.passed())
 report([1, 2])
 ```
 
-- الواجهة تذكر تواقيع الدوال؛ أول معامل `self`، و`Self` يعني النوع المنفِّذ (`fn scaled(self, k: Float) -> Self`). ويمكن أن يكون للدالة **جسم افتراضي** يستخدمه كل `impl` لا يعرّفها، مثل `fn greet(self) -> String { return "Hello, {self.name()}" }`.
-- `impl Trait for Type` يجب أن ينفذ كل دوال الواجهة التي بلا جسم افتراضي بالتوقيع نفسه: الناقصة `E1014`، والمختلفة `E2001`، والزائدة `E1008` (ضعها في `impl Type` مستقلة).
-- التنفيذ متاح لأي نوع: السجلات والأنواع المعدودة والأنواع الأساسية مثل `Int` و`List<Int>`. السجلات بنيوية، فـ `impl` على `Student` تنطبق على كل سجل بالحقول نفسها.
-- القيد `<T: A + B>` يسمح باستدعاء دوال `A` و`B` على قيم `T`، وكل استدعاء للدالة العامة يجب أن يعطي نوعًا ينفذها (`E2019`)؛ وإن تعذر معرفة النوع `E2020`.
-- التنفيذ المكرر لواجهة على النوع نفسه، أو دالتان تابعتان بالاسم نفسه للنوع نفسه، `E1002`.
-- الدوال التابعة متاحة حيثما كان النوع متاحًا، ولها تأثيرات كأي دالة؛ وتأثيرات التنفيذ المستخدم عبر قيد تُحسب على من يستدعي الدالة العامة.
-- `impl` لنوع عام: `impl<T> Stack<T> { fn push(self, x: T) -> Stack<T> { ... } }` و`impl<T> Describe for Box<T>`؛ و`T` يأخذ نوع القيمة عند كل استدعاء.
-- `impl<T: A>` (منذ 1.7): قيد على معامل نوع الـ`impl`، يصير قيدًا على كل دوالها، فتستطيع استدعاء دوال `A` على قيم `T`.
-  ويُمرَّر الـ`impl` حيث تُطلب واجهته (`fn show<X: Describe>`) ومعه تنفيذات `T`، متداخلًا أيضًا (`Box<Box<Int>>`). إن لم
-  ينفذ `T` الواجهة `A` فالخطأ `E2019`.
-- الدالة ذات القيود قيمة أيضًا (منذ 1.8): `xs.map(show)` و`let f = show` و`apply(show, 3)`. تُعرف تنفيذات الواجهات حين
-  يُعرف النوع في الدالة نفسها؛ وإن لم يُعرف (`let f = show` دون استخدام) فالخطأ `E2020`، فاذكر النوع: `let f: fn(Int) -> String = show`.
+- A trait lists function signatures. The first parameter is `self`, and `Self` means the implementing type (`fn scaled(self, k: Float) -> Self`). A function can have a **default body** that every `impl` that does not define it uses, such as `fn greet(self) -> String { return "Hello, {self.name()}" }`.
+- `impl Trait for Type` must implement every trait function that has no default body, with the same signature: a missing one is `E1014`, a different one is `E2001`, and an extra one is `E1008` (put it in a separate `impl Type`).
+- Any type can have an implementation: records, enums and basic types such as `Int` and `List<Int>`. Records are structural, so an `impl` on `Student` applies to every record with the same fields.
+- The bound `<T: A + B>` allows calling the functions of `A` and `B` on values of `T`. Every call to the generic function must give a type that implements them (`E2019`). If the type cannot be determined, `E2020`.
+- Implementing a trait twice on the same type, or two methods with the same name on the same type, is `E1002`.
+- Methods are available wherever the type is available, and have effects like any function. The effects of an implementation used through a bound are counted on the caller of the generic function.
+- `impl` for a generic type: `impl<T> Stack<T> { fn push(self, x: T) -> Stack<T> { ... } }` and `impl<T> Describe for Box<T>`. `T` takes the type of the value at each call.
+- `impl<T: A>` (since 1.7): a bound on the impl's type parameter becomes a bound on each of its methods, which may then call the methods of `A`
+  on values of `T`. The impl can be passed where its trait is needed (`fn show<X: Describe>`), with the implementations for `T`, nested too
+  (`Box<Box<Int>>`). If `T` does not implement `A`, the error is `E2019`.
+- A function with bounds is a value too (since 1.8): `xs.map(show)`, `let f = show` and `apply(show, 3)`. The trait implementations are
+  found once the type is known in the same function; if it never is (`let f = show` unused), the error is `E2020`: give the type,
+  `let f: fn(Int) -> String = show`.
 
-## 5. التأثيرات (Effects)
+## 5. Effects
 
-التأثيرات المعروفة: `io` `fs` `net` `ai` `db` `py` `mcp` `process`. ولكلٍّ مصدره: `io` (`print` و`input` و`std.os`)
-و`ai` (`ai.infer` و`ai.run` و`agent.run`) و`net` (`std.http` و`std.server` والنماذج السحابية، انظر 4.6.2) و`fs` (`std.fs`، انظر 4.10)
-و`db` (`std.db`) و`py` (`std.py`) و`mcp` (`std.mcp`) و`process` (`std.process`).
+Known effects: `io` `fs` `net` `ai` `db` `py` `mcp` `process`. Their sources: `io` (`print`, `input`
+and `std.os`), `ai` (`ai.infer`, `ai.run` and `agent.run`), `net` (`std.http`, `std.server` and cloud models, see 4.6.2), `fs`
+(`std.fs`, see 4.10), `db` (`std.db`), `py` (`std.py`), `mcp` (`std.mcp`) and `process` (`std.process`).
 
-| القاعدة | الرمز |
+| Rule | Code |
 |---|---|
-| الدالة الخاصة بلا تصريح: تُستنتج تأثيراتها من جسمها ومن تستدعيه (نقطة ثابتة تشمل الاستدعاء الذاتي) | — |
-| الدالة `pub` التي لها تأثيرات يجب أن تصرّح بها | `E3002` |
-| أي دالة صرّحت بـ `!{...}` يجب أن يشمل تصريحها كل تأثيراتها الفعلية | `E3001` |
-| اسم تأثير غير معروف | `E3003` |
-| قيمة ثابت الملف يجب أن تكون بلا تأثيرات | `E3004` |
-| `main` لا تحتاج تصريحًا | — |
+| A private function without a declaration: its effects are inferred from its body and from what it calls (a fixed point that includes self-calls) | — |
+| A `pub` function that has effects must declare them | `E3002` |
+| Any function that declares `!{...}` must include all its actual effects in the declaration | `E3001` |
+| Unknown effect name | `E3003` |
+| The value of a file constant must have no effects | `E3004` |
+| `main` needs no declaration | — |
 
 ---
 
-## 6. التنفيذ
+## 6. Execution
 
-- يبدأ البرنامج بتقييم ثوابت الملف بالترتيب ثم استدعاء `main()`، التي لا تأخذ معاملات ولا تُرجع قيمة (`E2011`).
-- عمق الاستدعاء الأقصى 3000؛ بعده `R0005`.
-- `print(a, b, ...)` يطبع القيم مفصولة بمسافة ثم سطرًا جديدًا. النصوص تُطبع بلا علامات تنصيص في المستوى الأعلى وبها داخل القوائم والسجلات.
+- The program starts by evaluating the file constants in order, then calls `main()`, which takes no parameters and returns no value (`E2011`).
+- The maximum call depth is 3000. Beyond it, `R0005`.
+- `print(a, b, ...)` prints the values separated by a space, then a new line. Strings print without quote marks at the top level, and with them inside lists and records.
 
 ---
 
-## 7. الـ Prelude
+## 7. The Prelude
 
-### 7.1 الدوال
+### 7.1 Functions
 
-| الدالة | النوع | تأثير |
+| Function | Type | Effect |
 |---|---|---|
-| `print(x, ...)` | أي عدد من القيم → `Unit` | `io` |
-| `input()` / `input(prompt)` | `String` → `String` (سطر بلا نهايته؛ نص فارغ عند نهاية الإدخال) | `io` |
+| `print(x, ...)` | any number of values → `Unit` | `io` |
+| `input()` / `input(prompt)` | `String` → `String` (a line without its line end; empty string at end of input) | `io` |
 | `to_float(n)` | `Int\|Float` → `Float` | |
-| `to_int(x)` | `Int\|Float` → `Int` (يحذف الكسر؛ `R0007` لـ NaN/∞) | |
-| `to_string(x)` | أي قيمة → `String` | |
+| `to_int(x)` | `Int\|Float` → `Int` (drops the fraction; `R0007` for NaN/∞) | |
+| `to_string(x)` | any value → `String` | |
 | `parse_int(s)` / `parse_float(s)` | `String` → `Option<Int>` / `Option<Float>` | |
 | `assert(cond)` / `assert(cond, msg)` | `Bool`, `String` → `Unit` (`R0004`) | |
-| `assert_eq(actual, expected)` | قيمتان من النوع نفسه → `Unit` (`R0004` مع عرض القيمتين) | |
-| `min(a, b)` / `max(a, b)` | عددان → `Int` إن كانا صحيحين وإلا `Float` | |
-| `set(list)` | `List<T>` → `Set<T>` (العناصر `String` أو `Int`) | |
-| `abs(x)` | `Int\|Float` → النوع نفسه | |
+| `assert_eq(actual, expected)` | two values of the same type → `Unit` (`R0004`, showing both values) | |
+| `min(a, b)` / `max(a, b)` | two numbers → `Int` if both are integers, otherwise `Float` | |
+| `set(list)` | `List<T>` → `Set<T>` (elements are `String` or `Int`) | |
+| `abs(x)` | `Int\|Float` → the same type | |
 
-### 7.2 الخصائص والدوال التابعة
+### 7.2 Properties and Methods
 
-| النوع | الأعضاء |
+| Type | Members |
 |---|---|
-| كل الأنواع | `.to_string()` |
-| `List<T>` | `.length` · `push(T)`* · `pop() -> Option<T>`* · `insert(Int, T)`* · `remove(Int) -> T`* · `contains(T)` · `index_of(T) -> Option<Int>` · `is_empty()` · `first()` / `last() -> Option<T>` · `reverse()` · `sorted()` (أعداد أو نصوص) · `slice(start, end)` · `sum()` (أعداد) · `join(sep)` (`List<String>`) · `map(fn(T) -> U)` · `par_map(fn(T) -> U)` (مثل `map` على عدة أنوية، §4.5) · `filter` / `any` / `all` / `count(fn(T) -> Bool)` · `find(fn(T) -> Bool) -> Option<T>` · `par_filter(fn(T) -> Bool)` (مثل `filter` على عدة أنوية) · `par_any` / `par_all` / `par_count(fn(T) -> Bool)` · `par_find(fn(T) -> Bool) -> Option<T>` (مثل نظيراتها على عدة أنوية، §4.5) · `fold(U, fn(U, T) -> U)` · `par_fold(T, fn(T, T) -> T)` (طيّ بأجزاء ثابتة على عدة أنوية، §4.5) · `sort_by(fn(T) -> K)` · `par_sort_by(fn(T) -> K)` (المفاتيح على عدة أنوية) · `take(n)` / `skip(n)` · `unique()` · `min()` / `max() -> Option<T>` (أعداد أو نصوص) · `enumerate() -> List<{ index: Int, value: T }>` · `chunks(n) -> List<List<T>>` · `flat_map(fn(T) -> List<U>)` · `group_by(fn(T) -> K) -> Map<K, List<T>>` (`K` هو `Int` أو `String`) · `zip(List<U>) -> List<(T, U)>` (بطول الأقصر) · `windows(n) -> List<List<T>>` · `sum_by(fn(T) -> N)` (`N` هو `Int` أو `Float`) · `min_by` / `max_by(fn(T) -> K) -> Option<T>` (أول الأصغر أو الأكبر) · `par_flat_map` / `par_group_by` / `par_sum_by` / `par_min_by` / `par_max_by` (مثل نظيراتها، و`f` على عدة أنوية، §4.5) |
-| `String` | `.length` (حروف مرئية) · `upper()` · `lower()` · `trim()` · `contains(s)` · `starts_with(s)` · `ends_with(s)` · `split(sep) -> List<String>` · `chars() -> List<String>` · `replace(a, b)` · `repeat(n)` · `parse_int()` · `parse_float()` · `is_empty()` · `index_of(s) -> Option<Int>` · `slice(start, end)` (بالحروف المرئية) · `lines()` · `words()` · `trim_start()` / `trim_end()` · `pad_start(n[, fill])` / `pad_end(n[, fill])` · `reverse()` |
+| All types | `.to_string()` |
+| `List<T>` | `.length` · `push(T)`* · `pop() -> Option<T>`* · `insert(Int, T)`* · `remove(Int) -> T`* · `contains(T)` · `index_of(T) -> Option<Int>` · `is_empty()` · `first()` / `last() -> Option<T>` · `reverse()` · `sorted()` (numbers or strings) · `slice(start, end)` · `sum()` (numbers) · `join(sep)` (`List<String>`) · `map(fn(T) -> U)` · `par_map(fn(T) -> U)` (like `map` on several cores, §4.5) · `filter` / `any` / `all` / `count(fn(T) -> Bool)` · `find(fn(T) -> Bool) -> Option<T>` · `par_filter(fn(T) -> Bool)` (like `filter` on several cores) · `par_any` / `par_all` / `par_count(fn(T) -> Bool)` · `par_find(fn(T) -> Bool) -> Option<T>` (like their counterparts on several cores, §4.5) · `fold(U, fn(U, T) -> U)` · `par_fold(T, fn(T, T) -> T)` (fold with fixed parts on several cores, §4.5) · `sort_by(fn(T) -> K)` · `par_sort_by(fn(T) -> K)` (keys on several cores) · `take(n)` / `skip(n)` · `unique()` · `min()` / `max() -> Option<T>` (numbers or strings) · `enumerate() -> List<{ index: Int, value: T }>` · `chunks(n) -> List<List<T>>` · `flat_map(fn(T) -> List<U>)` · `group_by(fn(T) -> K) -> Map<K, List<T>>` (`K` is `Int` or `String`) · `zip(List<U>) -> List<(T, U)>` (length of the shorter) · `windows(n) -> List<List<T>>` · `sum_by(fn(T) -> N)` (`N` is `Int` or `Float`) · `min_by` / `max_by(fn(T) -> K) -> Option<T>` (the first smallest or largest) · `par_flat_map` / `par_group_by` / `par_sum_by` / `par_min_by` / `par_max_by` (like their counterparts, with `f` on several cores, §4.5) |
+| `String` | `.length` (visible characters) · `upper()` · `lower()` · `trim()` · `contains(s)` · `starts_with(s)` · `ends_with(s)` · `split(sep) -> List<String>` · `chars() -> List<String>` · `replace(a, b)` · `repeat(n)` · `parse_int()` · `parse_float()` · `is_empty()` · `index_of(s) -> Option<Int>` · `slice(start, end)` (by visible characters) · `lines()` · `words()` · `trim_start()` / `trim_end()` · `pad_start(n[, fill])` / `pad_end(n[, fill])` · `reverse()` |
 | `Int` | `to_float()` · `abs()` · `pow(n)` (n ≥ 0) · `clamp(min, max)` |
 | `Float` | `to_int()` · `round()` · `floor()` · `ceil()` (→ `Int`) · `abs()` · `sqrt()` · `pow(Float)` · `clamp(min, max)` · `round_to(digits) -> Float` · `to_fixed(digits) -> String` |
 | `Option<T>` | `is_some()` · `is_none()` · `unwrap_or(T) -> T` · `unwrap_or_else(fn() -> T)` · `map(fn(T) -> U) -> Option<U>` · `and_then(fn(T) -> Option<U>)` · `filter(fn(T) -> Bool)` · `is_some_and(fn(T) -> Bool)` · `or(Option<T>)` · `ok_or(E) -> Result<T, E>` |
 | `Result<T,E>` | `is_ok()` · `is_err()` · `unwrap_or(T) -> T` · `unwrap_or_else(fn(E) -> T)` · `map(fn(T) -> U) -> Result<U, E>` · `map_err(fn(E) -> F) -> Result<T, F>` · `and_then(fn(T) -> Result<U, E>)` · `ok() -> Option<T>` · `err() -> Option<E>` |
-| `Map<K,V>` | `.length` · `get(K) -> Option<V>` · `contains_key(K)` · `remove(K) -> Option<V>`* · `keys() -> List<K>` · `values() -> List<V>` · `is_empty()` · `get_or(K, V) -> V` · `entries() -> List<{ key: K, value: V }>` · `filter(fn(K, V) -> Bool) -> Map<K, V>` · `any` / `all` / `count(fn(K, V) -> Bool)` · `map_values(fn(V) -> U) -> Map<K, U>` (منذ 1.7، بترتيب المفاتيح) |
-| `Set<T>` | `.length` · `contains(T)` · `add(T)`* · `remove(T) -> Bool`* · `is_empty()` · `to_list()` · `union(Set<T>)` · `intersection(Set<T>)` · `difference(Set<T>)` · `is_subset(Set<T>) -> Bool` · `filter(fn(T) -> Bool) -> Set<T>` · `any` / `all` / `count(fn(T) -> Bool)` · `map(fn(T) -> U) -> Set<U>` (`U` هو `Int` أو `String`؛ منذ 1.7) |
-| `AIError` · `FsError` · `JsonError` | `kind() -> String` (اسم الحالة) · `message() -> String` |
+| `Map<K,V>` | `.length` · `get(K) -> Option<V>` · `contains_key(K)` · `remove(K) -> Option<V>`* · `keys() -> List<K>` · `values() -> List<V>` · `is_empty()` · `get_or(K, V) -> V` · `entries() -> List<{ key: K, value: V }>` · `filter(fn(K, V) -> Bool) -> Map<K, V>` · `any` / `all` / `count(fn(K, V) -> Bool)` · `map_values(fn(V) -> U) -> Map<K, U>` (since 1.7, in key order) |
+| `Set<T>` | `.length` · `contains(T)` · `add(T)`* · `remove(T) -> Bool`* · `is_empty()` · `to_list()` · `union(Set<T>)` · `intersection(Set<T>)` · `difference(Set<T>)` · `is_subset(Set<T>) -> Bool` · `filter(fn(T) -> Bool) -> Set<T>` · `any` / `all` / `count(fn(T) -> Bool)` · `map(fn(T) -> U) -> Set<U>` (`U` is `Int` or `String`; since 1.7) |
+| `AIError` · `FsError` · `JsonError` | `kind() -> String` (the variant name) · `message() -> String` |
 
-\* يعدّل القائمة، ويتطلب أن تكون في متغير `var`.
-
----
-
-## 8. رموز التشخيص
-
-كل رسالة متاحة بالعربية والإنجليزية (`elomar --lang ar ...` أو `ELOMAR_LANG=ar`).
-
-### أخطاء معجمية ونحوية (`E0xxx`)
-
-| الرمز | المعنى |
-|---|---|
-| `E0001` | حرف غير متوقع |
-| `E0002` | نص غير مغلق |
-| `E0003` | تسلسل هروب غير صالح |
-| `E0004` | تعليق متعدد الأسطر غير مغلق |
-| `E0005` | عدد صحيح أو مدة أكبر من 64 بت |
-| `E0006` | لاحقة عدد غير صالحة (المسموح `ms` و`s` و`m` و`h` بعد عدد صحيح) |
-| `E0007` | `{` داخل نص غير مغلق، أو `{}` فارغ (لقوس حرفي اكتب `\{`) |
-| `E0101` | رمز غير متوقع (المتوقع كذا) |
-| `E0102` | المتوقع تعبير؛ `if` المستخدمة كقيمة دون `else` |
-| `E0103` | ميزة غير مدعومة (معاملات النوع لدالة غير عامة، `all` أو `timeout` كقيمة) |
-| `E0104` | هدف إسناد غير صالح |
-| `E0105` | `var` على مستوى الملف |
-| `E0107` | المتوقع نمط |
-| `E0108` | المتوقع نوع |
-
-### أخطاء الأسماء (`E1xxx`)
-
-| الرمز | المعنى |
-|---|---|
-| `E1001` | اسم غير معروف (مع اقتراح أقرب اسم) |
-| `E1002` | تعريف مكرر، أو اسم محجوز/مدمج |
-| `E1003` | تعديل قيمة غير معرّفة بـ `var` |
-| `E1004` | `break`/`continue` خارج حلقة |
-| `E1005` | لا توجد `main` |
-| `E1006` | نوع غير معروف، أو اسم مستعار دائري، أو عدد معاملات نوع خاطئ |
-| `E1007` | حقل غير موجود |
-| `E1008` | دالة تابعة غير موجودة، أو دالة غير موجودة في وحدة |
-| `E1009` | وحدة غير معروفة في `use` |
-| `E1010` | حالة غير موجودة في نوع معدود |
-| `E1011` | وحدة `use app.*` غير موجودة |
-| `E1012` | عنصر غير `pub` مستخدم من ملف آخر |
-| `E1013` | تعديل متغير ملتقط داخل دالة مجهولة |
-| `E1014` | `impl` لواجهة ينقصها دالة من دوال الواجهة |
-| `E1015` | خطأ في الاعتماديات `[dependencies]` |
-
-### أخطاء الأنواع (`E2xxx`)
-
-| الرمز | المعنى |
-|---|---|
-| `E2001` | عدم توافق الأنواع |
-| `E2002` | عدد معاملات خاطئ |
-| `E2003` | الشرط ليس `Bool` |
-| `E2004` | القيمة ليست دالة (أو `length` استُدعيت كدالة) |
-| `E2005` | العامل لا ينطبق على هذه الأنواع |
-| `E2006` | القيمة لا تُفهرس بـ `[]` |
-| `E2007` | مسار لا يُرجع قيمة |
-| `E2008` | تعذّر استنتاج النوع |
-| `E2009` | `match` غير شامل |
-| `E2010` | خطأ في المعاملات المسماة؛ قيمة افتراضية غير ثابتة |
-| `E2011` | توقيع `main` غير صحيح |
-| `E2012` | القيمة لا يُتكرر عليها |
-| `E2013` | `await` خارج `async fn` |
-| `E2014` | `await` على قيمة ليست `Future` |
-| `E2015` | نوع ليس له تمثيل JSON في `ai.infer` (ناتجًا أو مدخلًا) |
-| `E2016` | `?` في دالة لا تُرجع `Result`/`Option` المناسب |
-| `E2017` | `?` على قيمة ليست `Result` ولا `Option` |
-| `E2018` | مفتاح `Map` ليس `String` ولا `Int` |
-| `E2019` | نوع لا ينفذ الواجهة المطلوبة في قيد `<T: Trait>` |
-| `E2020` | تعذر معرفة النوع المطلوب لقيد واجهة في استدعاء |
-| `E2021` | نوع صف أو معاملات غير مناسب لـ `std.db` |
-| `E2022` | أداة غير صالحة في `tools` لـ `ai.run` |
-| `E2023` | تعبير نمطي حرفي غير صالح في `regex.*` |
-| `E2024` | نمط بدائل `\|` يربط أسماء |
-| `E2025` | نمط نطاق لا يطابق أي عدد |
-| `E2026` | تفريق قيمة ليست صفًا بالطول المطلوب (`let (a, b) = ...`) |
-| `E2027` | رقم عنصر خارج حدود الصف (`t.5`) |
-
-### أخطاء التأثيرات (`E3xxx`)
-
-| الرمز | المعنى |
-|---|---|
-| `E3001` | تأثير غير مصرّح به |
-| `E3002` | دالة عامة بلا تصريح تأثيرات |
-| `E3003` | تأثير غير معروف |
-| `E3004` | ثابت ملف ذو تأثيرات |
-
-### تحذيرات (`Wxxxx`)
-
-| الرمز | المعنى |
-|---|---|
-| `W1001` | حجب متغير من نطاق خارجي |
-| `W1002` | قيمة محسوبة لا تُستخدم (مع تلميح `==` بدل `=`) |
-| `W1003` | `Future` لا يُنتظر، فلن يُنفَّذ |
-
-### أخطاء التنفيذ (`Rxxxx`)
-
-| الرمز | المعنى |
-|---|---|
-| `R0001` | قسمة على صفر |
-| `R0002` | تجاوز سعة `Int` |
-| `R0003` | فهرس خارج الحدود |
-| `R0004` | فشل `assert` |
-| `R0005` | استدعاءات متداخلة كثيرة جدًا |
-| `R0006` | معامل غير صالح (جذر عدد سالب، تكرار نص بعدد سالب أو إلى أكثر من 100 مليون حرف، إكمال نص بـ `pad_start`/`pad_end` إلى أكثر من 100 مليون حرف، `pow` بأس سالب، `clamp` بحدود معكوسة، `random.int` بحدود معكوسة، تاريخ غير صالح في `time.make`، اسم ملف ارتباط غير صالح في `server.with_cookie`، مجلد خارج `filesystem_read` في `server.static`، قيمة غائبة أو ملف لا يُقرأ في `server.render`) |
-| `R0007` | تحويل عشري إلى `Int` غير ممكن |
-| `R0008` | استخدام ثابت قبل تهيئته |
-| `R0009` | خطأ داخلي في المفسّر (يُبلَّغ عنه كعلة) |
-| `R0010` | انتظار `Future` أثناء تنفيذه |
-| `R0011` | مفتاح غير موجود في `Map` عند `m[k]` |
-| `R0012` | انتظار عملية أوقفتها `timeout` |
-| `R0013` | تجاوز البرنامج كله حده الزمني (8 ثوانٍ في ساحة التجربة بالمتصفح) |
+\* Modifies the collection, and requires it to be in a `var` variable.
 
 ---
 
-## 9. غير المنفذ بعد (مخطط)
+## 8. Diagnostic Codes
 
-لم يبقَ شيء مخطط له في اللغة نفسها دون تنفيذ. (يعمل منذ 1.9: الدوال المدمجة كقيم (§4.15) و`ai.search` (§4.6.5)؛ ومنذ 1.8:
-الدالة ذات القيود كقيمة (§4.16)؛ ومنذ 1.7: `ai.stream` و`ai.embed` و`impl<T: A>`؛ ومنذ 1.2 تنفيذ `async fn` على عدة أنوية، §4.5.)
+### Lexical and Syntax Errors (`E0xxx`)
+
+| Code | Meaning |
+|---|---|
+| `E0001` | Unexpected character |
+| `E0002` | Unclosed string |
+| `E0003` | Invalid escape sequence |
+| `E0004` | Unclosed multi-line comment |
+| `E0005` | Integer or duration larger than 64 bits |
+| `E0006` | Invalid number suffix (allowed: `ms`, `s`, `m` and `h` after an integer) |
+| `E0007` | Unclosed `{` inside a string, or an empty `{}` (for a literal brace write `\{`) |
+| `E0101` | Unexpected token (expected such-and-such) |
+| `E0102` | Expected an expression; an `if` used as a value without `else` |
+| `E0103` | Feature not supported (type arguments for a non-generic function, `all` or `timeout` as a value) |
+| `E0104` | Invalid assignment target |
+| `E0105` | `var` at file level |
+| `E0107` | Expected a pattern |
+| `E0108` | Expected a type |
+
+### Name Errors (`E1xxx`)
+
+| Code | Meaning |
+|---|---|
+| `E1001` | Unknown name (with a suggestion of the closest name) |
+| `E1002` | Duplicate definition, or a reserved/built-in name |
+| `E1003` | Modifying a value not defined with `var` |
+| `E1004` | `break`/`continue` outside a loop |
+| `E1005` | No `main` |
+| `E1006` | Unknown type, circular alias, or wrong number of type arguments |
+| `E1007` | Field does not exist |
+| `E1008` | Method does not exist, or function does not exist in a module |
+| `E1009` | Unknown module in `use` |
+| `E1010` | Variant does not exist in an enum |
+| `E1011` | `use app.*` module does not exist |
+| `E1012` | Non-`pub` item used from another file |
+| `E1013` | Modifying a captured variable inside a lambda |
+| `E1014` | Trait `impl` is missing one of the trait functions |
+| `E1015` | Error in the `[dependencies]` |
+
+### Type Errors (`E2xxx`)
+
+| Code | Meaning |
+|---|---|
+| `E2001` | Type mismatch |
+| `E2002` | Wrong number of arguments |
+| `E2003` | Condition is not `Bool` |
+| `E2004` | Value is not a function (or `length` was called as a function) |
+| `E2005` | Operator does not apply to these types |
+| `E2006` | Value cannot be indexed with `[]` |
+| `E2007` | A path does not return a value |
+| `E2008` | Type could not be inferred |
+| `E2009` | Non-exhaustive `match` |
+| `E2010` | Error in named arguments; a default value that is not a constant |
+| `E2011` | Invalid `main` signature |
+| `E2012` | Value cannot be iterated |
+| `E2013` | `await` outside an `async fn` |
+| `E2014` | `await` on a value that is not a `Future` |
+| `E2015` | Type with no JSON representation in `ai.infer` (as output or input) |
+| `E2016` | `?` in a function that does not return the matching `Result`/`Option` |
+| `E2017` | `?` on a value that is neither `Result` nor `Option` |
+| `E2018` | `Map` key is neither `String` nor `Int` |
+| `E2019` | Type does not implement the trait required by a `<T: Trait>` bound |
+| `E2020` | Could not determine the type required by a trait bound in a call |
+| `E2021` | Unsuitable row or parameter type for `std.db` |
+| `E2022` | Invalid tool in `tools` for `ai.run` |
+| `E2023` | Invalid regular expression literal in `regex.*` |
+| `E2024` | An alternatives pattern `\|` binds names |
+| `E2025` | Range pattern matches no number |
+| `E2026` | Destructuring a value that is not a tuple of the required length (`let (a, b) = ...`) |
+| `E2027` | Element number out of the tuple's bounds (`t.5`) |
+
+### Effect Errors (`E3xxx`)
+
+| Code | Meaning |
+|---|---|
+| `E3001` | Undeclared effect |
+| `E3002` | Public function without an effect declaration |
+| `E3003` | Unknown effect |
+| `E3004` | File constant with effects |
+
+### Warnings (`Wxxxx`)
+
+| Code | Meaning |
+|---|---|
+| `W1001` | Shadowing a variable from an outer scope |
+| `W1002` | Computed value is not used (with a hint: `==` instead of `=`) |
+| `W1003` | `Future` is not awaited, so it will not run |
+
+### Runtime Errors (`Rxxxx`)
+
+| Code | Meaning |
+|---|---|
+| `R0001` | Division by zero |
+| `R0002` | `Int` overflow |
+| `R0003` | Index out of bounds |
+| `R0004` | `assert` failed |
+| `R0005` | Too many nested calls |
+| `R0006` | Invalid argument (square root of a negative number, repeating a string a negative number of times or to more than 100 million characters, padding a string with `pad_start`/`pad_end` to more than 100 million characters, `pow` with a negative exponent, `clamp` with reversed bounds, `random.int` with reversed bounds, an invalid date in `time.make`, an invalid cookie name in `server.with_cookie`, a folder outside `filesystem_read` in `server.static`, a missing value or unreadable file in `server.render`) |
+| `R0007` | Float cannot be converted to `Int` |
+| `R0008` | Constant used before it is initialized |
+| `R0009` | Internal interpreter error (reported as a bug) |
+| `R0010` | Awaiting a `Future` while it is running |
+| `R0011` | Key does not exist in the `Map` on `m[k]` |
+| `R0012` | Awaiting an operation that `timeout` stopped |
+| `R0013` | The whole program exceeded its time limit (8 seconds in the browser playground) |
+
+---
+
+## 9. Not Implemented Yet (Planned)
+
+Nothing planned for the language itself is missing now. (Working since 1.9: built-in functions as values (§4.15) and `ai.search`
+(§4.6.5); since 1.8: a function with bounds as a value (§4.16); since 1.7: `ai.stream` and `ai.embed` and `impl<T: A>`; since 1.2,
+running `async fn` on several cores, §4.5.)

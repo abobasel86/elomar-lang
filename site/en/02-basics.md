@@ -40,7 +40,7 @@ stays the same.
 | `Int` | `42`, `-7` | whole numbers |
 | `Float` | `3.14`, `2.0` | decimal numbers |
 | `Bool` | `true`, `false` | yes or no |
-| `String` | `"hello"`, `"مرحبا"` | text |
+| `String` | `"hello"`, `"café"` | text |
 | `Duration` | `500ms`, `10s`, `2m` | lengths of time |
 
 You rarely write types for variables; Elomar-Lang works them out. You can
@@ -82,7 +82,7 @@ fn main() {
 }
 ```
 
-`length` counts the letters you see, so `"مرحبا".length` is 5.
+`length` counts the letters you see, so `"café".length` is 4.
 
 ### Putting values into text
 

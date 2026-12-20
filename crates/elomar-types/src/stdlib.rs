@@ -66,15 +66,9 @@ impl Checker {
             Diagnostic::error(
                 "E1008",
                 func.span,
-                Text::new(
-                    format!("module `{module}` has no function `{}`", func.name),
-                    format!("الوحدة `{module}` ليس فيها دالة `{}`", func.name),
-                ),
+                Text::new(format!("module `{module}` has no function `{}`", func.name)),
             )
-            .with_hint(Text::new(
-                format!("available: {list}"),
-                format!("المتاح: {list}"),
-            )),
+            .with_hint(Text::new(format!("available: {list}"))),
         );
         self.check_args_loosely(args);
         Ty::Error
@@ -85,10 +79,7 @@ impl Checker {
             self.error(
                 "E0103",
                 first.span,
-                Text::new(
-                    format!("`{what}` takes no type argument"),
-                    format!("`{what}` لا تأخذ معامل نوع"),
-                ),
+                Text::new(format!("`{what}` takes no type argument")),
             );
         }
     }
@@ -216,14 +207,10 @@ impl Checker {
                                     "E2021",
                                     t.span,
                                     Text::new(
-                                        format!("`{what}` cannot read rows as `{shown}`"),
-                                        format!("لا يمكن أن تقرأ `{what}` الصفوف بالنوع `{shown}`"),
-                                    ),
+                                        format!("`{what}` cannot read rows as `{shown}`")),
                                 )
                                 .with_hint(Text::new(
-                                    "a row is a record of Int, Float, String, Bool or Option of these (matched to columns by name), or one such value for a single column",
-                                    "الصف سجل حقوله Int أو Float أو String أو Bool أو Option منها (تُطابق الأعمدة بالاسم)، أو قيمة واحدة منها لعمود واحد",
-                                )),
+                                    "a row is a record of Int, Float, String, Bool or Option of these (matched to columns by name), or one such value for a single column")),
                             );
                             Ty::Error
                         }
@@ -232,14 +219,9 @@ impl Checker {
                         self.push(Diagnostic::error(
                             "E2008",
                             func.span,
-                            Text::new(
-                                format!(
-                                    "`{what}` needs the row type, e.g. `{what}<Student>(conn, sql)`"
-                                ),
-                                format!(
-                                    "تحتاج `{what}` إلى نوع الصف، مثل `{what}<Student>(conn, sql)`"
-                                ),
-                            ),
+                            Text::new(format!(
+                                "`{what}` needs the row type, e.g. `{what}<Student>(conn, sql)`"
+                            )),
                         ));
                         Ty::Error
                     }
@@ -281,14 +263,10 @@ impl Checker {
                         "E2021",
                         p.value.span,
                         Text::new(
-                            format!("query parameters must be a record of column values, not `{shown}`"),
-                            format!("معاملات الاستعلام يجب أن تكون سجلًا من قيم الأعمدة، لا `{shown}`"),
-                        ),
+                            format!("query parameters must be a record of column values, not `{shown}`")),
                     )
                     .with_hint(Text::new(
-                        "write `{ min: 60 }` and use `:min` in the SQL; fields are Int, Float, String, Bool or Option of these",
-                        "اكتب `{ min: 60 }` واستخدم `:min` في SQL؛ والحقول Int أو Float أو String أو Bool أو Option منها",
-                    )),
+                        "write `{ min: 60 }` and use `:min` in the SQL; fields are Int, Float, String, Bool or Option of these")),
                 );
             }
         }
@@ -325,9 +303,7 @@ impl Checker {
                     "E2008",
                     func.span,
                     Text::new(
-                        "`py.call` needs the type of the result, e.g. `py.call<Float>(\"statistics\", \"mean\", { data: xs })`",
-                        "تحتاج `py.call` إلى نوع النتيجة، مثل `py.call<Float>(\"statistics\", \"mean\", { data: xs })`",
-                    ),
+                        "`py.call` needs the type of the result, e.g. `py.call<Float>(\"statistics\", \"mean\", { data: xs })`"),
                 ));
                 Ty::Error
             }
@@ -388,14 +364,10 @@ impl Checker {
                         "E2001",
                         args[2].value.span,
                         Text::new(
-                            format!("the arguments of an MCP tool must be a record, not `{shown}`"),
-                            format!("معاملات أداة MCP يجب أن تكون سجلًا، لا `{shown}`"),
-                        ),
+                            format!("the arguments of an MCP tool must be a record, not `{shown}`")),
                     )
                     .with_hint(Text::new(
-                        "e.g. `mcp.call(\"notes\", \"add_note\", { text: \"hi\" })`; use `{}` for none",
-                        "مثل `mcp.call(\"notes\", \"add_note\", { text: \"hi\" })`؛ واستخدم `{}` إن لم توجد",
-                    )),
+                        "e.g. `mcp.call(\"notes\", \"add_note\", { text: \"hi\" })`; use `{}` for none")),
                 );
             } else if let Some(bad) = self.non_json_part(&resolved, true) {
                 self.not_json_data(&resolved, &bad, args[2].value.span, DataRole::JsonValue);
@@ -446,7 +418,6 @@ impl Checker {
                     func.span,
                     Text::new(
                         "`json.parse` needs the type to read, e.g. `json.parse<Student>(text)`",
-                        "تحتاج `json.parse` إلى النوع المطلوب، مثل `json.parse<Student>(text)`",
                     ),
                 ));
                 Ty::Error

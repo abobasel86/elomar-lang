@@ -286,10 +286,7 @@ impl Checker {
             self.error(
                 "E2023",
                 args[0].value.span,
-                elomar_diagnostics::Text::new(
-                    format!("invalid regular expression: {short}"),
-                    format!("تعبير نمطي غير صالح: {short}"),
-                ),
+                elomar_diagnostics::Text::new(format!("invalid regular expression: {short}")),
             );
         }
         match name {

@@ -2,7 +2,7 @@
 #   brew tap abobasel86/elomar https://github.com/abobasel86/elomar-lang
 #   brew install elomar
 class Elomar < Formula
-  desc "Typed programming language with AI built in, in English and Arabic"
+  desc "Typed programming language with AI built in"
   homepage "https://abobasel86.github.io/elomar-lang/"
   version "1.36.0"
   license any_of: ["MIT", "Apache-2.0"]

@@ -104,10 +104,9 @@ pub(crate) fn run_embedded(bundle: Bundle, reporter: &Reporter) -> ExitCode {
     ) {
         Ok(l) => l,
         Err(e) => {
-            reporter.say(
-                &format!("error: the program inside this file is damaged: {e}"),
-                &format!("خطأ: البرنامج داخل هذا الملف تالف: {e}"),
-            );
+            reporter.say(&format!(
+                "error: the program inside this file is damaged: {e}"
+            ));
             return ExitCode::from(2);
         }
     };
@@ -115,10 +114,9 @@ pub(crate) fn run_embedded(bundle: Bundle, reporter: &Reporter) -> ExitCode {
     let ai = match crate::ai_runtime_from(bundle.config.as_deref(), base) {
         Ok(ai) => ai,
         Err(message) => {
-            reporter.say(
-                &format!("error: invalid elomar.toml inside the program: {message}"),
-                &format!("خطأ: الملف elomar.toml داخل البرنامج غير صالح: {message}"),
-            );
+            reporter.say(&format!(
+                "error: invalid elomar.toml inside the program: {message}"
+            ));
             return ExitCode::from(2);
         }
     };
@@ -133,10 +131,7 @@ pub(crate) fn build(source: &Path, output: Option<&Path>, reporter: &Reporter) -
         Ok(l) => l,
         Err(e) => {
             let shown = source.display();
-            reporter.say(
-                &format!("error: cannot read `{shown}`: {e}"),
-                &format!("خطأ: تعذّرت قراءة `{shown}`: {e}"),
-            );
+            reporter.say(&format!("error: cannot read `{shown}`: {e}"));
             return ExitCode::from(2);
         }
     };
@@ -146,10 +141,7 @@ pub(crate) fn build(source: &Path, output: Option<&Path>, reporter: &Reporter) -
         Ok(ai) => ai,
         Err(message) => {
             let shown = config_path.display();
-            reporter.say(
-                &format!("error: invalid `{shown}`: {message}"),
-                &format!("خطأ: الملف `{shown}` غير صالح: {message}"),
-            );
+            reporter.say(&format!("error: invalid `{shown}`: {message}"));
             return ExitCode::from(2);
         }
     };
@@ -169,10 +161,7 @@ pub(crate) fn build(source: &Path, output: Option<&Path>, reporter: &Reporter) -
             }
             Err(e) => {
                 let shown = path.display();
-                reporter.say(
-                    &format!("error: cannot read `{shown}`: {e}"),
-                    &format!("خطأ: تعذّرت قراءة `{shown}`: {e}"),
-                );
+                reporter.say(&format!("error: cannot read `{shown}`: {e}"));
                 return ExitCode::from(2);
             }
         }
@@ -205,18 +194,14 @@ pub(crate) fn build(source: &Path, output: Option<&Path>, reporter: &Reporter) -
         Ok(size) => {
             let shown = out.display();
             let mb = size as f64 / 1_048_576.0;
-            reporter.out(
-                &format!("built `{shown}` ({mb:.1} MB): it runs without Elomar-Lang installed"),
-                &format!("بُني `{shown}` ({mb:.1} ميغابايت): يعمل دون تثبيت Elomar-Lang"),
-            );
+            reporter.out(&format!(
+                "built `{shown}` ({mb:.1} MB): it runs without Elomar-Lang installed"
+            ));
             ExitCode::SUCCESS
         }
         Err(e) => {
             let shown = out.display();
-            reporter.say(
-                &format!("error: cannot write `{shown}`: {e}"),
-                &format!("خطأ: تعذّرت كتابة `{shown}`: {e}"),
-            );
+            reporter.say(&format!("error: cannot write `{shown}`: {e}"));
             ExitCode::from(2)
         }
     }

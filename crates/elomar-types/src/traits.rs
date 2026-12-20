@@ -239,10 +239,7 @@ impl Checker {
                 self.error(
                     "E1002",
                     t.name.span,
-                    Text::new(
-                        format!("`{name}` is defined more than once"),
-                        format!("`{name}` معرّف أكثر من مرة"),
-                    ),
+                    Text::new(format!("`{name}` is defined more than once")),
                 );
                 continue;
             }
@@ -253,10 +250,7 @@ impl Checker {
                     self.error(
                         "E1002",
                         m.name.span,
-                        Text::new(
-                            format!("method `{}` is listed twice", m.name.name),
-                            format!("الدالة `{}` مذكورة مرتين", m.name.name),
-                        ),
+                        Text::new(format!("method `{}` is listed twice", m.name.name)),
                     );
                     continue;
                 }
@@ -296,17 +290,11 @@ impl Checker {
         let mut diag = Diagnostic::error(
             "E1006",
             id.span,
-            Text::new(
-                format!("unknown trait `{}`", id.name),
-                format!("واجهة غير معروفة `{}`", id.name),
-            ),
+            Text::new(format!("unknown trait `{}`", id.name)),
         );
         let known: Vec<String> = self.traits.keys().cloned().collect();
         if let Some(s) = crate::suggest(&id.name, &known) {
-            diag = diag.with_hint(Text::new(
-                format!("did you mean `{s}`?"),
-                format!("هل تقصد `{s}`؟"),
-            ));
+            diag = diag.with_hint(Text::new(format!("did you mean `{s}`?")));
         }
         self.push(diag);
         None
@@ -320,10 +308,7 @@ impl Checker {
                 self.error(
                     "E1006",
                     p.span,
-                    Text::new(
-                        format!("unknown type parameter `{}`", p.name),
-                        format!("معامل نوع غير معروف `{}`", p.name),
-                    ),
+                    Text::new(format!("unknown type parameter `{}`", p.name)),
                 );
                 continue;
             }
@@ -365,10 +350,7 @@ impl Checker {
                 self.error(
                     "E1002",
                     imp.span,
-                    Text::new(
-                        format!("`{tr}` is already implemented for `{shown}`"),
-                        format!("الواجهة `{tr}` منفذة مسبقًا للنوع `{shown}`"),
-                    ),
+                    Text::new(format!("`{tr}` is already implemented for `{shown}`")),
                 );
                 continue;
             }
@@ -383,12 +365,9 @@ impl Checker {
                         Diagnostic::error(
                             "E1002",
                             *span,
-                            Text::new(
-                                format!("type `{shown}` already has a method `{method}`"),
-                                format!("النوع `{shown}` له دالة باسم `{method}` مسبقًا"),
-                            ),
+                            Text::new(format!("type `{shown}` already has a method `{method}`")),
                         )
-                        .with_note(prev, Text::new("first defined here", "عُرّفت أول مرة هنا")),
+                        .with_note(prev, Text::new("first defined here")),
                     );
                     continue;
                 }
@@ -418,21 +397,15 @@ impl Checker {
                     Diagnostic::error(
                         "E1014",
                         imp.span,
-                        Text::new(
-                            format!("`impl {tr} for {shown}` is missing method `{}`", sig.name),
-                            format!("`impl {tr} for {shown}` ينقصها الدالة `{}`", sig.name),
-                        ),
+                        Text::new(format!(
+                            "`impl {tr} for {shown}` is missing method `{}`",
+                            sig.name
+                        )),
                     )
-                    .with_hint(Text::new(
-                        format!(
-                            "add `fn {}(self, ...)` with the signature from the trait",
-                            sig.name
-                        ),
-                        format!(
-                            "أضف `fn {}(self, ...)` بالتوقيع المذكور في الواجهة",
-                            sig.name
-                        ),
-                    )),
+                    .with_hint(Text::new(format!(
+                        "add `fn {}(self, ...)` with the signature from the trait",
+                        sig.name
+                    ))),
                 );
                 continue;
             };
@@ -450,9 +423,7 @@ impl Checker {
                     "E2001",
                     *span,
                     Text::new(
-                        format!("method `{}` does not match trait `{tr}`: expected `{w}`, found `{f}` (after `self`)", sig.name),
-                        format!("الدالة `{}` لا تطابق الواجهة `{tr}`: المتوقع `{w}` والموجود `{f}` (بعد `self`)", sig.name),
-                    ),
+                        format!("method `{}` does not match trait `{tr}`: expected `{w}`, found `{f}` (after `self`)", sig.name)),
                 );
             }
         }
@@ -462,15 +433,11 @@ impl Checker {
                     Diagnostic::error(
                         "E1008",
                         *span,
-                        Text::new(
-                            format!("trait `{tr}` has no method `{m}`"),
-                            format!("الواجهة `{tr}` ليس فيها الدالة `{m}`"),
-                        ),
+                        Text::new(format!("trait `{tr}` has no method `{m}`")),
                     )
-                    .with_hint(Text::new(
-                        format!("put other methods in a separate `impl {shown} {{ ... }}`"),
-                        format!("ضع الدوال الأخرى في `impl {shown} {{ ... }}` مستقلة"),
-                    )),
+                    .with_hint(Text::new(format!(
+                        "put other methods in a separate `impl {shown} {{ ... }}`"
+                    ))),
                 );
             }
         }
@@ -738,14 +705,10 @@ impl Checker {
                                 "E2019",
                                 span,
                                 Text::new(
-                                    format!("`{callee}` needs `{p}` to implement `{tr}`, but `{q}` is not known to"),
-                                    format!("`{callee}` تحتاج أن ينفذ `{p}` الواجهة `{tr}`، و`{q}` غير مضمون أن ينفذها"),
-                                ),
+                                    format!("`{callee}` needs `{p}` to implement `{tr}`, but `{q}` is not known to")),
                             )
                             .with_hint(Text::new(
-                                format!("add the bound: `<{q}: {tr}>`"),
-                                format!("أضف القيد: `<{q}: {tr}>`"),
-                            )),
+                                format!("add the bound: `<{q}: {tr}>`"))),
                         );
                         continue;
                     }
@@ -756,15 +719,13 @@ impl Checker {
                         Diagnostic::error(
                             "E2020",
                             span,
-                            Text::new(
-                                format!("cannot tell which type `{p}` is in this call to `{callee}`"),
-                                format!("لا يمكن معرفة النوع `{p}` في هذا الاستدعاء لـ `{callee}`"),
-                            ),
+                            Text::new(format!(
+                                "cannot tell which type `{p}` is in this call to `{callee}`"
+                            )),
                         )
-                        .with_hint(Text::new(
-                            format!("give the type explicitly: `{callee}<...>(...)`, or annotate the value"),
-                            format!("اذكر النوع صراحة: `{callee}<...>(...)`، أو حدد نوع القيمة"),
-                        )),
+                        .with_hint(Text::new(format!(
+                            "give the type explicitly: `{callee}<...>(...)`, or annotate the value"
+                        ))),
                     );
                     continue;
                 }
@@ -781,14 +742,10 @@ impl Checker {
                                 "E2019",
                                 span,
                                 Text::new(
-                                    format!("type `{shown}` does not implement `{tr}`, which `{callee}` needs"),
-                                    format!("النوع `{shown}` لا ينفذ الواجهة `{tr}` التي تحتاجها `{callee}`"),
-                                ),
+                                    format!("type `{shown}` does not implement `{tr}`, which `{callee}` needs")),
                             )
                             .with_hint(Text::new(
-                                format!("add `impl {tr} for {shown} {{ ... }}`"),
-                                format!("أضف `impl {tr} for {shown} {{ ... }}`"),
-                            )),
+                                format!("add `impl {tr} for {shown} {{ ... }}`"))),
                         );
                         continue;
                     };

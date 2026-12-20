@@ -17,10 +17,10 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use elomar_diagnostics::{Diagnostic, Lang, Severity, SourceMap, Span, Text};
+use elomar_diagnostics::{Diagnostic, Severity, SourceMap, Span, Text};
 use serde_json::{Value, json};
 
-pub(crate) fn check_json(path: &Path, from_stdin: bool, lang: Lang) -> ExitCode {
+pub(crate) fn check_json(path: &Path, from_stdin: bool) -> ExitCode {
     let text = if from_stdin {
         let mut buf = String::new();
         if let Err(e) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf) {
@@ -68,7 +68,7 @@ pub(crate) fn check_json(path: &Path, from_stdin: bool, lang: Lang) -> ExitCode 
 
     let items: Vec<Value> = diags
         .iter()
-        .map(|d| diagnostic_json(d, &loaded.sources, &loaded.paths, lang))
+        .map(|d| diagnostic_json(d, &loaded.sources, &loaded.paths))
         .collect();
     println!("{}", json!({ "diagnostics": items }));
     if diags.iter().any(Diagnostic::is_error) {
@@ -106,15 +106,14 @@ fn locate(span: Span, sources: &SourceMap, paths: &[std::path::PathBuf]) -> (Str
     (path, range(start.0, start.1, end.0, end.1))
 }
 
-fn text_in(t: &Text, lang: Lang) -> String {
-    t.get(lang).to_string()
+fn text_in(t: &Text) -> String {
+    t.get().to_string()
 }
 
 pub(crate) fn diagnostic_json(
     d: &Diagnostic,
     sources: &SourceMap,
     paths: &[std::path::PathBuf],
-    lang: Lang,
 ) -> Value {
     let (file, range) = locate(d.label.span, sources, paths);
     let related: Vec<Value> = d
@@ -125,13 +124,13 @@ pub(crate) fn diagnostic_json(
             json!({
                 "file": file,
                 "range": range,
-                "message": n.text.as_ref().map(|t| text_in(t, lang)).unwrap_or_default(),
+                "message": n.text.as_ref().map(text_in).unwrap_or_default(),
             })
         })
         .collect();
-    let mut message = text_in(&d.message, lang);
+    let mut message = text_in(&d.message);
     if let Some(label) = &d.label.text {
-        message.push_str(&format!(" ({})", text_in(label, lang)));
+        message.push_str(&format!(" ({})", text_in(label)));
     }
     json!({
         "file": file,
@@ -141,7 +140,7 @@ pub(crate) fn diagnostic_json(
         },
         "code": d.code,
         "message": message,
-        "hint": d.hint.as_ref().map(|h| text_in(h, lang)),
+        "hint": d.hint.as_ref().map(text_in),
         "range": range,
         "related": related,
     })

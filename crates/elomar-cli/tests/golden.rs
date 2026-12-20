@@ -11,7 +11,7 @@ fn root() -> PathBuf {
 
 fn elomar(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_elomar"))
-        .args(["--no-color", "--lang", "en"])
+        .args(["--no-color"])
         .args(args)
         .output()
         .expect("run elomar")
@@ -55,7 +55,7 @@ fn examples_produce_expected_output() {
 /// runs the calls in `await all` one after another.
 fn run_in(engine: &str, main: &Path) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_elomar"))
-        .args(["--no-color", "--lang", "en", "run"])
+        .args(["--no-color", "run"])
         .arg(main)
         .env("ELOMAR_ENGINE", engine)
         .env("ELOMAR_PARALLEL", if engine == "tree" { "0" } else { "1" })
@@ -112,110 +112,6 @@ fn engines_agree() {
     }
 }
 
-fn copy_dir(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for entry in std::fs::read_dir(from).unwrap() {
-        let path = entry.unwrap().path();
-        let dest = to.join(path.file_name().unwrap());
-        if path.is_dir() {
-            copy_dir(&path, &dest);
-        } else {
-            std::fs::copy(&path, &dest).unwrap();
-        }
-    }
-}
-
-/// Every example, rewritten by `elomar fmt --keywords ar` (`دالة`, `ليكن`,
-/// …), prints the same, and `--keywords en` brings back the formatted original.
-#[test]
-fn examples_run_with_arabic_keywords() {
-    use std::io::Write as _;
-    let fmt = |src: &str, keywords: &str| {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_elomar"))
-            .args(["fmt", "--stdin", "--keywords", keywords])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(src.as_bytes())
-            .unwrap();
-        let out = child.wait_with_output().unwrap();
-        assert!(out.status.success());
-        String::from_utf8(out.stdout).unwrap()
-    };
-    let work = std::env::temp_dir().join(format!("elomar-arabic-kw-{}", std::process::id()));
-    let mut count = 0;
-    for entry in std::fs::read_dir(root().join("examples")).unwrap() {
-        let dir = entry.unwrap().path();
-        let Some(rel) = ["main.elo", "src/main.elo"]
-            .into_iter()
-            .find(|r| dir.join(r).exists())
-        else {
-            continue;
-        };
-        if !dir.join("expected.out").exists() {
-            continue;
-        }
-        let copy = work.join(dir.file_name().unwrap());
-        copy_dir(&dir, &copy);
-        let src = lines(&std::fs::read_to_string(dir.join(rel)).unwrap());
-        let arabic = fmt(&src, "ar");
-        assert!(arabic.contains("دالة"), "{}", dir.display());
-        assert_eq!(fmt(&arabic, "en"), fmt(&src, "en"), "{}", dir.display());
-        std::fs::write(copy.join(rel), &arabic).unwrap();
-        let out = elomar(&["run", copy.join(rel).to_str().unwrap()]);
-        assert!(
-            out.status.success(),
-            "{}:\n{}",
-            dir.display(),
-            String::from_utf8_lossy(&out.stderr)
-        );
-        assert_eq!(
-            lines(&String::from_utf8_lossy(&out.stdout)),
-            lines(&std::fs::read_to_string(dir.join("expected.out")).unwrap()),
-            "output of {} with Arabic keywords",
-            dir.display()
-        );
-        count += 1;
-    }
-    // The engine tests too, which hide built-in names in many ways: the
-    // Arabic version prints the same and ends the same way.
-    std::fs::create_dir_all(&work).unwrap();
-    for entry in std::fs::read_dir(root().join("tests/engines")).unwrap() {
-        let path = entry.unwrap().path();
-        if path.extension().is_none_or(|e| e != "elo") {
-            continue;
-        }
-        let src = lines(&std::fs::read_to_string(&path).unwrap());
-        let arabic = fmt(&src, "ar");
-        assert_eq!(fmt(&arabic, "en"), fmt(&src, "en"), "{}", path.display());
-        let copy = work.join(path.file_name().unwrap());
-        std::fs::write(&copy, &arabic).unwrap();
-        let before = elomar(&["run", path.to_str().unwrap()]);
-        let after = elomar(&["run", copy.to_str().unwrap()]);
-        assert_eq!(
-            before.status.code(),
-            after.status.code(),
-            "{}",
-            path.display()
-        );
-        assert_eq!(
-            lines(&String::from_utf8_lossy(&before.stdout)),
-            lines(&String::from_utf8_lossy(&after.stdout)),
-            "output of {} in Arabic:
-{arabic}",
-            path.display()
-        );
-        count += 1;
-    }
-    let _ = std::fs::remove_dir_all(&work);
-    assert!(count >= 40, "only {count} programs");
-}
-
 #[test]
 fn failing_programs_report_expected_codes() {
     let mut count = 0;
@@ -253,27 +149,9 @@ fn check_does_not_run_the_program() {
 }
 
 #[test]
-fn diagnostics_in_arabic() {
-    let path = root().join("tests/fail/type_mismatch.elo");
-    let out = Command::new(env!("CARGO_BIN_EXE_elomar"))
-        .args([
-            "--no-color",
-            "--lang",
-            "ar",
-            "check",
-            path.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("خطأ[E2001]: عدم توافق الأنواع"), "{stderr}");
-    assert!(stderr.contains("type_mismatch.elo:3:22"), "{stderr}");
-}
-
-#[test]
 fn version_and_missing_file() {
     let out = elomar(&["--version"]);
-    assert!(String::from_utf8_lossy(&out.stdout).contains("spec 1.0.0"));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("spec 2.0.0"));
     let out = elomar(&["run", "does-not-exist.elo"]);
     assert_eq!(out.status.code(), Some(2));
 }
@@ -634,10 +512,10 @@ fn module_errors() {
 
 // ----- Editor support: `check --format json` ----------------------------------
 
-fn check_json(main: &Path, stdin_text: &str, lang: &str) -> serde_json::Value {
+fn check_json(main: &Path, stdin_text: &str) -> serde_json::Value {
     use std::io::Write as _;
     let mut child = Command::new(env!("CARGO_BIN_EXE_elomar"))
-        .args(["--lang", lang, "check", "--format", "json", "--stdin"])
+        .args(["check", "--format", "json", "--stdin"])
         .arg(main)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -668,7 +546,6 @@ fn json_diagnostics_for_editors() {
     let result = check_json(
         &main,
         "use app.lib\nfn main() {\n    let ok = 1\n    let x: Int = \"😀\"\n}\n",
-        "en",
     );
     let diags = result["diagnostics"].as_array().unwrap();
     let codes: Vec<&str> = diags.iter().map(|d| d["code"].as_str().unwrap()).collect();
@@ -695,19 +572,18 @@ fn json_diagnostics_for_editors() {
 
     // A module file can be checked on its own: no `main` needed.
     let lib = main.parent().unwrap().join("lib.elo");
-    let result = check_json(&lib, "pub fn g() -> Int {\n    return 1\n}\n", "ar");
+    let result = check_json(&lib, "pub fn g() -> Int {\n    return 1\n}\n");
     assert_eq!(result["diagnostics"], serde_json::json!([]), "{result}");
 
-    // Messages follow `--lang`.
-    let result = check_json(&main, "fn main() {\n    print(nope)\n}\n", "ar");
-    assert_eq!(result["diagnostics"][0]["message"], "اسم غير معروف `nope`");
+    let result = check_json(&main, "fn main() {\n    print(nope)\n}\n");
+    assert_eq!(result["diagnostics"][0]["message"], "unknown name `nope`");
 }
 
 // ----- elomar new / elomar test --------------------------------------------
 
 fn elomar_in(dir: &Path, args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_elomar"))
-        .args(["--no-color", "--lang", "en"])
+        .args(["--no-color"])
         .args(args)
         .current_dir(dir)
         .output()
@@ -850,7 +726,7 @@ fn new_ai_projects_check_and_pass_their_tests() {
     // id are problems, found before any request.
     let doctor = |dir: &Path| {
         Command::new(env!("CARGO_BIN_EXE_elomar"))
-            .args(["--no-color", "--lang", "en", "doctor"])
+            .args(["--no-color", "doctor"])
             .env_remove("OPENAI_API_KEY")
             .current_dir(dir)
             .output()
@@ -927,9 +803,8 @@ fn login_example_tests_pass() {
     let out = elomar(&["test", root().join("examples/login").to_str().unwrap()]);
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{stdout}");
-    // Tests named in Arabic (`اختبار_...`) are found like `test_...`.
     assert!(
-        stdout.contains("test اختبار_التسجيل_والخروج_والدخول ... ok"),
+        stdout.contains("test test_register_logout_and_login ... ok"),
         "{stdout}"
     );
     assert!(stdout.contains("23 passed; 0 failed"), "{stdout}");
@@ -1076,7 +951,7 @@ fn packages_add_use_and_remove() {
     let app = root.join("app");
     let run_in = |dir: &Path, args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_elomar"))
-            .args(["--no-color", "--lang", "en"])
+            .args(["--no-color"])
             .args(args)
             .current_dir(dir)
             .output()
@@ -1152,7 +1027,7 @@ fn registry_publish_search_add_and_run() {
     let home = root.join("home");
     let run_in = |dir: &Path, args: &[&str]| {
         let out = Command::new(env!("CARGO_BIN_EXE_elomar"))
-            .args(["--no-color", "--lang", "en"])
+            .args(["--no-color"])
             .args(args)
             .current_dir(dir)
             .env("ELOMAR_HOME", &home)
@@ -1231,7 +1106,7 @@ fn tutorial_programs_check() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("tutorial");
     std::fs::create_dir_all(&dir).unwrap();
     let mut pages = Vec::new();
-    for lang in ["en", "ar"] {
+    for lang in ["en"] {
         for entry in std::fs::read_dir(root().join("site").join(lang)).unwrap() {
             pages.push(entry.unwrap().path());
         }
@@ -1359,11 +1234,11 @@ fn build_makes_a_standalone_executable() {
 
 /// Everything the language offers is on the site: every built-in function,
 /// every method of every type and every function of the standard modules
-/// is named in the reference page, in English and in Arabic. Adding one
-/// without a line there fails here.
+/// is named in the reference page. Adding one without a line there fails
+/// here.
 #[test]
 fn site_reference_is_complete() {
-    for lang in ["en", "ar"] {
+    for lang in ["en"] {
         let page = root().join(format!("site/{lang}/12-reference.md"));
         let text = std::fs::read_to_string(&page).unwrap();
         let mut missing = Vec::new();

@@ -73,7 +73,6 @@ Create a file named `hello.elo`:
 ```elomar
 fn main() {
     print("Hello, world!")
-    print("مرحبًا بالعالم!")
 }
 ```
 
@@ -85,33 +84,6 @@ elomar run hello.elo
 
 Every program starts at `fn main()`. `print` writes its values and a line
 break.
-
-### With Arabic keywords
-
-Every keyword also has an Arabic spelling: `دالة` is `fn`, `ليكن` is `let`,
-`إذا` is `if` and `وإلا` is `else`. A program may start in `رئيسية` instead
-of `main`:
-
-```elomar
-دالة رئيسية() {
-    ليكن الاسم = "لينا"
-    إذا الاسم.طول > 3 {
-        اطبع("مرحبًا يا {الاسم}")
-    } وإلا {
-        اطبع("أهلًا")
-    }
-}
-```
-
-`اطبع` is `print`, `.طول` is `.length` and `استخدم std.ملفات` is `use std.fs`:
-the built-in functions, types, methods and modules have Arabic names too
-([all of them](12-reference.html#arabic-names)). Write in English, in Arabic,
-or both: it is the same program. The lessons
-use the English keywords; all the Arabic ones are in the
-[table of keywords](12-reference.html#keywords). Above every lesson,
-**«دالة ليكن إذا»** shows all the examples in Arabic (keywords, built-in
-functions, types and methods), and the
-[playground](playground.html) has a **fn ⇄ دالة** button for your program.
 
 ## Try things at the prompt
 
@@ -162,8 +134,7 @@ fn main() {
 error[E2005]: operator `+` cannot be applied to `Int` and `String`
 ```
 
-Nothing ran: the mistake was found first. Add `--lang ar` to see messages
-in Arabic: `elomar --lang ar run hello.elo`.
+Nothing ran: the mistake was found first.
 
 ## The editor
 
@@ -189,7 +160,7 @@ so you can see why.
 | `elomar fmt file.elo` | Format the code in the standard style |
 | `elomar new myapp` | Create a project with tests |
 | `elomar new myapp --ai ollama` | Create a project that calls a model (`mock`, `ollama`, `openai` or `anthropic`) |
-| `elomar new mysite --web` | Create a website with accounts, in Arabic, with its tests |
+| `elomar new mysite --web` | Create a website with accounts, with its tests |
 | `elomar doctor` | Check a project's setup: AI keys and models, permissions, Python, MCP servers, packages |
 | `elomar upgrade` | Move to the newest version |
 | `elomar test` | Run a project's tests |

@@ -7,7 +7,7 @@ lang: en
 # Elomar-Lang
 
 A simple, typed programming language with AI built in, designed to be easy
-to learn in **Arabic** and **English**.
+to learn.
 
 ```elomar
 use std.ai
@@ -22,25 +22,22 @@ fn main() {
 ```
 
 <div class="cards">
-  <div class="card" lang="ar" dir="rtl">
-    <h3>ابدأ بالعربية</h3>
-    <p>دروس قصيرة تبدأ من الصفر حتى بناء خادم ويب وبرامج تستخدم الذكاء الاصطناعي.</p>
-    <p><a href="ar/">الدروس بالعربية ←</a></p>
+  <div class="card">
+    <h3>Start learning</h3>
+    <p>Short lessons from your first program to web servers and AI-powered programs.</p>
+    <p><a href="en/">The tutorial →</a></p>
   </div>
   <div class="card">
-    <h3>Start in English</h3>
-    <p>Short lessons from your first program to web servers and AI-powered programs.</p>
-    <p><a href="en/">The English tutorial →</a></p>
+    <h3>Try it now</h3>
+    <p>Write and run programs in your browser, with nothing to install.</p>
+    <p><a href="en/playground.html">The playground →</a></p>
   </div>
 </div>
 
 ## Why Elomar-Lang
 
-- **Easy to read.** Plain syntax, clear error messages in English or Arabic,
-  and Arabic names for your own variables and functions if you like.
-- **Keywords in Arabic, too.** `دالة` is `fn`, `ليكن` is `let`, `إذا` is
-  `if`: write a whole program in Arabic, in English, or mix them
-  ([all keywords](en/12-reference.html#keywords), [بالعربية](ar/12-reference.html#keywords)).
+- **Easy to read.** Plain syntax and clear error messages that point at the
+  problem and say how to fix it.
 - **Safe by default.** Static types, no `null`, errors as values, and
   programs may only touch the files, hosts, ports and programs you allow.
 - **AI as part of the language.** `ai.infer<T>` returns a checked value of
@@ -51,11 +48,10 @@ fn main() {
 
 ## See it work
 
-<p><img class="demo" src="assets/demo.gif" width="1040" height="580" alt="A terminal: elomar new helpdesk --ai mock creates a project; its Ticket type and ai.infer call; elomar run prints [URGENT] billing; then an Arabic error message for a variable with an Arabic name"></p>
+<p><img class="demo" src="assets/demo.gif" width="1040" height="580" alt="A terminal: elomar new helpdesk --ai mock creates a project; its Ticket type and ai.infer call; elomar run prints [URGENT] billing; then a type error found before the program runs"></p>
 
 Or run short programs in your browser, with nothing to install: the
-[playground's gallery](en/playground.html#ex-hello)
-([بالعربية](ar/playground.html#ex-hello)).
+[playground's gallery](en/playground.html#ex-hello).
 
 ## Install
 
@@ -73,8 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/abobasel86/elomar-lang/main/install
 
 Or with Scoop (`scoop bucket add elomar https://github.com/abobasel86/elomar-lang`, then `scoop install elomar`)
 or Homebrew (`brew tap abobasel86/elomar https://github.com/abobasel86/elomar-lang`, then `brew install elomar`).
-Every way is in [Getting started](en/01-start.html)
-([البداية](ar/01-start.html)).
+Every way is in [Getting started](en/01-start.html).
 
 ## Sponsors
 
@@ -86,5 +81,4 @@ Elomar-Lang is free and open source. Sponsors make its development possible.
 {%- endfor %}
 </div>
 
-<p><a class="sponsor-button" href="https://github.com/sponsors/abobasel86">♥ Sponsor Elomar-Lang</a>
- · <a href="https://github.com/sponsors/abobasel86" lang="ar" dir="rtl">ادعم المشروع</a></p>
+<p><a class="sponsor-button" href="https://github.com/sponsors/abobasel86">♥ Sponsor Elomar-Lang</a></p>

@@ -249,101 +249,6 @@ pub(crate) fn has_method(ty: &Ty, name: &str) -> bool {
     methods_of(ty).contains(&name)
 }
 
-/// Whether `fields` are those of a record a standard module gives (an HTTP
-/// response, a date, ...), whose fields have Arabic names.
-pub(crate) fn is_std_record(fields: &[(String, Ty)]) -> bool {
-    let names = |t: Ty| match t {
-        Ty::Record(fs) => {
-            let mut n: Vec<String> = fs.into_iter().map(|(n, _)| n).collect();
-            n.sort();
-            n
-        }
-        _ => Vec::new(),
-    };
-    let mut mine: Vec<String> = fields.iter().map(|(n, _)| n.clone()).collect();
-    mine.sort();
-    [
-        crate::stdlib::http_response_ty(),
-        crate::stdlib::mcp_tool_ty(),
-        crate::stdextra::date_ty(),
-        crate::stdextra::http_request_ty(),
-        crate::stdextra::http_reply_ty(),
-        crate::stdextra::process_output_ty(),
-        crate::ai::search_hit_ty(),
-        crate::ai::tool_request_ty(),
-        crate::ai::agent_step_ty(),
-    ]
-    .into_iter()
-    .any(|t| names(t) == mine)
-}
-
-impl Checker {
-    /// `name`, a field of a record with `fields`: on a standard module's
-    /// record, `الحالة` becomes `status`, and the use is recorded.
-    pub(crate) fn std_field(&mut self, fields: &[(String, Ty)], name: &mut Ident) {
-        if !is_std_record(fields) {
-            return;
-        }
-        let en = if name.name.is_ascii() {
-            elomar_ast::arabic::field_arabic(&name.name).map(|_| name.name.clone())
-        } else {
-            elomar_ast::arabic::field_name(&name.name).map(str::to_string)
-        };
-        let Some(en) = en.filter(|en| fields.iter().any(|(n, _)| n == en)) else {
-            return;
-        };
-        let Some(english) = elomar_ast::arabic::FIELD_NAMES
-            .iter()
-            .find(|(_, e)| *e == en)
-            .map(|(_, e)| *e)
-        else {
-            return;
-        };
-        self.members.push(elomar_ast::arabic::BuiltinUse {
-            span: name.span,
-            kind: elomar_ast::arabic::BuiltinKind::Field,
-            english,
-            english_free: true,
-            arabic_free: true,
-        });
-        name.name = en;
-    }
-
-    /// Whether a method from an `impl` named `name` applies to `ty`.
-    fn user_method_named(&self, ty: &Ty, name: &str) -> bool {
-        self.methods
-            .iter()
-            .any(|e| e.name == name && self.ty_matches(&e.target, ty))
-    }
-
-    /// Records that `name` (in either language) calls the built-in method
-    /// `english` of `ty`; `fields` are the record's fields, if any.
-    pub(crate) fn note_member(&mut self, ty: &Ty, english: &'static str, name: &Ident) {
-        let free = |c: &Self, n: &str| {
-            !c.user_method_named(ty, n)
-                && !matches!(ty, Ty::Record(fs) if fs.iter().any(|(f, _)| f == n))
-        };
-        let arabic_free =
-            elomar_ast::arabic::method_arabic(english).is_some_and(|ar| free(self, ar));
-        self.members.push(elomar_ast::arabic::BuiltinUse {
-            span: name.span,
-            kind: elomar_ast::arabic::BuiltinKind::Member,
-            english,
-            english_free: free(self, english),
-            arabic_free,
-        });
-    }
-}
-
-/// The English name of `name`, a method or the `length` property written in
-/// Arabic, on a value of type `ty` (already resolved).
-pub(crate) fn arabic_member(ty: &Ty, name: &str) -> Option<&'static str> {
-    elomar_ast::arabic::method_names(name).find(|en| {
-        has_method(ty, en)
-            || (*en == "length" && matches!(ty, Ty::List(_) | Ty::Str | Ty::Map(..) | Ty::Set(_)))
-    })
-}
-
 impl Checker {
     /// Checks the argument count; on mismatch reports `E2002`.
     pub(crate) fn arity(
@@ -398,14 +303,9 @@ impl Checker {
                 self.error(
                     "E2001",
                     e.span,
-                    Text::new(
-                        format!(
-                            "type mismatch: expected a number (`Int` or `Float`), found `{shown}`"
-                        ),
-                        format!(
-                            "عدم توافق الأنواع: المتوقع عدد (`Int` أو `Float`) لكن الموجود `{shown}`"
-                        ),
-                    ),
+                    Text::new(format!(
+                        "type mismatch: expected a number (`Int` or `Float`), found `{shown}`"
+                    )),
                 );
                 Ty::Error
             }
@@ -552,15 +452,9 @@ impl Checker {
                 Diagnostic::error(
                     "E2004",
                     span,
-                    Text::new(
-                        "`length` is a property, not a method",
-                        "`length` خاصية وليست دالة",
-                    ),
+                    Text::new("`length` is a property, not a method"),
                 )
-                .with_hint(Text::new(
-                    "write `.length` without `()`",
-                    "اكتب `.length` بدون `()`",
-                )),
+                .with_hint(Text::new("write `.length` without `()`")),
             );
             return Ty::Int;
         }
@@ -625,40 +519,24 @@ impl Checker {
             self.error(
                 "E2004",
                 span,
-                Text::new(
-                    format!("field `{m}` is a value, not a method"),
-                    format!("الحقل `{m}` قيمة وليس دالة"),
-                ),
+                Text::new(format!("field `{m}` is a value, not a method")),
             );
             self.check_args_loosely(args);
             return Ty::Error;
         }
         let shown = self.subst.show(&r);
-        // A name written in Arabic gets the Arabic names in the hint.
-        let available: Vec<String> = methods_of(&r)
-            .iter()
-            .map(|en| match elomar_ast::arabic::method_arabic(en) {
-                Some(ar) if !m.is_ascii() => ar.to_string(),
-                _ => en.to_string(),
-            })
-            .collect();
+        let available: Vec<String> = methods_of(&r).iter().map(|en| en.to_string()).collect();
         let mut diag = Diagnostic::error(
             "E1008",
             name.span,
-            Text::new(
-                format!("type `{shown}` has no method `{m}`"),
-                format!("النوع `{shown}` ليس له دالة تابعة باسم `{m}`"),
-            ),
+            Text::new(format!("type `{shown}` has no method `{m}`")),
         );
         diag = match suggest(m, &available) {
-            Some(s) => diag.with_hint(Text::new(
-                format!("did you mean `{s}`?"),
-                format!("هل تقصد `{s}`؟"),
-            )),
-            None => diag.with_hint(Text::new(
-                format!("available methods: {}", available.join(", ")),
-                format!("الدوال المتاحة: {}", available.join("، ")),
-            )),
+            Some(s) => diag.with_hint(Text::new(format!("did you mean `{s}`?"))),
+            None => diag.with_hint(Text::new(format!(
+                "available methods: {}",
+                available.join(", ")
+            ))),
         };
         self.push(diag);
         self.check_args_loosely(args);
@@ -772,10 +650,9 @@ impl Checker {
             self.error(
                 "E1003",
                 recv.span,
-                Text::new(
-                    format!("`{method}` changes its collection, but this value is temporary"),
-                    format!("`{method}` تعدّل المجموعة، لكن هذه القيمة مؤقتة"),
-                ),
+                Text::new(format!(
+                    "`{method}` changes its collection, but this value is temporary"
+                )),
             );
         }
     }
@@ -862,10 +739,9 @@ impl Checker {
                     self.error(
                         "E2005",
                         span,
-                        Text::new(
-                            format!("`{m}` needs a function that returns `Int` or `Float`, not `{shown}`"),
-                            format!("`{m}` تحتاج دالة تعيد `Int` أو `Float`، لا `{shown}`"),
-                        ),
+                        Text::new(format!(
+                            "`{m}` needs a function that returns `Int` or `Float`, not `{shown}`"
+                        )),
                     );
                     return Some(Ty::Error);
                 }
@@ -882,9 +758,7 @@ impl Checker {
                         "E2005",
                         span,
                         Text::new(
-                            format!("`{m}` needs a key of type `Int`, `Float`, `String` or a tuple of these, not `{shown}`"),
-                            format!("`{m}` تحتاج مفتاحًا من النوع `Int` أو `Float` أو `String` أو صفًّا منها، لا `{shown}`"),
-                        ),
+                            format!("`{m}` needs a key of type `Int`, `Float`, `String` or a tuple of these, not `{shown}`")),
                     );
                 }
                 Ty::option(elem)
@@ -913,10 +787,9 @@ impl Checker {
                     self.error(
                         "E2005",
                         span,
-                        Text::new(
-                            format!("`{m}` needs a key of type `Int` or `String`, not `{shown}`"),
-                            format!("`{m}` تحتاج مفتاحًا من النوع `Int` أو `String`، لا `{shown}`"),
-                        ),
+                        Text::new(format!(
+                            "`{m}` needs a key of type `Int` or `String`, not `{shown}`"
+                        )),
                     );
                 }
                 Ty::Map(Box::new(key), Box::new(list))
@@ -934,18 +807,17 @@ impl Checker {
                 }
                 if !ok {
                     let shown = self.subst.show(&list);
-                    let (need_en, need_ar) = if m == "sum" {
-                        ("numbers", "أعداد")
+                    let need_en = if m == "sum" {
+                        "numbers"
                     } else {
-                        ("numbers or strings", "أعداد أو نصوص")
+                        "numbers or strings"
                     };
                     self.error(
                         "E2005",
                         span,
-                        Text::new(
-                            format!("`{m}` needs a list of {need_en}, but this is `{shown}`"),
-                            format!("`{m}` تحتاج قائمة {need_ar}، لكن هذه `{shown}`"),
-                        ),
+                        Text::new(format!(
+                            "`{m}` needs a list of {need_en}, but this is `{shown}`"
+                        )),
                     );
                     return Some(Ty::Error);
                 }
@@ -994,9 +866,7 @@ impl Checker {
                         "E2005",
                         span,
                         Text::new(
-                            format!("`{m}` needs a key of type `Int`, `Float`, `String` or a tuple of these, not `{shown}`"),
-                            format!("`{m}` تحتاج مفتاحًا من النوع `Int` أو `Float` أو `String`، لا `{shown}`"),
-                        ),
+                            format!("`{m}` needs a key of type `Int`, `Float`, `String` or a tuple of these, not `{shown}`")),
                     );
                 }
                 list
@@ -1008,10 +878,9 @@ impl Checker {
                     self.error(
                         "E2005",
                         span,
-                        Text::new(
-                            format!("`join` needs a `List<String>`, but this is `{shown}`"),
-                            format!("`join` تحتاج `List<String>`، لكن هذه `{shown}`"),
-                        ),
+                        Text::new(format!(
+                            "`join` needs a `List<String>`, but this is `{shown}`"
+                        )),
                     );
                 }
                 Ty::Str
@@ -1145,9 +1014,7 @@ impl Checker {
                         "E2005",
                         span,
                         Text::new(
-                            format!("`Set.map` needs a function that returns `Int` or `String`, not `{shown}`"),
-                            format!("`Set.map` تحتاج دالة تعيد `Int` أو `String`، لا `{shown}`"),
-                        ),
+                            format!("`Set.map` needs a function that returns `Int` or `String`, not `{shown}`")),
                     );
                 }
                 Ty::set(out)

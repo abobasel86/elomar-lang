@@ -89,10 +89,7 @@ pub fn load_with(
         Err(message) => diagnostics.push(Diagnostic::error(
             "E1015",
             Span::default(),
-            Text::new(
-                format!("dependencies: {message}"),
-                format!("الاعتماديات: {message}"),
-            ),
+            Text::new(format!("dependencies: {message}")),
         )),
     }
     let text = match entry_text {

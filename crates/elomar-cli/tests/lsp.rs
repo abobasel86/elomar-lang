@@ -93,7 +93,7 @@ fn language_server_session() {
     );
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_elomar"))
-        .args(["--lang", "en", "lsp"])
+        .args(["lsp"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

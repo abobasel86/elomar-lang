@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use elomar_ast::{Item, Program, Stmt, StmtKind};
-use elomar_diagnostics::{Diagnostic, Lang, SourceFile, SourceMap, Span, render_in};
+use elomar_diagnostics::{Diagnostic, SourceFile, SourceMap, Span, render_in};
 use elomar_interpreter::{Session, Value};
 use rustyline::DefaultEditor;
 use rustyline::error::ReadlineError;
@@ -51,10 +51,7 @@ pub(crate) fn run(reporter: &Reporter) -> ExitCode {
         Ok(ai) => ai,
         Err((config_path, message)) => {
             let shown = config_path.display();
-            reporter.say(
-                &format!("error: invalid `{shown}`: {message}"),
-                &format!("خطأ: الملف `{shown}` غير صالح: {message}"),
-            );
+            reporter.say(&format!("error: invalid `{shown}`: {message}"));
             return ExitCode::from(2);
         }
     };
@@ -72,21 +69,13 @@ pub(crate) fn run(reporter: &Reporter) -> ExitCode {
 }
 
 impl Repl<'_> {
-    fn ar(&self) -> bool {
-        self.reporter.opts.lang == Lang::Ar
-    }
-
     fn main_loop(&mut self) -> ExitCode {
         let version = env!("CARGO_PKG_VERSION");
-        self.reporter.out(
-            &format!("Elomar-Lang {version}. Type code to run it, :help for help, :quit to leave."),
-            &format!("Elomar-Lang {version}. اكتب كودًا لتنفيذه، و:help للمساعدة، و:quit للخروج."),
-        );
+        self.reporter.out(&format!(
+            "Elomar-Lang {version}. Type code to run it, :help for help, :quit to leave."
+        ));
         let Ok(mut editor) = DefaultEditor::new() else {
-            self.reporter.say(
-                "error: cannot read from the terminal",
-                "خطأ: تعذّرت القراءة من الطرفية",
-            );
+            self.reporter.say("error: cannot read from the terminal");
             return ExitCode::from(2);
         };
         let history = history_file();
@@ -142,7 +131,7 @@ impl Repl<'_> {
                 self.decls.clear();
                 self.body.clear();
                 self.session.clear();
-                self.reporter.out("Cleared.", "مُسح كل شيء.");
+                self.reporter.out("Cleared.");
             }
             "show" => {
                 for d in &self.decls {
@@ -152,11 +141,10 @@ impl Repl<'_> {
                     println!("{s}");
                 }
             }
-            "h" | "help" => self.reporter.out(HELP_EN, HELP_AR),
-            other => self.reporter.say(
-                &format!("unknown command `:{other}`; type :help"),
-                &format!("أمر غير معروف `:{other}`؛ اكتب :help"),
-            ),
+            "h" | "help" => self.reporter.out(HELP_EN),
+            other => self
+                .reporter
+                .say(&format!("unknown command `:{other}`; type :help")),
         }
         None
     }
@@ -176,8 +164,7 @@ impl Repl<'_> {
         ) {
             Ok(l) => l,
             Err(e) => {
-                self.reporter
-                    .say(&format!("error: {e}"), &format!("خطأ: {e}"));
+                self.reporter.say(&format!("error: {e}"));
                 return None;
             }
         };
@@ -316,14 +303,7 @@ impl Repl<'_> {
             for n in &mut d.notes {
                 n.span = shift(n.span);
             }
-            let file = SourceFile::new(
-                if self.ar() {
-                    "<المدخل>"
-                } else {
-                    "<input>"
-                },
-                input,
-            );
+            let file = SourceFile::new("<input>", input);
             render_in(&d, &SourceMap::single(file), opts)
         } else {
             render_in(diag, sources, opts)
@@ -361,7 +341,6 @@ fn defines_names(stmts: &[&Stmt]) -> bool {
 /// `impl`, `use`), with the name it defines when it defines one.
 fn declaration_name(input: &str) -> Option<Option<String>> {
     use elomar_lexer::TokenKind as K;
-    // Arabic keywords (`دالة`, `نوع`, …) count as their English spelling.
     let kind = |w: &str| elomar_lexer::keyword(w);
     let mut words = input.split_whitespace().peekable();
     while words
@@ -372,7 +351,7 @@ fn declaration_name(input: &str) -> Option<Option<String>> {
     }
     let word = words.next()?;
     let keyword = match kind(word) {
-        Some(k) => elomar_lexer::keyword_spellings(&k).map_or(word, |(en, _)| en),
+        Some(k) => elomar_lexer::keyword_spelling(&k).unwrap_or(word),
         None => word,
     };
     match keyword {
@@ -461,15 +440,3 @@ open bracket continues on the next one.
 
 Ctrl+C clears an unfinished input. `await` works at the prompt, and
 functions see their parameters, not the variables typed at the prompt.";
-
-const HELP_AR: &str = "\
-اكتب كودًا واضغط Enter. التعبير يُظهر قيمته، و`let` و`var` و`fn` و`type`
-وغيرها تُحفظ للأسطر التالية. والسطر الذي فيه قوس مفتوح يكمل في السطر التالي.
-
-  :help    هذه المساعدة
-  :show    ما كتبته حتى الآن
-  :reset   امسح كل شيء
-  :quit    اخرج (أو Ctrl+D)
-
-Ctrl+C يمسح مدخلًا لم يكتمل. و`await` تعمل مباشرة، والدوال ترى معاملاتها لا
-المتغيرات المكتوبة في السطر التفاعلي.";

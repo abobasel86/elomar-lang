@@ -28,15 +28,6 @@ function executable() {
   return settings().get('path') || 'elomar';
 }
 
-/** `en` or `ar`, from the setting or VS Code's display language. */
-function messageLanguage() {
-  const chosen = settings().get('language');
-  if (chosen === 'en' || chosen === 'ar') {
-    return chosen;
-  }
-  return vscode.env.language.toLowerCase().startsWith('ar') ? 'ar' : 'en';
-}
-
 function isElomarFile(doc) {
   return doc.languageId === 'elomar' && doc.uri.scheme === 'file';
 }
@@ -76,7 +67,7 @@ class Server {
     /** Documents the server has open, by URI string, with their version. */
     this.open = new Map();
     this.failed = false;
-    this.child = cp.spawn(executable(), ['--lang', messageLanguage(), 'lsp'], {
+    this.child = cp.spawn(executable(), ['lsp'], {
       stdio: ['pipe', 'pipe', 'ignore'],
     });
     this.child.on('error', (err) => {
@@ -430,7 +421,7 @@ async function runFile(file) {
     vscode.workspace.getWorkspaceFolder(uri) || vscode.TaskScope.Workspace,
     `run ${path.basename(file)}`,
     'elomar',
-    new vscode.ProcessExecution(executable(), ['--lang', messageLanguage(), 'run', file], {
+    new vscode.ProcessExecution(executable(), ['run', file], {
       cwd: path.dirname(file),
     }),
   );
@@ -476,7 +467,7 @@ const launchProvider = {
 const adapterFactory = {
   createDebugAdapterDescriptor(session) {
     const program = session.configuration.program;
-    return new vscode.DebugAdapterExecutable(executable(), ['--lang', messageLanguage(), 'dap'], {
+    return new vscode.DebugAdapterExecutable(executable(), ['dap'], {
       cwd: program ? path.dirname(program) : undefined,
     });
   },
@@ -487,7 +478,7 @@ const formatter = {
   provideDocumentFormattingEdits(doc) {
     return new Promise((resolve) => {
       const text = doc.getText();
-      const child = cp.spawn(executable(), ['--lang', messageLanguage(), 'fmt', '--stdin'], {
+      const child = cp.spawn(executable(), ['fmt', '--stdin'], {
         cwd: path.dirname(doc.uri.fsPath),
       });
       let output = '';

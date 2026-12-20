@@ -159,21 +159,14 @@ pub(crate) fn files(name: &str, provider: &str) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// What to do before the first run, in English and Arabic.
-pub(crate) fn before_running(provider: &str) -> (&'static str, &'static str) {
+/// What to do before the first run.
+pub(crate) fn before_running(provider: &str) -> &'static str {
     match provider {
-        "ollama" => (
-            "  ollama pull qwen2.5:7b\n  ollama pull nomic-embed-text\n",
-            "  ollama pull qwen2.5:7b\n  ollama pull nomic-embed-text\n",
-        ),
-        "openai" => (
-            "  put a chat model id in `model` in elomar.toml\n  $env:OPENAI_API_KEY = \"...\"   (in your own terminal)\n",
-            "  اكتب معرّف نموذج محادثة في `model` في elomar.toml\n  $env:OPENAI_API_KEY = \"...\"   (في نافذتك أنت)\n",
-        ),
-        "anthropic" => (
-            "  $env:ANTHROPIC_API_KEY = \"...\"   (in your own terminal)\n",
-            "  $env:ANTHROPIC_API_KEY = \"...\"   (في نافذتك أنت)\n",
-        ),
-        _ => ("", ""),
+        "ollama" => "  ollama pull qwen2.5:7b\n  ollama pull nomic-embed-text\n",
+        "openai" => {
+            "  put a chat model id in `model` in elomar.toml\n  $env:OPENAI_API_KEY = \"...\"   (in your own terminal)\n"
+        }
+        "anthropic" => "  $env:ANTHROPIC_API_KEY = \"...\"   (in your own terminal)\n",
+        _ => "",
     }
 }

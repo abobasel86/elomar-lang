@@ -25,11 +25,3 @@ The safeguards are the same as for OpenAI (see
 `network_hosts` allowlist, the key read at call time and masked in errors, a
 call budget, answers checked against `Ticket`, and your input sent as data.
 If Claude declines a request, the answer is `AIError.PolicyDenied`.
-
----
-
-## بالعربية
-
-ضع مفتاح Anthropic في متغير البيئة `ANTHROPIC_API_KEY` (لا تكتبه في أي ملف)، ثم شغّل
-`elomar run examples/ai-claude/main.elo`. النموذج الافتراضي `claude-opus-5-5`، ويمكن تغييره
-من `model` في `elomar.toml`.

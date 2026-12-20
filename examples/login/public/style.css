@@ -1,4 +1,4 @@
-/* تنسيق الموقع: يُرسله `خادم.ملف_ثابت` من مجلد public. */
+/* The site's styles, sent from the public folder by `server.static`. */
 :root {
   --ink: #1f2933;
   --muted: #616e7c;
@@ -11,7 +11,7 @@ body {
   margin: 0 auto;
   max-width: 34rem;
   padding: 2rem 1rem;
-  font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
+  font-family: "Segoe UI", Tahoma, sans-serif;
   line-height: 1.7;
   color: var(--ink);
   background: var(--bg);
@@ -67,10 +67,8 @@ button {
   color: var(--muted);
 }
 
-/* نص المنشور: HTML من `خادم.ماركداون`. */
+/* A post's text: HTML from `server.markdown`. */
 .post pre {
-  direction: ltr;
-  text-align: left;
   overflow-x: auto;
   padding: 0.75rem;
   background: #fff;

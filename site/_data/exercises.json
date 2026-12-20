@@ -4,12 +4,10 @@
    "id": "start-hello",
    "mode": "program",
    "title": {
-    "en": "Say hello",
-    "ar": "قل مرحبًا"
+    "en": "Say hello"
    },
    "task": {
-    "en": "Write a program that prints `Hello, Elomar!`.",
-    "ar": "اكتب برنامجًا يطبع `Hello, Elomar!`."
+    "en": "Write a program that prints `Hello, Elomar!`."
    },
    "starter": "fn main() {\n    // ...\n}\n",
    "solution": "fn main() {\n    print(\"Hello, Elomar!\")\n}\n",
@@ -22,9 +20,6 @@
    "hints": {
     "en": [
      "`print(...)` shows a value. Text goes between double quotes."
-    ],
-    "ar": [
-     "`print(...)` تعرض قيمة، والنص يُكتب بين علامتي تنصيص مزدوجتين."
     ]
    }
   },
@@ -32,12 +27,10 @@
    "id": "start-welcome",
    "mode": "program",
    "title": {
-    "en": "Welcome the user",
-    "ar": "رحّب بالمستخدم"
+    "en": "Welcome the user"
    },
    "task": {
-    "en": "Ask `Your name? ` with `input`, then print `Welcome, ` followed by the name and `!`. For Lina: `Welcome, Lina!`.",
-    "ar": "اسأل `Your name? ` باستخدام `input`، ثم اطبع `Welcome, ` يليها الاسم ثم `!`. فمع Lina يطبع: `Welcome, Lina!`."
+    "en": "Ask `Your name? ` with `input`, then print `Welcome, ` followed by the name and `!`. For Lina: `Welcome, Lina!`."
    },
    "starter": "fn main() {\n    // ...\n}\n",
    "solution": "fn main() {\n    let name = input(\"Your name? \")\n    print(\"Welcome, {name}!\")\n}\n",
@@ -50,19 +43,15 @@
     },
     {
      "inputs": [
-      "عمر"
+      "Zoë"
      ],
-     "expect": "Your name? Welcome, عمر!"
+     "expect": "Your name? Welcome, Zoë!"
     }
    ],
    "hints": {
     "en": [
      "`let name = input(\"Your name? \")` keeps the answer in `name`.",
      "Put a value into text with braces: `\"Welcome, {name}!\"`."
-    ],
-    "ar": [
-     "`let name = input(\"Your name? \")` تحفظ الجواب في `name`.",
-     "ضع القيمة داخل النص بين قوسين معقوفين: `\"Welcome, {name}!\"`."
     ]
    }
   }
@@ -72,12 +61,10 @@
    "id": "basics-full-name",
    "mode": "function",
    "title": {
-    "en": "A full name",
-    "ar": "الاسم الكامل"
+    "en": "A full name"
    },
    "task": {
-    "en": "Complete `full_name` so it returns the first and last name with a space between: `full_name(\"Lina\", \"Haddad\")` is `Lina Haddad`.",
-    "ar": "أكمل الدالة `full_name` لتُرجع الاسم الأول والأخير بينهما مسافة: `full_name(\"Lina\", \"Haddad\")` تُرجع `Lina Haddad`."
+    "en": "Complete `full_name` so it returns the first and last name with a space between: `full_name(\"Lina\", \"Haddad\")` is `Lina Haddad`."
    },
    "starter": "fn full_name(first: String, last: String) -> String {\n    return \"\"\n}\n",
    "solution": "fn full_name(first: String, last: String) -> String {\n    return \"{first} {last}\"\n}\n",
@@ -87,16 +74,13 @@
      "expect": "Lina Haddad"
     },
     {
-     "expr": "full_name(\"عمر\", \"الخطيب\")",
-     "expect": "عمر الخطيب"
+     "expr": "full_name(\"Zoë\", \"Brontë\")",
+     "expect": "Zoë Brontë"
     }
    ],
    "hints": {
     "en": [
      "Text with values inside: `\"{first} {last}\"`."
-    ],
-    "ar": [
-     "نص بداخله قيم: `\"{first} {last}\"`."
     ]
    }
   },
@@ -104,12 +88,10 @@
    "id": "basics-shout",
    "mode": "function",
    "title": {
-    "en": "Shout",
-    "ar": "اصرخ"
+    "en": "Shout"
    },
    "task": {
-    "en": "Complete `shout` so it returns the text in capital letters, followed by `!`: `shout(\"hello\")` is `HELLO!`.",
-    "ar": "أكمل الدالة `shout` لتُرجع النص بحروف كبيرة يليه `!`: `shout(\"hello\")` تُرجع `HELLO!`."
+    "en": "Complete `shout` so it returns the text in capital letters, followed by `!`: `shout(\"hello\")` is `HELLO!`."
    },
    "starter": "fn shout(text: String) -> String {\n    return text\n}\n",
    "solution": "fn shout(text: String) -> String {\n    return text.upper() + \"!\"\n}\n",
@@ -127,10 +109,6 @@
     "en": [
      "`text.upper()` gives the text in capital letters.",
      "`+` joins two texts."
-    ],
-    "ar": [
-     "`text.upper()` تعطي النص بحروف كبيرة.",
-     "`+` تصل نصين معًا."
     ]
    }
   },
@@ -138,12 +116,10 @@
    "id": "basics-initials",
    "mode": "function",
    "title": {
-    "en": "Initials",
-    "ar": "الأحرف الأولى"
+    "en": "Initials"
    },
    "task": {
-    "en": "Complete `initials`: the first letter of each name, in capitals, each followed by a dot. `initials(\"lina\", \"haddad\")` is `L.H.`.",
-    "ar": "أكمل الدالة `initials`: الحرف الأول من كل اسم، بحرف كبير، يلي كلًّا منهما نقطة. `initials(\"lina\", \"haddad\")` تُرجع `L.H.`."
+    "en": "Complete `initials`: the first letter of each name, in capitals, each followed by a dot. `initials(\"lina\", \"haddad\")` is `L.H.`."
    },
    "starter": "fn initials(first: String, last: String) -> String {\n    return \"\"\n}\n",
    "solution": "fn initials(first: String, last: String) -> String {\n    let a = first.slice(0, 1).upper()\n    let b = last.slice(0, 1).upper()\n    return \"{a}.{b}.\"\n}\n",
@@ -161,10 +137,6 @@
     "en": [
      "`first.slice(0, 1)` is the first letter.",
      "Then `.upper()`, and put both in a text: `\"{a}.{b}.\"`."
-    ],
-    "ar": [
-     "`first.slice(0, 1)` هو الحرف الأول.",
-     "ثم `.upper()`، وضع الحرفين في نص: `\"{a}.{b}.\"`."
     ]
    }
   }
@@ -174,12 +146,10 @@
    "id": "control-grade",
    "mode": "function",
    "title": {
-    "en": "Grades",
-    "ar": "التقديرات"
+    "en": "Grades"
    },
    "task": {
-    "en": "Complete `grade`: `\"excellent\"` from 90, `\"good\"` from 70, `\"pass\"` from 50, and `\"fail\"` below 50.",
-    "ar": "أكمل الدالة `grade`: تُرجع `\"excellent\"` من 90 فأكثر، و`\"good\"` من 70، و`\"pass\"` من 50، و`\"fail\"` لما دون 50."
+    "en": "Complete `grade`: `\"excellent\"` from 90, `\"good\"` from 70, `\"pass\"` from 50, and `\"fail\"` below 50."
    },
    "starter": "fn grade(score: Int) -> String {\n    return \"fail\"\n}\n",
    "solution": "fn grade(score: Int) -> String {\n    if score >= 90 {\n        return \"excellent\"\n    } else if score >= 70 {\n        return \"good\"\n    } else if score >= 50 {\n        return \"pass\"\n    }\n    return \"fail\"\n}\n",
@@ -209,10 +179,6 @@
     "en": [
      "Start with the highest grade: `if score >= 90 { return \"excellent\" }`.",
      "Then `else if score >= 70 { ... }`, and so on."
-    ],
-    "ar": [
-     "ابدأ بأعلى تقدير: `if score >= 90 { return \"excellent\" }`.",
-     "ثم `else if score >= 70 { ... }`، وهكذا."
     ]
    }
   },
@@ -220,12 +186,10 @@
    "id": "control-sum-to",
    "mode": "function",
    "title": {
-    "en": "Add them up",
-    "ar": "اجمعها"
+    "en": "Add them up"
    },
    "task": {
-    "en": "Complete `sum_to`: the sum of the whole numbers from 1 to `n`. `sum_to(4)` is 1 + 2 + 3 + 4 = `10`; `sum_to(0)` is `0`.",
-    "ar": "أكمل الدالة `sum_to`: مجموع الأعداد الصحيحة من 1 إلى `n`. `sum_to(4)` تساوي 1 + 2 + 3 + 4 = `10`، و`sum_to(0)` تساوي `0`."
+    "en": "Complete `sum_to`: the sum of the whole numbers from 1 to `n`. `sum_to(4)` is 1 + 2 + 3 + 4 = `10`; `sum_to(0)` is `0`."
    },
    "starter": "fn sum_to(n: Int) -> Int {\n    var total = 0\n    return total\n}\n",
    "solution": "fn sum_to(n: Int) -> Int {\n    var total = 0\n    for i in 1..=n {\n        total += i\n    }\n    return total\n}\n",
@@ -251,10 +215,6 @@
     "en": [
      "A loop over the numbers: `for i in 1..=n { ... }`.",
      "Inside it, `total += i`."
-    ],
-    "ar": [
-     "حلقة على الأعداد: `for i in 1..=n { ... }`.",
-     "وداخلها `total += i`."
     ]
    }
   },
@@ -262,12 +222,10 @@
    "id": "control-fizzbuzz",
    "mode": "function",
    "title": {
-    "en": "Fizz and Buzz",
-    "ar": "Fizz وBuzz"
+    "en": "Fizz and Buzz"
    },
    "task": {
-    "en": "Complete `fizzbuzz`: `\"FizzBuzz\"` if `n` divides by 3 and by 5, `\"Fizz\"` if only by 3, `\"Buzz\"` if only by 5, and otherwise the number as text.",
-    "ar": "أكمل الدالة `fizzbuzz`: تُرجع `\"FizzBuzz\"` إن قبل `n` القسمة على 3 وعلى 5، و`\"Fizz\"` إن قبلها على 3 فقط، و`\"Buzz\"` إن قبلها على 5 فقط، وإلا فالعدد نفسه نصًّا."
+    "en": "Complete `fizzbuzz`: `\"FizzBuzz\"` if `n` divides by 3 and by 5, `\"Fizz\"` if only by 3, `\"Buzz\"` if only by 5, and otherwise the number as text."
    },
    "starter": "fn fizzbuzz(n: Int) -> String {\n    return \"\"\n}\n",
    "solution": "fn fizzbuzz(n: Int) -> String {\n    if n % 15 == 0 {\n        return \"FizzBuzz\"\n    } else if n % 3 == 0 {\n        return \"Fizz\"\n    } else if n % 5 == 0 {\n        return \"Buzz\"\n    }\n    return to_string(n)\n}\n",
@@ -293,10 +251,6 @@
     "en": [
      "`n % 3 == 0` is true when `n` divides by 3.",
      "Check both (15) first. `to_string(n)` turns the number into text."
-    ],
-    "ar": [
-     "`n % 3 == 0` صحيحة حين يقبل `n` القسمة على 3.",
-     "افحص الحالتين معًا (15) أولًا. و`to_string(n)` تحوّل العدد إلى نص."
     ]
    }
   }
@@ -306,12 +260,10 @@
    "id": "collections-evens",
    "mode": "function",
    "title": {
-    "en": "Even numbers",
-    "ar": "الأعداد الزوجية"
+    "en": "Even numbers"
    },
    "task": {
-    "en": "Complete `evens`: only the even numbers of the list, in the same order. `evens([1, 2, 3, 4])` is `[2, 4]`.",
-    "ar": "أكمل الدالة `evens`: الأعداد الزوجية فقط من القائمة، بالترتيب نفسه. `evens([1, 2, 3, 4])` تُرجع `[2, 4]`."
+    "en": "Complete `evens`: only the even numbers of the list, in the same order. `evens([1, 2, 3, 4])` is `[2, 4]`."
    },
    "starter": "fn evens(numbers: List<Int>) -> List<Int> {\n    return numbers\n}\n",
    "solution": "fn evens(numbers: List<Int>) -> List<Int> {\n    return numbers.filter(|n| n % 2 == 0)\n}\n",
@@ -333,10 +285,6 @@
     "en": [
      "`numbers.filter(|n| ...)` keeps the items for which the function is true.",
      "A number is even when `n % 2 == 0`."
-    ],
-    "ar": [
-     "`numbers.filter(|n| ...)` تُبقي العناصر التي تكون الدالة صحيحة لها.",
-     "العدد زوجي حين `n % 2 == 0`."
     ]
    }
   },
@@ -344,12 +292,10 @@
    "id": "collections-passed",
    "mode": "function",
    "title": {
-    "en": "Who passed?",
-    "ar": "من نجح؟"
+    "en": "Who passed?"
    },
    "task": {
-    "en": "Complete `passed`: the names with 60 or more, sorted, separated by `, `. For `[\"Lina\": 91, \"Omar\": 55, \"Sara\": 78]` it is `Lina, Sara`.",
-    "ar": "أكمل الدالة `passed`: أسماء من حصلوا على 60 فأكثر، مرتبة، بينها `, `. فمع `[\"Lina\": 91, \"Omar\": 55, \"Sara\": 78]` تُرجع `Lina, Sara`."
+    "en": "Complete `passed`: the names with 60 or more, sorted, separated by `, `. For `[\"Lina\": 91, \"Omar\": 55, \"Sara\": 78]` it is `Lina, Sara`."
    },
    "starter": "fn passed(scores: Map<String, Int>) -> String {\n    return \"\"\n}\n",
    "solution": "fn passed(scores: Map<String, Int>) -> String {\n    let names = scores.keys().filter(|name| scores[name] >= 60)\n    return names.sorted().join(\", \")\n}\n",
@@ -371,10 +317,6 @@
     "en": [
      "`scores.keys()` is the list of names; `scores[name]` is a name's score.",
      "`filter`, then `.sorted()`, then `.join(\", \")`."
-    ],
-    "ar": [
-     "`scores.keys()` قائمة الأسماء، و`scores[name]` درجة الاسم.",
-     "استخدم `filter`، ثم `.sorted()`، ثم `.join(\", \")`."
     ]
    }
   },
@@ -382,12 +324,10 @@
    "id": "collections-unique-words",
    "mode": "function",
    "title": {
-    "en": "Different words",
-    "ar": "الكلمات المختلفة"
+    "en": "Different words"
    },
    "task": {
-    "en": "Complete `unique_words`: how many different words the text has. `unique_words(\"the cat and the dog\")` is `4`.",
-    "ar": "أكمل الدالة `unique_words`: عدد الكلمات المختلفة في النص. `unique_words(\"the cat and the dog\")` تُرجع `4`."
+    "en": "Complete `unique_words`: how many different words the text has. `unique_words(\"the cat and the dog\")` is `4`."
    },
    "starter": "fn unique_words(text: String) -> Int {\n    return 0\n}\n",
    "solution": "fn unique_words(text: String) -> Int {\n    return set(text.words()).length\n}\n",
@@ -401,7 +341,7 @@
      "expect": "1"
     },
     {
-     "expr": "unique_words(\"كتاب قلم كتاب\")",
+     "expr": "unique_words(\"café thé café\")",
      "expect": "2"
     }
    ],
@@ -409,10 +349,6 @@
     "en": [
      "`text.words()` splits the text into a list of words.",
      "A set keeps each item once: `set(list).length`."
-    ],
-    "ar": [
-     "`text.words()` تقسم النص إلى قائمة كلمات.",
-     "المجموعة تحفظ كل عنصر مرة واحدة: `set(list).length`."
     ]
    }
   }
@@ -422,12 +358,10 @@
    "id": "types-best",
    "mode": "function",
    "title": {
-    "en": "The best student",
-    "ar": "الطالب الأول"
+    "en": "The best student"
    },
    "task": {
-    "en": "Complete `best`: the name of the student with the highest grade, or `\"nobody\"` if the list is empty.",
-    "ar": "أكمل الدالة `best`: اسم الطالب صاحب أعلى درجة، أو `\"nobody\"` إن كانت القائمة فارغة."
+    "en": "Complete `best`: the name of the student with the highest grade, or `\"nobody\"` if the list is empty."
    },
    "starter": "type Student = { name: String, grade: Int }\n\nfn best(students: List<Student>) -> String {\n    return \"nobody\"\n}\n",
    "solution": "type Student = { name: String, grade: Int }\n\nfn best(students: List<Student>) -> String {\n    return match students.max_by(|s| s.grade) {\n        Some(s) => s.name\n        None => \"nobody\"\n    }\n}\n",
@@ -449,10 +383,6 @@
     "en": [
      "`students.max_by(|s| s.grade)` gives `Some(student)`, or `None` for an empty list.",
      "Handle both with `match`: `Some(s) => s.name`, `None => \"nobody\"`."
-    ],
-    "ar": [
-     "`students.max_by(|s| s.grade)` تعطي `Some(student)`، أو `None` لقائمة فارغة.",
-     "تعامل مع الحالتين بـ `match`: `Some(s) => s.name` و`None => \"nobody\"`."
     ]
    }
   },
@@ -460,12 +390,10 @@
    "id": "types-safe-div",
    "mode": "function",
    "title": {
-    "en": "Safe division",
-    "ar": "قسمة آمنة"
+    "en": "Safe division"
    },
    "task": {
-    "en": "Complete `safe_div`: `None` when `b` is 0, otherwise `Some` of the whole-number division. `safe_div(7, 2)` is `Some(3)`.",
-    "ar": "أكمل الدالة `safe_div`: تُرجع `None` حين يكون `b` صفرًا، وإلا `Some` بناتج القسمة الصحيحة. `safe_div(7, 2)` تُرجع `Some(3)`."
+    "en": "Complete `safe_div`: `None` when `b` is 0, otherwise `Some` of the whole-number division. `safe_div(7, 2)` is `Some(3)`."
    },
    "starter": "fn safe_div(a: Int, b: Int) -> Option<Int> {\n    return None\n}\n",
    "solution": "fn safe_div(a: Int, b: Int) -> Option<Int> {\n    if b == 0 {\n        return None\n    }\n    return Some(a div b)\n}\n",
@@ -487,10 +415,6 @@
     "en": [
      "`a div b` divides whole numbers.",
      "Return `None` early when `b == 0`."
-    ],
-    "ar": [
-     "`a div b` تقسم الأعداد الصحيحة.",
-     "أرجع `None` مبكرًا حين `b == 0`."
     ]
    }
   },
@@ -498,12 +422,10 @@
    "id": "types-percent",
    "mode": "function",
    "title": {
-    "en": "Read a percentage",
-    "ar": "اقرأ نسبة مئوية"
+    "en": "Read a percentage"
    },
    "task": {
-    "en": "Complete `parse_percent`: `Ok(n)` for a whole number from 0 to 100, `Err(\"not a number\")` when the text is not a number, and `Err(\"out of range\")` otherwise.",
-    "ar": "أكمل الدالة `parse_percent`: تُرجع `Ok(n)` لعدد صحيح من 0 إلى 100، و`Err(\"not a number\")` حين لا يكون النص عددًا، و`Err(\"out of range\")` فيما عدا ذلك."
+    "en": "Complete `parse_percent`: `Ok(n)` for a whole number from 0 to 100, `Err(\"not a number\")` when the text is not a number, and `Err(\"out of range\")` otherwise."
    },
    "starter": "fn parse_percent(text: String) -> Result<Int, String> {\n    return Err(\"not a number\")\n}\n",
    "solution": "fn parse_percent(text: String) -> Result<Int, String> {\n    return match text.parse_int() {\n        Some(n) => match n >= 0 && n <= 100 {\n            true => Ok(n)\n            false => Err(\"out of range\")\n        }\n        None => Err(\"not a number\")\n    }\n}\n",
@@ -533,10 +455,6 @@
     "en": [
      "`text.parse_int()` gives `Some(n)` or `None`.",
      "Inside `Some(n)`, check `n >= 0 && n <= 100`."
-    ],
-    "ar": [
-     "`text.parse_int()` تعطي `Some(n)` أو `None`.",
-     "داخل `Some(n)` افحص `n >= 0 && n <= 100`."
     ]
    }
   }
@@ -546,12 +464,10 @@
    "id": "data-json",
    "mode": "function",
    "title": {
-    "en": "Read JSON",
-    "ar": "اقرأ JSON"
+    "en": "Read JSON"
    },
    "task": {
-    "en": "Complete `people`: read the JSON text as a `City` and return its `people`, or `-1` if the JSON is not a valid `City`.",
-    "ar": "أكمل الدالة `people`: اقرأ نص JSON على أنه `City` وأرجع قيمة `people`، أو `-1` إن لم يكن النص `City` صحيحة."
+    "en": "Complete `people`: read the JSON text as a `City` and return its `people`, or `-1` if the JSON is not a valid `City`."
    },
    "starter": "use std.json\n\ntype City = { name: String, people: Int }\n\nfn people(text: String) -> Int {\n    return -1\n}\n",
    "solution": "use std.json\n\ntype City = { name: String, people: Int }\n\nfn people(text: String) -> Int {\n    return match json.parse<City>(text) {\n        Ok(city) => city.people\n        Err(_) => -1\n    }\n}\n",
@@ -573,10 +489,6 @@
     "en": [
      "`json.parse<City>(text)` gives `Ok(city)` or `Err(error)`.",
      "`Err(_) => -1` handles every error."
-    ],
-    "ar": [
-     "`json.parse<City>(text)` تعطي `Ok(city)` أو `Err(error)`.",
-     "`Err(_) => -1` تتعامل مع كل خطأ."
     ]
    }
   }
@@ -586,12 +498,10 @@
    "id": "web-post-id",
    "mode": "function",
    "title": {
-    "en": "The number in the path",
-    "ar": "الرقم في المسار"
+    "en": "The number in the path"
    },
    "task": {
-    "en": "Complete `post_id`: if `path` is `/posts/` followed by a number, such as `/posts/42`, return that number; for any other path, return `-1`.",
-    "ar": "أكمل الدالة `post_id`: إن كان `path` هو `/posts/` يليه رقم، مثل `/posts/42`، فأرجع ذلك الرقم؛ ولأي مسار آخر أرجع `-1`."
+    "en": "Complete `post_id`: if `path` is `/posts/` followed by a number, such as `/posts/42`, return that number; for any other path, return `-1`."
    },
    "starter": "use std.server\n\nfn post_id(path: String) -> Int {\n    return -1\n}\n",
    "solution": "use std.server\n\nfn post_id(path: String) -> Int {\n    return match server.match_path(\"/posts/:id\", path) {\n        Some(parts) => parts[\"id\"].parse_int().unwrap_or(-1)\n        None => -1\n    }\n}\n",
@@ -617,10 +527,6 @@
     "en": [
      "`server.match_path(\"/posts/:id\", path)` gives `Some(parts)`, where `parts[\"id\"]` is the text after `/posts/`, or `None`.",
      "`text.parse_int()` gives `Some(number)` or `None`; `.unwrap_or(-1)` turns `None` into `-1`."
-    ],
-    "ar": [
-     "`server.match_path(\"/posts/:id\", path)` تعطي `Some(parts)`، و`parts[\"id\"]` هو النص بعد `/posts/`، أو `None`.",
-     "`text.parse_int()` تعطي `Some(number)` أو `None`، و`.unwrap_or(-1)` تجعل `None` هي `-1`."
     ]
    }
   },
@@ -628,12 +534,10 @@
    "id": "web-escape-list",
    "mode": "function",
    "title": {
-    "en": "A safe list of names",
-    "ar": "قائمة أسماء آمنة"
+    "en": "A safe list of names"
    },
    "task": {
-    "en": "Complete `names_list`: return an HTML list, `<ul>`, with one `<li>` for each name and no spaces or new lines. The names come from visitors, so each one must be escaped: `<b>` in a name is shown, not used.",
-    "ar": "أكمل الدالة `names_list`: أرجع قائمة HTML، `<ul>`، فيها `<li>` لكل اسم، دون مسافات أو أسطر جديدة. الأسماء من الزوار، فيجب أن يُهرَّب كل اسم: `<b>` في الاسم يُعرض ولا يُستعمل."
+    "en": "Complete `names_list`: return an HTML list, `<ul>`, with one `<li>` for each name and no spaces or new lines. The names come from visitors, so each one must be escaped: `<b>` in a name is shown, not used."
    },
    "starter": "use std.server\n\nfn names_list(names: List<String>) -> String {\n    return \"<ul></ul>\"\n}\n",
    "solution": "use std.server\n\nfn names_list(names: List<String>) -> String {\n    var html = \"<ul>\"\n    for name in names {\n        html = html + \"<li>{server.escape(name)}</li>\"\n    }\n    return html + \"</ul>\"\n}\n",
@@ -655,10 +559,6 @@
     "en": [
      "Start with `var html = \"<ul>\"`, add to it in a `for` loop, and end with `\"</ul>\"`.",
      "`server.escape(name)` turns `<` into `&lt;` and `&` into `&amp;`: put it inside the `<li>`."
-    ],
-    "ar": [
-     "ابدأ بـ `var html = \"<ul>\"`، وأضف إليه في حلقة `for`، واختم بـ `\"</ul>\"`.",
-     "`server.escape(name)` تجعل `<` هي `&lt;` و`&` هي `&amp;`: ضعها داخل `<li>`."
     ]
    }
   },
@@ -666,12 +566,10 @@
    "id": "web-post-html",
    "mode": "function",
    "title": {
-    "en": "A post as HTML",
-    "ar": "منشور بصيغة HTML"
+    "en": "A post as HTML"
    },
    "task": {
-    "en": "Complete `post_html`: return the `title` in an `<h1>`, escaped, followed by the `body` turned from Markdown into HTML. A visitor wrote both, so neither may run a script.",
-    "ar": "أكمل الدالة `post_html`: أرجع العنوان `title` في `<h1>` مهرَّبًا، يليه النص `body` محوَّلًا من Markdown إلى HTML. كتبهما زائر، فلا يجوز أن يشغّل أيٌّ منهما سكربتًا."
+    "en": "Complete `post_html`: return the `title` in an `<h1>`, escaped, followed by the `body` turned from Markdown into HTML. A visitor wrote both, so neither may run a script."
    },
    "starter": "use std.server\n\nfn post_html(title: String, body: String) -> String {\n    return \"\"\n}\n",
    "solution": "use std.server\n\nfn post_html(title: String, body: String) -> String {\n    return \"<h1>{server.escape(title)}</h1>\" + server.markdown(body)\n}\n",
@@ -689,10 +587,6 @@
     "en": [
      "The title is plain text: `server.escape(title)`. The body is Markdown: `server.markdown(body)`.",
      "`server.markdown` already makes the body safe, and it ends with a new line; join the two parts with `+`."
-    ],
-    "ar": [
-     "العنوان نص عادي: `server.escape(title)`. والنص Markdown: `server.markdown(body)`.",
-     "`server.markdown` تجعل النص آمنًا من نفسها، وتنتهي بسطر جديد؛ اجمع الجزأين بـ `+`."
     ]
    }
   }
@@ -702,12 +596,10 @@
    "id": "ai-closest",
    "mode": "program",
    "title": {
-    "en": "The closest note",
-    "ar": "أقرب ملاحظة"
+    "en": "The closest note"
    },
    "task": {
-    "en": "Use `ai.search` with the model `\"mock\"` to print the note closest in meaning to `\"where the cat sleeps\"`: only its text.",
-    "ar": "استخدم `ai.search` مع النموذج `\"mock\"` لتطبع الملاحظة الأقرب في المعنى إلى `\"where the cat sleeps\"`: نصها فقط."
+    "en": "Use `ai.search` with the model `\"mock\"` to print the note closest in meaning to `\"where the cat sleeps\"`: only its text."
    },
    "starter": "use std.ai\n\nasync fn main() {\n    let notes = [\"paying the electricity bill\", \"the cat sleeps on the mat\", \"feeding the cat\"]\n    // ...\n}\n",
    "solution": "use std.ai\n\nasync fn main() {\n    let notes = [\"paying the electricity bill\", \"the cat sleeps on the mat\", \"feeding the cat\"]\n    match await ai.search(\"mock\", \"where the cat sleeps\", notes) {\n        Ok(hits) => print(hits[0].text)\n        Err(e) => print(e.message())\n    }\n}\n",
@@ -721,10 +613,6 @@
     "en": [
      "`await ai.search(model, query, texts)` gives a `Result`: `match` on it.",
      "The hits come closest first, so the answer is `hits[0].text`."
-    ],
-    "ar": [
-     "`await ai.search(model, query, texts)` تعطي `Result`: استخدم `match` عليها.",
-     "النتائج مرتبة من الأقرب، فالجواب `hits[0].text`."
     ]
    }
   },
@@ -732,12 +620,10 @@
    "id": "ai-related",
    "mode": "program",
    "title": {
-    "en": "How many are related?",
-    "ar": "كم منها له علاقة؟"
+    "en": "How many are related?"
    },
    "task": {
-    "en": "Search the notes for `\"the cat\"` with the model `\"mock\"`, and print how many have a `score` above `0.5`.",
-    "ar": "ابحث في الملاحظات عن `\"the cat\"` بالنموذج `\"mock\"`، واطبع عدد التي `score` فيها أكبر من `0.5`."
+    "en": "Search the notes for `\"the cat\"` with the model `\"mock\"`, and print how many have a `score` above `0.5`."
    },
    "starter": "use std.ai\n\nasync fn main() {\n    let notes = [\"the cat sleeps on the mat\", \"feeding the cat\", \"paying the bill\", \"a dog in the park\"]\n    // ...\n}\n",
    "solution": "use std.ai\n\nasync fn main() {\n    let notes = [\"the cat sleeps on the mat\", \"feeding the cat\", \"paying the bill\", \"a dog in the park\"]\n    match await ai.search(\"mock\", \"the cat\", notes) {\n        Ok(hits) => print(hits.count(|h| h.score > 0.5))\n        Err(e) => print(e.message())\n    }\n}\n",
@@ -751,10 +637,6 @@
     "en": [
      "Each hit is a record with `text` and `score`.",
      "`hits.count(|h| h.score > 0.5)`"
-    ],
-    "ar": [
-     "كل نتيجة سجل فيه `text` و`score`.",
-     "`hits.count(|h| h.score > 0.5)`"
     ]
    }
   },
@@ -762,12 +644,10 @@
    "id": "ai-failure",
    "mode": "program",
    "title": {
-    "en": "When the model fails",
-    "ar": "حين يفشل النموذج"
+    "en": "When the model fails"
    },
    "task": {
-    "en": "No model named `\"weather\"` is set up. Ask it anyway with `ai.infer<String>(\"weather\", \"Say hi\", \"x\")`, and when it fails print `failed: ` followed by the kind of the error.",
-    "ar": "لا يوجد نموذج اسمه `\"weather\"`. اسأله مع ذلك بـ`ai.infer<String>(\"weather\", \"Say hi\", \"x\")`، وحين يفشل اطبع `failed: ` ثم نوع الخطأ."
+    "en": "No model named `\"weather\"` is set up. Ask it anyway with `ai.infer<String>(\"weather\", \"Say hi\", \"x\")`, and when it fails print `failed: ` followed by the kind of the error."
    },
    "starter": "use std.ai\n\nasync fn main() {\n    // ...\n}\n",
    "solution": "use std.ai\n\nasync fn main() {\n    match await ai.infer<String>(\"weather\", \"Say hi\", \"x\") {\n        Ok(text) => print(text)\n        Err(e) => print(\"failed: {e.kind()}\")\n    }\n}\n",
@@ -781,10 +661,6 @@
     "en": [
      "An AI call never stops the program: a failure is an `Err` value.",
      "`Err(e) => print(\"failed: {e.kind()}\")`"
-    ],
-    "ar": [
-     "استدعاء الذكاء الاصطناعي لا يوقف البرنامج: الفشل قيمة `Err`.",
-     "`Err(e) => print(\"failed: {e.kind()}\")`"
     ]
    }
   }
@@ -794,12 +670,10 @@
    "id": "toolbox-numbers",
    "mode": "function",
    "title": {
-    "en": "Find the numbers",
-    "ar": "استخرج الأعداد"
+    "en": "Find the numbers"
    },
    "task": {
-    "en": "Complete `numbers_in`: every number written in the text, as a list of texts. `numbers_in(\"rooms 12, 7 and 30\")` is `[\"12\", \"7\", \"30\"]`.",
-    "ar": "أكمل الدالة `numbers_in`: كل الأعداد المكتوبة في النص، قائمةً من النصوص. `numbers_in(\"rooms 12, 7 and 30\")` تُرجع `[\"12\", \"7\", \"30\"]`."
+    "en": "Complete `numbers_in`: every number written in the text, as a list of texts. `numbers_in(\"rooms 12, 7 and 30\")` is `[\"12\", \"7\", \"30\"]`."
    },
    "starter": "use std.regex\n\nfn numbers_in(text: String) -> List<String> {\n    return []\n}\n",
    "solution": "use std.regex\n\nfn numbers_in(text: String) -> List<String> {\n    return regex.find_all(r\"\\d+\", text)\n}\n",
@@ -817,10 +691,6 @@
     "en": [
      "`regex.find_all(pattern, text)` returns every match.",
      "The pattern for digits is `r\"\\d+\"`."
-    ],
-    "ar": [
-     "`regex.find_all(pattern, text)` تُرجع كل ما يطابق النمط.",
-     "نمط الأرقام هو `r\"\\d+\"`."
     ]
    }
   }
@@ -830,12 +700,10 @@
    "id": "speed-squares",
    "mode": "function",
    "title": {
-    "en": "Squares on every core",
-    "ar": "المربعات على كل الأنوية"
+    "en": "Squares on every core"
    },
    "task": {
-    "en": "Complete `squares`: the square of each number, in the same order, computed with a `par_` method. `squares([1, 2, 3])` is `[1, 4, 9]`.",
-    "ar": "أكمل الدالة `squares`: مربع كل عدد بالترتيب نفسه، محسوبًا بدالة من دوال `par_`. `squares([1, 2, 3])` تعطي `[1, 4, 9]`."
+    "en": "Complete `squares`: the square of each number, in the same order, computed with a `par_` method. `squares([1, 2, 3])` is `[1, 4, 9]`."
    },
    "starter": "fn squares(numbers: List<Int>) -> List<Int> {\n    return numbers\n}\n",
    "solution": "fn squares(numbers: List<Int>) -> List<Int> {\n    return numbers.par_map(|n| n * n)\n}\n",
@@ -857,10 +725,6 @@
     "en": [
      "`par_map(f)` gives what `map(f)` gives, on several cores.",
      "`numbers.par_map(|n| n * n)`"
-    ],
-    "ar": [
-     "`par_map(f)` تعطي ما تعطيه `map(f)`، على عدة أنوية.",
-     "`numbers.par_map(|n| n * n)`"
     ]
    }
   },
@@ -868,12 +732,10 @@
    "id": "speed-longest",
    "mode": "function",
    "title": {
-    "en": "The longest word",
-    "ar": "أطول كلمة"
+    "en": "The longest word"
    },
    "task": {
-    "en": "Complete `longest`: the longest word, or `None` for an empty list; of words of equal length, the first. `longest([\"fig\", \"banana\", \"kiwi\"])` is `Some(\"banana\")`.",
-    "ar": "أكمل الدالة `longest`: أطول كلمة، أو `None` للقائمة الفارغة؛ ومن الكلمات المتساوية في الطول أولها. `longest([\"fig\", \"banana\", \"kiwi\"])` تعطي `Some(\"banana\")`."
+    "en": "Complete `longest`: the longest word, or `None` for an empty list; of words of equal length, the first. `longest([\"fig\", \"banana\", \"kiwi\"])` is `Some(\"banana\")`."
    },
    "starter": "fn longest(words: List<String>) -> Option<String> {\n    return None\n}\n",
    "solution": "fn longest(words: List<String>) -> Option<String> {\n    return words.par_max_by(|w| w.length)\n}\n",
@@ -887,8 +749,8 @@
      "expect": "Some(\"ab\")"
     },
     {
-     "expr": "longest([\"مرحبا\", \"سلام\"])",
-     "expect": "Some(\"مرحبا\")"
+     "expr": "longest([\"héllo\", \"hey\"])",
+     "expect": "Some(\"héllo\")"
     },
     {
      "expr": "longest([])",
@@ -899,10 +761,6 @@
     "en": [
      "`par_max_by(f)` gives the item with the largest key `f(item)`, the first of equal ones.",
      "The key of a word is its `.length`."
-    ],
-    "ar": [
-     "`par_max_by(f)` تعطي العنصر ذا أكبر مفتاح `f(item)`، وأول المتساوية.",
-     "مفتاح الكلمة طولها `.length`."
     ]
    }
   },
@@ -910,12 +768,10 @@
    "id": "speed-total",
    "mode": "function",
    "title": {
-    "en": "Count the letters",
-    "ar": "عُدّ الحروف"
+    "en": "Count the letters"
    },
    "task": {
-    "en": "Complete `letters`: the number of characters in all the words together. `letters([\"one\", \"three\"])` is `8`.",
-    "ar": "أكمل الدالة `letters`: عدد حروف كل الكلمات معًا. `letters([\"one\", \"three\"])` تعطي `8`."
+    "en": "Complete `letters`: the number of characters in all the words together. `letters([\"one\", \"three\"])` is `8`."
    },
    "starter": "fn letters(words: List<String>) -> Int {\n    return 0\n}\n",
    "solution": "fn letters(words: List<String>) -> Int {\n    return words.par_sum_by(|w| w.length)\n}\n",
@@ -925,7 +781,7 @@
      "expect": "8"
     },
     {
-     "expr": "letters([\"مرحبًا\", \"a\"])",
+     "expr": "letters([\"naïve\", \"a\"])",
      "expect": "6"
     },
     {
@@ -936,10 +792,6 @@
    "hints": {
     "en": [
      "`par_sum_by(f)` adds up `f(item)` for every item.",
-     "`words.par_sum_by(|w| w.length)`"
-    ],
-    "ar": [
-     "`par_sum_by(f)` تجمع `f(item)` لكل العناصر.",
      "`words.par_sum_by(|w| w.length)`"
     ]
    }

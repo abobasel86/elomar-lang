@@ -111,10 +111,7 @@ impl RuntimeError {
             ..RuntimeError::new(
                 "R0000",
                 Span::new(0, 0),
-                Text::new(
-                    format!("the program exited with code {code}"),
-                    format!("أنهى البرنامج التنفيذ بالرمز {code}"),
-                ),
+                Text::new(format!("the program exited with code {code}")),
             )
         }
     }
@@ -123,13 +120,7 @@ impl RuntimeError {
     pub fn to_diagnostic(&self) -> Diagnostic {
         let mut d = Diagnostic::error(self.code, self.span, self.message.clone());
         for (name, span) in self.trace.iter().take(8) {
-            d = d.with_note(
-                *span,
-                Text::new(
-                    format!("in a call to `{name}`"),
-                    format!("أثناء استدعاء `{name}`"),
-                ),
-            );
+            d = d.with_note(*span, Text::new(format!("in a call to `{name}`")));
         }
         d
     }
@@ -261,10 +252,7 @@ fn run_function_with(
         return Err(RuntimeError::new(
             "E1005",
             Span::default(),
-            Text::new(
-                format!("no `{name}` function found"),
-                format!("لا توجد دالة `{name}`"),
-            ),
+            Text::new(format!("no `{name}` function found")),
         ));
     };
     interp
@@ -380,20 +368,14 @@ impl Flow {
             Flow::Timeout(_) => RuntimeError::new(
                 "R0013",
                 Span::default(),
-                Text::new(
-                    "the program ran longer than its time limit and was stopped",
-                    "استغرق البرنامج أكثر من الوقت المسموح له فأُوقف",
-                ),
+                Text::new("the program ran longer than its time limit and was stopped"),
             ),
             // The checker rejects break/continue outside loops, and `main`
             // and constants absorb returns.
             _ => RuntimeError::new(
                 "R0009",
                 Span::default(),
-                Text::new(
-                    "internal error: stray control flow",
-                    "خطأ داخلي: تدفق تحكم غير متوقع",
-                ),
+                Text::new("internal error: stray control flow"),
             ),
         }
     }
@@ -603,10 +585,7 @@ impl<'p, 'h> Interpreter<'p, 'h> {
         Err(RuntimeError::new(
             "R0008",
             span,
-            Text::new(
-                format!("`{name}` was used before it was initialized"),
-                format!("استُخدم `{name}` قبل تهيئته"),
-            ),
+            Text::new(format!("`{name}` was used before it was initialized")),
         )
         .into())
     }
@@ -1236,10 +1215,7 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 return Err(RuntimeError::new(
                     "R0009",
                     e.span,
-                    Text::new(
-                        "internal error: no `match` arm matched",
-                        "خطأ داخلي: لم يطابق أي فرع في `match`",
-                    ),
+                    Text::new("internal error: no `match` arm matched"),
                 )
                 .into());
             }
@@ -2017,10 +1993,7 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 return Err(RuntimeError::new(
                     "R0010",
                     span,
-                    Text::new(
-                        "this future is awaited while it is already running",
-                        "يُنتظر ناتج هذه العملية بينما هي قيد التنفيذ أصلًا",
-                    ),
+                    Text::new("this future is awaited while it is already running"),
                 )
                 .into());
             }
@@ -2030,10 +2003,7 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 return Err(RuntimeError::new(
                     "R0012",
                     span,
-                    Text::new(
-                        "this future was stopped by `timeout`, so it has no result",
-                        "أُوقفت هذه العملية بسبب `timeout`، فليس لها ناتج",
-                    ),
+                    Text::new("this future was stopped by `timeout`, so it has no result"),
                 )
                 .into());
             }
@@ -2547,9 +2517,7 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 "R0005",
                 call_span,
                 Text::new(
-                    format!("too many nested calls (more than {MAX_CALL_DEPTH}); is the recursion missing a base case?"),
-                    format!("استدعاءات متداخلة كثيرة جدًا (أكثر من {MAX_CALL_DEPTH})؛ هل ينقص الاستدعاءَ الذاتي شرطُ توقف؟"),
-                ),
+                    format!("too many nested calls (more than {MAX_CALL_DEPTH}); is the recursion missing a base case?")),
             )
             .into());
         }

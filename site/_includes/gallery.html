@@ -6,8 +6,8 @@ and can be shared as it is.
 <div class="gallery">
 {%- for ex in site.data.gallery %}
   <a class="gallery-card" id="ex-{{ ex.key }}" href="#example={{ ex.key }}">
-    <strong>{{ ex.title[include.lang] }}</strong>
-    <span>{{ ex.desc[include.lang] }}</span>
+    <strong>{{ ex.title.en }}</strong>
+    <span>{{ ex.desc.en }}</span>
     <span class="gallery-run">▶ {{ include.run }}</span>
   </a>
 {%- endfor %}

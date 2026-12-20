@@ -26,43 +26,14 @@ pub fn parse_at(src: &str, base: usize) -> (Program, Vec<Diagnostic>) {
 }
 
 pub fn parse_tokens(tokens: Vec<Token>) -> (Program, Vec<Diagnostic>) {
-    let (program, diags, _) = parse_tokens_recording(tokens);
-    (program, diags)
-}
-
-/// Like [`parse`], also returning where the program names a built-in
-/// function, constructor or type, in English or in Arabic (for
-/// `elomar fmt --keywords`).
-pub fn parse_recording(
-    src: &str,
-) -> (
-    Program,
-    Vec<Diagnostic>,
-    Vec<elomar_ast::arabic::BuiltinUse>,
-) {
-    let (tokens, mut diags) = elomar_lexer::lex(src);
-    let (program, parse_diags, uses) = parse_tokens_recording(tokens);
-    diags.extend(parse_diags);
-    (program, diags, uses)
-}
-
-fn parse_tokens_recording(
-    tokens: Vec<Token>,
-) -> (
-    Program,
-    Vec<Diagnostic>,
-    Vec<elomar_ast::arabic::BuiltinUse>,
-) {
     let mut p = Parser {
         tokens,
         pos: 0,
         diags: Vec::new(),
         self_ty: None,
     };
-    let mut program = p.program();
-    // `اطبع` is `print`, `نص` is `String`, ... (unless the program hides them).
-    let uses = elomar_ast::arabic::resolve_recording(&mut program);
-    (program, p.diags, uses)
+    let program = p.program();
+    (program, p.diags)
 }
 
 type PResult<T> = Result<T, Diagnostic>;
@@ -78,19 +49,15 @@ struct Parser {
     self_ty: Option<TypeExpr>,
 }
 
-fn not_yet(span: Span, what_en: &str, what_ar: &str, phase: &str) -> Diagnostic {
+fn not_yet(span: Span, what_en: &str, phase: &str) -> Diagnostic {
     Diagnostic::error(
         "E0103",
         span,
-        Text::new(
-            format!("{what_en} is not supported yet"),
-            format!("{what_ar} غير مدعوم بعد"),
-        ),
+        Text::new(format!("{what_en} is not supported yet")),
     )
-    .with_hint(Text::new(
-        format!("planned for {phase}; see the roadmap in the specification"),
-        format!("مخطط له في {phase}؛ راجع خطة الإصدارات في المواصفة"),
-    ))
+    .with_hint(Text::new(format!(
+        "planned for {phase}; see the roadmap in the specification"
+    )))
 }
 
 impl Parser {
@@ -138,19 +105,19 @@ impl Parser {
         if self.at(&kind) {
             Ok(self.bump().span)
         } else {
-            Err(self.unexpected(&kind.describe(), &kind.describe_ar()))
+            Err(self.unexpected(&kind.describe()))
         }
     }
 
-    fn unexpected(&self, expected_en: &str, expected_ar: &str) -> Diagnostic {
+    fn unexpected(&self, expected_en: &str) -> Diagnostic {
         let found = self.peek();
         Diagnostic::error(
             "E0101",
             self.span(),
-            Text::new(
-                format!("expected {expected_en}, found {}", found.describe()),
-                format!("المتوقع {expected_ar}، لكن وُجد {}", found.describe_ar()),
-            ),
+            Text::new(format!(
+                "expected {expected_en}, found {}",
+                found.describe()
+            )),
         )
     }
 
@@ -159,18 +126,12 @@ impl Parser {
             let name = name.clone();
             let span = self.bump().span;
             Ok(Ident { name, span })
-        } else if let Some((en, ar)) = elomar_lexer::keyword_spellings(self.peek()) {
-            // `نوع` and `type` are the same keyword, so neither can be a name.
-            Err(self.unexpected("a name", "اسم").with_hint(Text::new(
-                format!(
-                    "`{en}` (in Arabic `{ar}`) is a keyword, so it cannot be a name; choose another, such as `{ar}_` or `{en}_`"
-                ),
-                format!(
-                    "`{ar}` (بالإنجليزية `{en}`) كلمة محجوزة، فلا تصلح اسمًا؛ اختر اسمًا آخر مثل `{ar}_` أو `{en}_`"
-                ),
-            )))
+        } else if let Some(en) = elomar_lexer::keyword_spelling(self.peek()) {
+            Err(self.unexpected("a name").with_hint(Text::new(format!(
+                "`{en}` is a keyword, so it cannot be a name; choose another, such as `{en}_`"
+            ))))
         } else {
-            Err(self.unexpected("a name", "اسم"))
+            Err(self.unexpected("a name"))
         }
     }
 
@@ -203,7 +164,7 @@ impl Parser {
             }
             TokenKind::RBrace | TokenKind::Eof => Ok(()),
             _ if self.pos > 0 && self.tokens[self.pos - 1].kind == TokenKind::RBrace => Ok(()),
-            _ => Err(self.unexpected("end of line or `;`", "نهاية السطر أو `;`")),
+            _ => Err(self.unexpected("end of line or `;`")),
         }
     }
 
@@ -287,14 +248,10 @@ impl Parser {
             TokenKind::Var => Err(Diagnostic::error(
                 "E0105",
                 self.span(),
-                Text::new(
-                    "`var` is not allowed at file level",
-                    "لا يُسمح بـ `var` على مستوى الملف",
-                ),
+                Text::new("`var` is not allowed at file level"),
             )
             .with_hint(Text::new(
                 "use `let` for a file-level constant, or move the variable into a function",
-                "استخدم `let` لثابت على مستوى الملف، أو انقل المتغير إلى داخل دالة",
             ))),
             TokenKind::Enum => self.enum_decl(false).map(Item::Enum),
             TokenKind::Trait => {
@@ -302,10 +259,7 @@ impl Parser {
                 self.trait_decl(false, start).map(Item::Trait)
             }
             TokenKind::Impl => self.impl_decl().map(Item::Impl),
-            _ => Err(self.unexpected(
-                "`fn`, `type`, `let` or `use`",
-                "`fn` أو `type` أو `let` أو `use`",
-            )),
+            _ => Err(self.unexpected("`fn`, `type`, `let` or `use`")),
         }
     }
 
@@ -318,7 +272,6 @@ impl Parser {
                 p.span,
                 Text::new(
                     "trait bounds are allowed only on functions and `impl`: `fn f<T: Describe>(...)`",
-                    "قيود الواجهات مسموحة على الدوال و`impl` فقط: `fn f<T: Describe>(...)`",
                 ),
             ));
         }
@@ -377,23 +330,14 @@ impl Parser {
                     return Err(Diagnostic::error(
                         "E0101",
                         d.span,
-                        Text::new(
-                            "a trait method's parameters have no default values",
-                            "معاملات دوال الواجهة ليس لها قيم افتراضية",
-                        ),
+                        Text::new("a trait method's parameters have no default values"),
                     )
                     .with_hint(Text::new(
                         "give the default in a function of your own that calls the method",
-                        "ضع القيمة الافتراضية في دالة تكتبها أنت تستدعي هذه الدالة",
                     )));
                 }
                 if let Some(tp) = type_params.first() {
-                    return Err(not_yet(
-                        tp.span,
-                        "generic trait methods",
-                        "دوال الواجهة العامة",
-                        "a later version",
-                    ));
+                    return Err(not_yet(tp.span, "generic trait methods", "a later version"));
                 }
                 self.require_self(&params, &mname)?;
                 let body = if self.at(&TokenKind::LBrace) {
@@ -437,10 +381,7 @@ impl Parser {
                     return Err(Diagnostic::error(
                         "E0101",
                         first.span,
-                        Text::new(
-                            "expected a trait name before `for`",
-                            "يُتوقع اسم واجهة قبل `for`",
-                        ),
+                        Text::new("expected a trait name before `for`"),
                     ));
                 }
             };
@@ -484,18 +425,12 @@ impl Parser {
         Err(Diagnostic::error(
             "E0101",
             name.span,
-            Text::new(
-                format!(
-                    "method `{}` must take `self` as its first parameter",
-                    name.name
-                ),
-                format!("يجب أن يكون `self` أول معاملات الدالة `{}`", name.name),
-            ),
+            Text::new(format!(
+                "method `{}` must take `self` as its first parameter",
+                name.name
+            )),
         )
-        .with_hint(Text::new(
-            format!("write `fn {}(self, ...)`", name.name),
-            format!("اكتب `fn {}(self, ...)`", name.name),
-        )))
+        .with_hint(Text::new(format!("write `fn {}(self, ...)`", name.name))))
     }
 
     fn enum_decl(&mut self, is_pub: bool) -> PResult<EnumDecl> {
@@ -627,7 +562,6 @@ impl Parser {
                         span,
                         Text::new(
                             "`self` can only be the first parameter of a method in an `impl` or `trait`",
-                            "`self` يكون فقط أول معامل لدالة داخل `impl` أو `trait`",
                         ),
                     ));
                 };
@@ -653,21 +587,12 @@ impl Parser {
                     return Err(Diagnostic::error(
                         "E0101",
                         pname.span,
-                        Text::new(
-                            format!(
-                                "`{}` needs a default value, as the parameters before it have",
-                                pname.name
-                            ),
-                            format!(
-                                "المعامل `{}` يحتاج قيمة افتراضية، كالمعاملات التي قبله",
-                                pname.name
-                            ),
-                        ),
+                        Text::new(format!(
+                            "`{}` needs a default value, as the parameters before it have",
+                            pname.name
+                        )),
                     )
-                    .with_hint(Text::new(
-                        "parameters with default values come last",
-                        "المعاملات ذات القيم الافتراضية تأتي في الآخر",
-                    )));
+                    .with_hint(Text::new("parameters with default values come last")));
                 }
                 params.push(Param {
                     name: pname,
@@ -831,10 +756,7 @@ impl Parser {
             _ => Err(Diagnostic::error(
                 "E0108",
                 self.span(),
-                Text::new(
-                    format!("expected a type, found {}", self.peek().describe()),
-                    format!("المتوقع نوع، لكن وُجد {}", self.peek().describe_ar()),
-                ),
+                Text::new(format!("expected a type, found {}", self.peek().describe())),
             )),
         }
     }
@@ -861,7 +783,7 @@ impl Parser {
             self.skip_seps();
             match self.peek() {
                 TokenKind::RBrace => break,
-                TokenKind::Eof => return Err(self.unexpected("`}`", "`}`")),
+                TokenKind::Eof => return Err(self.unexpected("`}`")),
                 _ => {}
             }
             match self.stmt().and_then(|s| self.stmt_end().map(|_| s)) {
@@ -913,10 +835,7 @@ impl Parser {
             return Err(Diagnostic::error(
                 "E0101",
                 open.to(close),
-                Text::new(
-                    "write two or more names between the parentheses: `(a, b)`",
-                    "اكتب اسمين أو أكثر بين القوسين: `(a, b)`",
-                ),
+                Text::new("write two or more names between the parentheses: `(a, b)`"),
             ));
         }
         Ok(names)
@@ -1013,14 +932,10 @@ impl Parser {
                                 "E0104",
                                 expr.span,
                                 Text::new(
-                                    "invalid assignment target",
-                                    "هدف إسناد غير صالح",
-                                ),
+                                    "invalid assignment target"),
                             )
                             .with_hint(Text::new(
-                                "only variables, fields (`a.b`) and list elements (`a[i]`) can be assigned",
-                                "يمكن الإسناد فقط إلى متغير أو حقل (`a.b`) أو عنصر قائمة (`a[i]`)",
-                            )));
+                                "only variables, fields (`a.b`) and list elements (`a[i]`) can be assigned")));
                         }
                         self.bump();
                         let value = self.expr()?;
@@ -1078,14 +993,10 @@ impl Parser {
             return Err(Diagnostic::error(
                 "E0102",
                 start.to(self.prev_span()),
-                Text::new(
-                    "an `if` used as a value needs an `else`",
-                    "`if` المستخدمة كقيمة تحتاج إلى `else`",
-                ),
+                Text::new("an `if` used as a value needs an `else`"),
             )
             .with_hint(Text::new(
                 "add `else { ... }` with the value when the condition is false",
-                "أضف `else { ... }` بالقيمة حين يكون الشرط خاطئًا",
             )));
         }
         let otherwise = if self.at(&TokenKind::If) {
@@ -1171,12 +1082,7 @@ impl Parser {
                                         format!(
                                             "expected `}}` after the expression in the string, found {}",
                                             sub.peek().describe()
-                                        ),
-                                        format!(
-                                            "المتوقع `}}` بعد التعبير داخل النص، ووُجد {}",
-                                            sub.peek().describe_ar()
-                                        ),
-                                    ),
+                                        )),
                                 ));
                             }
                             out.push(InterpPart::Expr(e));
@@ -1449,23 +1355,19 @@ impl Parser {
                     "E0102",
                     span,
                     Text::new(
-                        "expected an expression, found `...`",
-                        "المتوقع تعبير، لكن وُجد `...`",
-                    ),
+                        "expected an expression, found `...`"),
                 )
                 .with_hint(Text::new(
-                    "`{` opens a block here; to give a record, write `({ ...record, field: value })`",
-                    "القوس `{` يفتح كتلة هنا؛ لإعطاء سجل اكتب `({ ...record, field: value })`",
-                )));
+                    "`{` opens a block here; to give a record, write `({ ...record, field: value })`")));
             }
             _ => {
                 return Err(Diagnostic::error(
                     "E0102",
                     span,
-                    Text::new(
-                        format!("expected an expression, found {}", self.peek().describe()),
-                        format!("المتوقع تعبير، لكن وُجد {}", self.peek().describe_ar()),
-                    ),
+                    Text::new(format!(
+                        "expected an expression, found {}",
+                        self.peek().describe()
+                    )),
                 ));
             }
         };
@@ -1570,15 +1472,9 @@ impl Parser {
                 let diag = Diagnostic::error(
                     "E0101",
                     self.span(),
-                    Text::new(
-                        "`...` copies one record, and it comes first",
-                        "`...` تنسخ سجلًا واحدًا، ومكانها أول السجل",
-                    ),
+                    Text::new("`...` copies one record, and it comes first"),
                 )
-                .with_hint(Text::new(
-                    "write `{ ...record, field: value }`",
-                    "اكتب `{ ...record, field: value }`",
-                ));
+                .with_hint(Text::new("write `{ ...record, field: value }`"));
                 self.diags.push(diag);
                 // Read past it, so that this is the only error.
                 self.bump();
@@ -1650,7 +1546,7 @@ impl Parser {
                 | matches!(self.peek(), TokenKind::Newline | TokenKind::Semi);
             self.skip_seps();
             if !sep && !self.at(&TokenKind::RBrace) {
-                return Err(self.unexpected("`,`, a new line or `}`", "`,` أو سطر جديد أو `}`"));
+                return Err(self.unexpected("`,`, a new line or `}`"));
             }
         }
         let end = self.expect(TokenKind::RBrace)?;
@@ -1687,7 +1583,7 @@ impl Parser {
         self.bump();
         let negative = self.eat(&TokenKind::Minus);
         let TokenKind::Int(n) = *self.peek() else {
-            return Err(self.unexpected("a whole number", "عدد صحيح"));
+            return Err(self.unexpected("a whole number"));
         };
         self.bump();
         Ok(Pattern {
@@ -1793,7 +1689,7 @@ impl Parser {
                 let kind = match self.peek().clone() {
                     TokenKind::Int(n) => PatternKind::Int(-n),
                     TokenKind::Float(f) => PatternKind::Float(-f),
-                    _ => return Err(self.unexpected("a number", "عدد")),
+                    _ => return Err(self.unexpected("a number")),
                 };
                 self.bump();
                 if let PatternKind::Int(n) = kind
@@ -1822,10 +1718,10 @@ impl Parser {
                 return Err(Diagnostic::error(
                     "E0107",
                     span,
-                    Text::new(
-                        format!("expected a pattern, found {}", self.peek().describe()),
-                        format!("المتوقع نمط، لكن وُجد {}", self.peek().describe_ar()),
-                    ),
+                    Text::new(format!(
+                        "expected a pattern, found {}",
+                        self.peek().describe()
+                    )),
                 ));
             }
         };

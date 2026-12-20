@@ -1,5 +1,5 @@
-//! `elomar new <name> --web`: a website with accounts, written in Arabic,
-//! that runs and passes its tests at once. Its site and tests are those of
+//! `elomar new <name> --web`: a website with accounts that runs and passes
+//! its tests at once. Its site and tests are those of
 //! `examples/login`, so the two never drift apart.
 
 const SITE: &str = include_str!("../../../examples/login/src/site.elo");
@@ -10,55 +10,55 @@ const FORM: &str = include_str!("../../../examples/login/templates/form.html");
 const POST: &str = include_str!("../../../examples/login/templates/post.html");
 const POST_FORM: &str = include_str!("../../../examples/login/templates/post-form.html");
 
-const MAIN: &str = r#"// موقع بحسابات: حساب جديد، ودخول، وصفحة خاصة، ومنشورات، وخروج.
+const MAIN: &str = r#"// A website with accounts: sign up, log in, a private page, posts, log out.
 //
 //   elomar run src/main.elo
-//   ثم افتح http://127.0.0.1:8080 في المتصفح.
+//   then open http://127.0.0.1:8080 in a browser.
 //
-// الصفحات في src/site.elo، وقوالبها (HTML) في templates/، واختباراتها في tests/
-// (`elomar test`).
-// وما في public (مثل style.css) يُرسل كما هو.
-// البيانات في data/site.db، فتبقى الحسابات بعد إيقاف الموقع.
-استخدم app.site
-استخدم قياسي.خادم
-استخدم قياسي.بيانات
+// The pages are in src/site.elo, their templates (HTML) in templates/, and
+// their tests in tests/ (`elomar test`). Files in public (such as style.css)
+// are sent as they are. The data lives in data/site.db, so accounts remain
+// after the site stops.
+use app.site
+use std.server
+use std.db
 
-دالة main() {
-    ليكن قاعدة = طابق بيانات.افتح("data/site.db") {
-        نجاح(ق) => ق
-        فشل(خ) => {
-            اطبع("تعذر فتح قاعدة البيانات: {خ.الرسالة()}")
-            أرجع
+fn main() {
+    let conn = match db.open("data/site.db") {
+        Ok(c) => c
+        Err(e) => {
+            print("Could not open the database: {e.message()}")
+            return
         }
     }
-    طابق site.جهز(قاعدة) {
-        نجاح(_) => {}
-        فشل(خ) => {
-            اطبع(خ.الرسالة())
-            أرجع
+    match site.setup(conn) {
+        Ok(_) => {}
+        Err(e) => {
+            print(e.message())
+            return
         }
     }
-    اطبع("الموقع يعمل على http://127.0.0.1:8080 (Ctrl+C للإيقاف)")
-    طابق خادم.شغل("127.0.0.1:8080", |طلب| site.عالج(قاعدة, طلب)) {
-        نجاح(_) => {}
-        فشل(خ) => اطبع("خطأ في الخادم: {خ.الرسالة()}")
+    print("The site is running at http://127.0.0.1:8080 (Ctrl+C to stop)")
+    match server.serve("127.0.0.1:8080", |req| site.handle(conn, req)) {
+        Ok(_) => {}
+        Err(e) => print("Server error: {e.message()}")
     }
 }
 "#;
 
 fn config(name: &str) -> String {
     format!(
-        r#"# موقع بحسابات. شغّله بـ `elomar run src/main.elo`، واختبره بـ `elomar test`.
+        r#"# A website with accounts. Run it with `elomar run src/main.elo`, test it with `elomar test`.
 [package]
 name = "{name}"
 version = "0.1.0"
 entry = "src/main.elo"
 
-# كل شيء ممنوع ما لم يُذكر هنا (المواصفة §16.3).
+# Everything is denied unless listed here (spec §16.3).
 [permissions]
-listen = ["127.0.0.1:8080"]      # العنوان الذي يستمع عليه الموقع
-filesystem_read = ["public", "templates"]  # ملفات التنسيق والصور، وقوالب الصفحات
-filesystem_write = ["data"]      # قاعدة البيانات data/site.db
+listen = ["127.0.0.1:8080"]      # the address the site listens on
+filesystem_read = ["public", "templates"]  # stylesheets and images, and page templates
+filesystem_write = ["data"]      # the database, data/site.db
 network_hosts = []
 python = false
 "#
@@ -68,8 +68,8 @@ python = false
 /// The files of a web project.
 pub(crate) fn files(name: &str) -> Vec<(&'static str, String)> {
     let test = TEST.replacen(
-        "// شغّلها من examples/login بـ `elomar test`",
-        "// شغّلها من مجلد المشروع بـ `elomar test`",
+        "// Run these from examples/login with `elomar test`",
+        "// Run these from the project folder with `elomar test`",
         1,
     );
     vec![

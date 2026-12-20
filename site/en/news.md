@@ -214,8 +214,6 @@ other: ar/news.html
 - `elomar fmt --keywords` now also changes keywords inside a string's
   `{...}`.
 
-<p><img class="demo" src="../assets/demo-keywords.gif" width="1040" height="580" alt="A terminal: a program written with Arabic keywords (دالة, ليكن, إذا, لكل) shown right to left, its output, then elomar fmt --keywords en printing the same program with English keywords"></p>
-
 ## 1.13: Arabic keywords
 
 - **Write the whole program in Arabic**: `دالة` is `fn`, `ليكن` is `let`,

@@ -1,24 +1,24 @@
-<h1>عنوان</h1>
-<p>نص <strong>عريض</strong> و<em>مائل</em> و<code>شيفرة</code>.</p>
+<h1>Title</h1>
+<p>Text in <strong>bold</strong>, <em>italic</em> and <code>code</code>.</p>
 
 <ul>
-<li>أول</li>
-<li>ثاني</li>
+<li>first</li>
+<li>second</li>
 </ul>
 <ol>
-<li>واحد</li>
-<li>اثنان</li>
+<li>one</li>
+<li>two</li>
 </ol>
 
 <blockquote>
-<p>اقتباس</p>
+<p>a quote</p>
 </blockquote>
-<p><a href="https://example.com">رابط</a> و<a href="/posts/1">داخلي</a> و<del>محذوف</del></p>
+<p><a href="https://example.com">link</a>, <a href="/posts/1">inside</a> and <del>deleted</del></p>
 
 &lt;script&gt;alert(1)&lt;/script&gt;
-<p>نص &lt;b&gt;هنا&lt;/b&gt;</p>
+<p>Text &lt;b&gt;here&lt;/b&gt;</p>
 
-<p><a href="#">اضغط</a> و<img src="#" alt="صورة" /> و<a href="mailto:a@b.c">بريد</a></p>
+<p><a href="#">click</a>, <img src="#" alt="picture" /> and <a href="mailto:a@b.c">mail</a></p>
 
 <pre><code>let x = 1 &lt; 2
 </code></pre>

@@ -58,7 +58,7 @@ things.
 ## Tests
 
 Every `.elo` file in `tests/` holds tests: functions whose names start with
-`test_` (or `اختبار_`):
+`test_`:
 
 ```elomar
 // tests/grading_test.elo

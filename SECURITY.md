@@ -21,7 +21,7 @@ changelog unless you prefer otherwise.
 
 ## Supported versions
 
-Fixes go into the newest 1.x release. Upgrade with `elomar upgrade`.
+Fixes go into the newest 2.x release. Upgrade with `elomar upgrade`.
 
 ## What is in scope
 
@@ -37,12 +37,3 @@ Fixes go into the newest 1.x release. Upgrade with `elomar upgrade`.
 
 `std.py` and `process.run` run with the user's full rights by design, once
 `python = true` or a command is listed; that alone is not a vulnerability.
-
----
-
-## بالعربية
-
-أبلغ عن أي ثغرة أمنية سرًا لا في مسألة عامة: عبر **Report a vulnerability** في
-[تبويب Security](https://github.com/abobasel86/elomar-lang/security)، أو افتح مسألة قصيرة تقول فقط إن لديك بلاغًا أمنيًا وكيف
-نتواصل معك. أرفق الإصدار (`elomar --version`) وبرنامجًا صغيرًا يُظهر المشكلة. ستصلك إجابة خلال أسبوع، وتُصلح الثغرات في أحدث
-إصدار 1.x.

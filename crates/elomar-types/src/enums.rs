@@ -142,10 +142,9 @@ impl Checker {
                 self.error(
                     "E1002",
                     e.name.span,
-                    Text::new(
-                        format!("`{name}` is a built-in type and cannot be redefined"),
-                        format!("`{name}` نوع أساسي ولا يمكن إعادة تعريفه"),
-                    ),
+                    Text::new(format!(
+                        "`{name}` is a built-in type and cannot be redefined"
+                    )),
                 );
                 continue;
             }
@@ -155,12 +154,9 @@ impl Checker {
                     Diagnostic::error(
                         "E1002",
                         e.name.span,
-                        Text::new(
-                            format!("type `{name}` is defined more than once"),
-                            format!("النوع `{name}` معرّف أكثر من مرة"),
-                        ),
+                        Text::new(format!("type `{name}` is defined more than once")),
                     )
-                    .with_note(prev, Text::new("first defined here", "عُرّف أول مرة هنا")),
+                    .with_note(prev, Text::new("first defined here")),
                 );
                 continue;
             }
@@ -195,10 +191,7 @@ impl Checker {
                     self.error(
                         "E1002",
                         v.name.span,
-                        Text::new(
-                            format!("variant `{}` is listed twice", v.name.name),
-                            format!("الحالة `{}` مذكورة مرتين", v.name.name),
-                        ),
+                        Text::new(format!("variant `{}` is listed twice", v.name.name)),
                     );
                     continue;
                 }
@@ -210,10 +203,7 @@ impl Checker {
                 self.error(
                     "E1002",
                     e.name.span,
-                    Text::new(
-                        format!("enum `{}` has no variants", e.name.name),
-                        format!("النوع المعدود `{}` بلا حالات", e.name.name),
-                    ),
+                    Text::new(format!("enum `{}` has no variants", e.name.name)),
                 );
             }
             self.enums
@@ -272,23 +262,14 @@ impl Checker {
         let mut diag = Diagnostic::error(
             "E1010",
             variant.span,
-            Text::new(
-                format!("enum `{enum_name}` has no variant `{}`", variant.name),
-                format!(
-                    "النوع المعدود `{enum_name}` ليس فيه الحالة `{}`",
-                    variant.name
-                ),
-            ),
+            Text::new(format!(
+                "enum `{enum_name}` has no variant `{}`",
+                variant.name
+            )),
         );
         diag = match suggest(&variant.name, &names) {
-            Some(s) => diag.with_hint(Text::new(
-                format!("did you mean `{enum_name}.{s}`?"),
-                format!("هل تقصد `{enum_name}.{s}`؟"),
-            )),
-            None => diag.with_hint(Text::new(
-                format!("variants: {}", names.join(", ")),
-                format!("الحالات: {}", names.join("، ")),
-            )),
+            Some(s) => diag.with_hint(Text::new(format!("did you mean `{enum_name}.{s}`?"))),
+            None => diag.with_hint(Text::new(format!("variants: {}", names.join(", ")))),
         };
         self.push(diag);
     }
@@ -332,19 +313,16 @@ impl Checker {
             self.error(
                 "E2002",
                 span,
-                Text::new(
-                    format!("`{full}` needs {} value(s): `{full}(...)`", fields.len()),
-                    format!("`{full}` تحتاج {} من القيم: `{full}(...)`", fields.len()),
-                ),
+                Text::new(format!(
+                    "`{full}` needs {} value(s): `{full}(...)`",
+                    fields.len()
+                )),
             );
         } else if called && fields.is_empty() {
             self.error(
                 "E2002",
                 span,
-                Text::new(
-                    format!("`{full}` takes no values; write `{full}`"),
-                    format!("`{full}` لا تأخذ قيمًا؛ اكتب `{full}`"),
-                ),
+                Text::new(format!("`{full}` takes no values; write `{full}`")),
             );
             self.check_args_loosely(&mut args);
         } else if args.len() != fields.len() {
@@ -382,10 +360,7 @@ impl Checker {
             self.push(Diagnostic::error(
                 "E1006",
                 enum_name.span,
-                Text::new(
-                    format!("unknown enum `{}`", enum_name.name),
-                    format!("نوع معدود غير معروف `{}`", enum_name.name),
-                ),
+                Text::new(format!("unknown enum `{}`", enum_name.name)),
             ));
             return;
         }

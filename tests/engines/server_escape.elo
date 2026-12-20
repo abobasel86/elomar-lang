@@ -1,10 +1,10 @@
 // HTML escaping: the same text in both engines.
-استخدم قياسي.خادم
+use std.server
 
-دالة main() {
-    اطبع(خادم.آمن("<script>alert('x')</script>"))
-    اطبع(server.escape("a & b \"c\" <ليلى>"))
-    اطبع(خادم.آمن(""), خادم.آمن("نص عادي"))
-    ليكن رد = خادم.صفحة(200, "<p>{خادم.آمن("<b>")}</p>")
-    اطبع(رد.المحتوى)
+fn main() {
+    print(server.escape("<script>alert('x')</script>"))
+    print(server.escape("a & b \"c\" <Zoë>"))
+    print(server.escape(""), server.escape("plain text"))
+    let res = server.html(200, "<p>{server.escape("<b>")}</p>")
+    print(res.body)
 }

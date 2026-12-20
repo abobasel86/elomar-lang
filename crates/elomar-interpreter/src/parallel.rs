@@ -1133,7 +1133,6 @@ impl<'p> Interpreter<'p, '_> {
                         task.span,
                         elomar_diagnostics::Text::new(
                             "internal error: the result of a parallel call could not be copied",
-                            "خطأ داخلي: تعذّر نسخ ناتج استدعاء متوازٍ",
                         ),
                     ))),
                 }

@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Runs `elomar repl` in a fresh folder with `lines` as input; returns
 /// (stdout, stderr).
-fn repl(lang: &str, lines: &[&str]) -> (String, String) {
+fn repl(lines: &[&str]) -> (String, String) {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
         "elomar-repl-{}-{}",
@@ -15,7 +15,7 @@ fn repl(lang: &str, lines: &[&str]) -> (String, String) {
     ));
     std::fs::create_dir_all(&dir).unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_elomar"))
-        .args(["--no-color", "--lang", lang, "repl"])
+        .args(["--no-color", "repl"])
         .current_dir(&dir)
         // Keeps the test's typed lines out of the user's history file.
         .env("HOME", &dir)
@@ -48,32 +48,29 @@ fn results(stdout: &str) -> Vec<&str> {
 
 #[test]
 fn values_variables_and_functions_carry_over() {
-    let (out, err) = repl(
-        "en",
-        &[
-            "1 + 2",
-            "let x = 10",
-            "x * 2",
-            // Typing `let x` again replaces it.
-            "let x = \"hi\"",
-            "x",
-            "var n = 1",
-            "n += 5",
-            "n",
-            "fn sq(a: Int) -> Int {",
-            "    return a * a",
-            "}",
-            "sq(n)",
-            // A function typed again replaces the old one.
-            "fn sq(a: Int) -> Int { return a * a * a }",
-            "sq(2)",
-            "let f = |v: Int| v + 100",
-            "[1, 2].map(f)",
-            "let (a, b) = (1, \"z\")",
-            "b",
-            "print(\"printed\")",
-        ],
-    );
+    let (out, err) = repl(&[
+        "1 + 2",
+        "let x = 10",
+        "x * 2",
+        // Typing `let x` again replaces it.
+        "let x = \"hi\"",
+        "x",
+        "var n = 1",
+        "n += 5",
+        "n",
+        "fn sq(a: Int) -> Int {",
+        "    return a * a",
+        "}",
+        "sq(n)",
+        // A function typed again replaces the old one.
+        "fn sq(a: Int) -> Int { return a * a * a }",
+        "sq(2)",
+        "let f = |v: Int| v + 100",
+        "[1, 2].map(f)",
+        "let (a, b) = (1, \"z\")",
+        "b",
+        "print(\"printed\")",
+    ]);
     assert_eq!(err, "");
     assert_eq!(
         results(&out),
@@ -93,7 +90,7 @@ fn values_variables_and_functions_carry_over() {
 
 #[test]
 fn errors_do_not_end_the_session() {
-    let (out, err) = repl("en", &["nope + 1", "10 / 0", "let ok = 7", "ok"]);
+    let (out, err) = repl(&["nope + 1", "10 / 0", "let ok = 7", "ok"]);
     assert!(err.contains("E1001"), "{err}");
     assert!(err.contains("<input>:1:1"), "{err}");
     assert!(err.contains("R0001"), "{err}");
@@ -102,21 +99,18 @@ fn errors_do_not_end_the_session() {
 
 #[test]
 fn await_and_types_and_commands() {
-    let (out, err) = repl(
-        "en",
-        &[
-            "use std.ai",
-            "type P = { name: String }",
-            "let p: P = { name: \"Lina\" }",
-            "p.name",
-            "await ai.infer<String>(\"mock\", \"Say hi\", \"x\")",
-            ":show",
-            ":reset",
-            "p",
-            ":quit",
-            "1 + 1",
-        ],
-    );
+    let (out, err) = repl(&[
+        "use std.ai",
+        "type P = { name: String }",
+        "let p: P = { name: \"Lina\" }",
+        "p.name",
+        "await ai.infer<String>(\"mock\", \"Say hi\", \"x\")",
+        ":show",
+        ":reset",
+        "p",
+        ":quit",
+        "1 + 1",
+    ]);
     let r = results(&out);
     assert_eq!(r[0], "\"Lina\"");
     assert_eq!(r[1], "Ok(\"mock\")");
@@ -136,11 +130,10 @@ fn await_and_types_and_commands() {
 }
 
 #[test]
-fn arabic_names_and_messages() {
-    let (out, err) = repl("ar", &["let العدد = 4", "العدد * العدد", "مجهول", ":help"]);
+fn unicode_names_and_help() {
+    let (out, err) = repl(&["let größe = 4", "größe * größe", "nope", ":help"]);
     assert!(out.starts_with("Elomar-Lang"), "{out}");
-    assert!(out.contains("اكتب كودًا"), "{out}");
     assert!(out.contains("\n16\n"), "{out}");
-    assert!(out.contains(":reset   امسح كل شيء"), "{out}");
-    assert!(err.contains("<المدخل>"), "{err}");
+    assert!(out.contains(":reset   forget everything"), "{out}");
+    assert!(err.contains("<input>"), "{err}");
 }

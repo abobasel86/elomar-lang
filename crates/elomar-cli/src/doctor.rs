@@ -32,7 +32,7 @@ struct Report<'a> {
 }
 
 impl Report<'_> {
-    fn line(&mut self, level: Level, en: &str, ar: &str) {
+    fn line(&mut self, level: Level, en: &str) {
         let mark = match level {
             Level::Ok => "[ok]",
             Level::Warn => {
@@ -44,8 +44,7 @@ impl Report<'_> {
                 "[x ]"
             }
         };
-        self.reporter
-            .out(&format!("{mark} {en}"), &format!("{mark} {ar}"));
+        self.reporter.out(&format!("{mark} {en}"));
     }
 }
 
@@ -60,18 +59,13 @@ pub(crate) fn run(reporter: &Reporter) -> ExitCode {
         report.line(
             Level::Warn,
             "no elomar.toml in this folder or above: only the offline model \"mock\" is available",
-            "لا يوجد elomar.toml في هذا المجلد أو فوقه: النموذج الوحيد المتاح هو \"mock\" الذي يعمل دون إنترنت",
         );
         return finish(&report);
     };
     let text = match std::fs::read_to_string(&path) {
         Ok(t) => t,
         Err(e) => {
-            report.line(
-                Level::Fail,
-                &format!("cannot read {}: {e}", path.display()),
-                &format!("تعذّرت قراءة {}: {e}", path.display()),
-            );
+            report.line(Level::Fail, &format!("cannot read {}: {e}", path.display()));
             return finish(&report);
         }
     };
@@ -81,29 +75,19 @@ pub(crate) fn run(reporter: &Reporter) -> ExitCode {
             report.line(
                 Level::Fail,
                 &format!("{} is not valid: {e}", path.display()),
-                &format!("{} غير صالح: {e}", path.display()),
             );
             return finish(&report);
         }
     };
     let root = path.parent().unwrap_or(Path::new(".")).to_path_buf();
     match crate::ai_runtime_from(Some(&text), root.clone()) {
-        Ok(_) => report.line(
-            Level::Ok,
-            &format!("{} is valid", path.display()),
-            &format!("{} صالح", path.display()),
-        ),
-        Err(e) => report.line(
-            Level::Fail,
-            &format!("configuration error: {e}"),
-            &format!("خطأ في الإعداد: {e}"),
-        ),
+        Ok(_) => report.line(Level::Ok, &format!("{} is valid", path.display())),
+        Err(e) => report.line(Level::Fail, &format!("configuration error: {e}")),
     }
     if config.ai.models.is_empty() {
         report.line(
             Level::Ok,
             "no models in [ai.models]; the offline model \"mock\" is always available",
-            "لا نماذج في [ai.models]؛ والنموذج \"mock\" متاح دائمًا دون إنترنت",
         );
     }
     for (name, model) in &config.ai.models {
@@ -113,16 +97,11 @@ pub(crate) fn run(reporter: &Reporter) -> ExitCode {
         let target = root.join(file);
         let folder_ok = target.parent().is_some_and(Path::is_dir);
         if folder_ok {
-            report.line(
-                Level::Ok,
-                &format!("embedding cache: {file}"),
-                &format!("ذاكرة التضمينات: {file}"),
-            );
+            report.line(Level::Ok, &format!("embedding cache: {file}"));
         } else {
             report.line(
                 Level::Fail,
                 &format!("embedding cache {file}: its folder does not exist"),
-                &format!("ذاكرة التضمينات {file}: مجلدها غير موجود"),
             );
         }
     }
@@ -133,14 +112,11 @@ pub(crate) fn run(reporter: &Reporter) -> ExitCode {
 fn finish(report: &Report) -> ExitCode {
     let (p, w) = (report.problems, report.warnings);
     if p == 0 && w == 0 {
+        report.reporter.out("\nEverything looks ready.");
+    } else {
         report
             .reporter
-            .out("\nEverything looks ready.", "\nكل شيء يبدو جاهزًا.");
-    } else {
-        report.reporter.out(
-            &format!("\n{p} problem(s), {w} warning(s)."),
-            &format!("\n{p} مشكلة، و{w} تنبيه."),
-        );
+            .out(&format!("\n{p} problem(s), {w} warning(s)."));
     }
     if p == 0 {
         ExitCode::SUCCESS
@@ -152,11 +128,7 @@ fn finish(report: &Report) -> ExitCode {
 fn check_model(report: &mut Report, config: &ProjectConfig, name: &str, model: &ModelConfig) {
     let (default_base, default_key) = match model.provider.as_str() {
         "mock" => {
-            report.line(
-                Level::Ok,
-                &format!("model `{name}`: mock, answers offline"),
-                &format!("النموذج `{name}`: mock، يجيب دون إنترنت"),
-            );
+            report.line(Level::Ok, &format!("model `{name}`: mock, answers offline"));
             return;
         }
         "openai" => (
@@ -172,9 +144,6 @@ fn check_model(report: &mut Report, config: &ProjectConfig, name: &str, model: &
                 Level::Fail,
                 &format!(
                     "model `{name}`: unknown provider `{other}`; use mock, openai or anthropic"
-                ),
-                &format!(
-                    "النموذج `{name}`: مزود غير معروف `{other}`؛ استخدم mock أو openai أو anthropic"
                 ),
             );
             return;
@@ -194,7 +163,6 @@ fn check_model(report: &mut Report, config: &ProjectConfig, name: &str, model: &
             report.line(
                 Level::Fail,
                 &format!("model `{name}`: write the vendor's model id in `model` (now {id:?})"),
-                &format!("النموذج `{name}`: اكتب معرّف النموذج لدى المزود في `model` (الآن {id:?})"),
             );
             return;
         }
@@ -209,23 +177,17 @@ fn check_model(report: &mut Report, config: &ProjectConfig, name: &str, model: &
         (_, true) => report.line(
             Level::Ok,
             &format!("model `{name}`: a server on this computer, no key needed"),
-            &format!("النموذج `{name}`: خادم على هذا الجهاز، لا يلزم مفتاح"),
         ),
         (Some(_), false) => report.line(
             Level::Ok,
             &format!("model `{name}`: the key in `{key_env}` is set"),
-            &format!("النموذج `{name}`: المفتاح في `{key_env}` موجود"),
         ),
         (None, false) => {
             report.line(
                 Level::Fail,
                 &format!(
                     "model `{name}`: `{key_env}` is not set; in your own terminal: $env:{key_env} = \"...\" (PowerShell) or export {key_env}=... "
-                ),
-                &format!(
-                    "النموذج `{name}`: `{key_env}` غير موجود؛ ضعه في نافذتك أنت: $env:{key_env} = \"...\" (PowerShell) أو export {key_env}=..."
-                ),
-            );
+                ));
             return;
         }
     }
@@ -239,11 +201,7 @@ fn check_model(report: &mut Report, config: &ProjectConfig, name: &str, model: &
             Level::Fail,
             &format!(
                 "model `{name}`: `{entry}` is not allowed; add it: network_hosts = [\"{entry}\"] under [permissions]"
-            ),
-            &format!(
-                "النموذج `{name}`: `{entry}` غير مسموح؛ أضفه: network_hosts = [\"{entry}\"] تحت [permissions]"
-            ),
-        );
+            ));
         return;
     }
 
@@ -275,7 +233,6 @@ fn check_model(report: &mut Report, config: &ProjectConfig, name: &str, model: &
             report.line(
                 Level::Fail,
                 &format!("model `{name}`: {host} rejected the key in `{key_env}` (HTTP {code})"),
-                &format!("النموذج `{name}`: رفض {host} المفتاح في `{key_env}` (HTTP {code})"),
             );
             return;
         }
@@ -283,25 +240,18 @@ fn check_model(report: &mut Report, config: &ProjectConfig, name: &str, model: &
             report.line(
                 Level::Warn,
                 &format!("model `{name}`: could not list the models at {host} (HTTP {code})"),
-                &format!("النموذج `{name}`: تعذّر عرض النماذج في {host} (HTTP {code})"),
             );
             return;
         }
         Err(ureq::Error::Transport(t)) => {
-            let (en, ar) = if local {
-                (
-                    format!(
-                        "model `{name}`: nothing answers at {base}; is the server (such as Ollama) running?"
-                    ),
-                    format!("النموذج `{name}`: لا شيء يجيب في {base}؛ هل الخادم (مثل Ollama) يعمل؟"),
+            let en = if local {
+                format!(
+                    "model `{name}`: nothing answers at {base}; is the server (such as Ollama) running?"
                 )
             } else {
-                (
-                    format!("model `{name}`: cannot reach {host}: {t}"),
-                    format!("النموذج `{name}`: تعذّر الوصول إلى {host}: {t}"),
-                )
+                format!("model `{name}`: cannot reach {host}: {t}")
             };
-            report.line(Level::Fail, &en, &ar);
+            report.line(Level::Fail, &en);
             return;
         }
     };
@@ -321,7 +271,6 @@ fn check_model(report: &mut Report, config: &ProjectConfig, name: &str, model: &
         report.line(
             Level::Ok,
             &format!("model `{name}`: `{id}` is available at {host}"),
-            &format!("النموذج `{name}`: `{id}` متاح في {host}"),
         );
         return;
     }
@@ -341,34 +290,20 @@ fn check_model(report: &mut Report, config: &ProjectConfig, name: &str, model: &
     } else {
         format!(": {}", similar.join(", "))
     };
-    let (en, ar) = if local {
-        (
-            format!("model `{name}`: `{id}` is not on this computer; run: ollama pull {id}"),
-            format!("النموذج `{name}`: `{id}` غير موجود على هذا الجهاز؛ شغّل: ollama pull {id}"),
-        )
+    let en = if local {
+        format!("model `{name}`: `{id}` is not on this computer; run: ollama pull {id}")
     } else {
-        (
-            format!(
-                "model `{name}`: `{id}` is not among the {} models this key can use; check `model` in elomar.toml{}",
-                ids.len(),
-                if some.is_empty() {
-                    String::new()
-                } else {
-                    format!(" (similar{some})")
-                }
-            ),
-            format!(
-                "النموذج `{name}`: `{id}` ليس بين النماذج المتاحة لهذا المفتاح ({})؛ راجع `model` في elomar.toml{}",
-                ids.len(),
-                if some.is_empty() {
-                    String::new()
-                } else {
-                    format!(" (مشابهة{some})")
-                }
-            ),
+        format!(
+            "model `{name}`: `{id}` is not among the {} models this key can use; check `model` in elomar.toml{}",
+            ids.len(),
+            if some.is_empty() {
+                String::new()
+            } else {
+                format!(" (similar{some})")
+            }
         )
     };
-    report.line(if local { Level::Fail } else { Level::Warn }, &en, &ar);
+    report.line(if local { Level::Fail } else { Level::Warn }, &en);
 }
 
 /// Packages, Python, MCP servers, programs and folders.
@@ -379,19 +314,13 @@ fn check_project(report: &mut Report, config: &ProjectConfig, root: &Path) {
             Ok(_) => report.line(
                 Level::Ok,
                 &format!("{} package(s) downloaded and locked", deps.len()),
-                &format!("{} حزمة منزّلة ومثبّتة في elomar.lock", deps.len()),
             ),
             Err(e) => report.line(
                 Level::Fail,
                 &format!("packages: {e}; run `elomar update` (online)"),
-                &format!("الحزم: {e}؛ شغّل `elomar update` (مع الإنترنت)"),
             ),
         },
-        Err(e) => report.line(
-            Level::Fail,
-            &format!("packages: {e}"),
-            &format!("الحزم: {e}"),
-        ),
+        Err(e) => report.line(Level::Fail, &format!("packages: {e}")),
     }
 
     if config.permissions.python {
@@ -415,14 +344,10 @@ fn check_project(report: &mut Report, config: &ProjectConfig, root: &Path) {
         match version {
             Some(v) => report.line(
                 Level::Ok,
-                &format!("python = true: `{python}` is {v}"),
-                &format!("python = true: `{python}` هو {v}"),
-            ),
+                &format!("python = true: `{python}` is {v}")),
             None => report.line(
                 Level::Fail,
-                &format!("python = true, but `{python}` does not run; install Python or set ELOMAR_PYTHON to its path"),
-                &format!("python = true، لكن `{python}` لا يعمل؛ ثبّت Python أو اضبط ELOMAR_PYTHON على مساره"),
-            ),
+                &format!("python = true, but `{python}` does not run; install Python or set ELOMAR_PYTHON to its path")),
         }
     }
 
@@ -435,20 +360,11 @@ fn check_project(report: &mut Report, config: &ProjectConfig, root: &Path) {
                     server.command,
                     path.display()
                 ),
-                &format!(
-                    "خادم MCP `{name}`: `{}` موجود ({})",
-                    server.command,
-                    path.display()
-                ),
             ),
             None => report.line(
                 Level::Fail,
                 &format!(
                     "MCP server `{name}`: `{}` is not installed or not on PATH",
-                    server.command
-                ),
-                &format!(
-                    "خادم MCP `{name}`: `{}` غير مثبّت أو ليس في PATH",
                     server.command
                 ),
             ),
@@ -460,7 +376,6 @@ fn check_project(report: &mut Report, config: &ProjectConfig, root: &Path) {
             report.line(
                 Level::Warn,
                 &format!("commands: `{command}` is allowed but not found on PATH"),
-                &format!("commands: `{command}` مسموح لكنه غير موجود في PATH"),
             );
         }
     }
@@ -470,7 +385,6 @@ fn check_project(report: &mut Report, config: &ProjectConfig, root: &Path) {
             report.line(
                 Level::Warn,
                 &format!("filesystem_read: `{folder}` does not exist (yet)"),
-                &format!("filesystem_read: `{folder}` غير موجود (بعد)"),
             );
         }
     }
@@ -481,7 +395,6 @@ fn check_project(report: &mut Report, config: &ProjectConfig, root: &Path) {
             report.line(
                 Level::Warn,
                 &format!("filesystem_write: neither `{folder}` nor its folder exists"),
-                &format!("filesystem_write: لا `{folder}` ولا مجلده موجود"),
             );
         }
     }

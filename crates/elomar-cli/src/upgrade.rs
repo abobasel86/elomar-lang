@@ -72,36 +72,26 @@ pub(crate) fn run(check_only: bool, force: bool, reporter: &Reporter) -> ExitCod
     let latest = match latest_version() {
         Ok(v) => v,
         Err(e) => {
-            reporter.say(
-                &format!("error: could not ask GitHub for the latest version: {e}"),
-                &format!("خطأ: تعذّر سؤال GitHub عن أحدث إصدار: {e}"),
-            );
+            reporter.say(&format!(
+                "error: could not ask GitHub for the latest version: {e}"
+            ));
             return ExitCode::from(1);
         }
     };
     if !newer(&latest, current) && !force {
-        reporter.out(
-            &format!("Elomar-Lang {current} is the newest version."),
-            &format!("Elomar-Lang {current} هو أحدث إصدار."),
-        );
+        reporter.out(&format!("Elomar-Lang {current} is the newest version."));
         return ExitCode::SUCCESS;
     }
     if check_only {
-        reporter.out(
-            &format!(
-                "Elomar-Lang {latest} is available (this is {current}); run `elomar upgrade`."
-            ),
-            &format!("الإصدار {latest} متاح (هذا {current})؛ شغّل `elomar upgrade`."),
-        );
+        reporter.out(&format!(
+            "Elomar-Lang {latest} is available (this is {current}); run `elomar upgrade`."
+        ));
         return ExitCode::SUCCESS;
     }
     let exe = match std::env::current_exe().and_then(|p| p.canonicalize()) {
         Ok(p) => p,
         Err(e) => {
-            reporter.say(
-                &format!("error: cannot find this program's file: {e}"),
-                &format!("خطأ: تعذّر العثور على ملف هذا البرنامج: {e}"),
-            );
+            reporter.say(&format!("error: cannot find this program's file: {e}"));
             return ExitCode::from(1);
         }
     };
@@ -116,17 +106,12 @@ pub(crate) fn run(check_only: bool, force: bool, reporter: &Reporter) -> ExitCod
         reporter.out(
             &format!(
                 "This elomar was installed with cargo. Upgrade it the same way:\n  cargo install --git https://github.com/{REPO} elomar-cli --locked\n(or `elomar upgrade --force` to put the release build here instead)"
-            ),
-            &format!(
-                "ثُبّت elomar هذا بـ cargo، فحدّثه بالطريقة نفسها:\n  cargo install --git https://github.com/{REPO} elomar-cli --locked\n(أو `elomar upgrade --force` لوضع نسخة الإصدار هنا بدلًا منه)"
-            ),
-        );
+            ));
         return ExitCode::SUCCESS;
     }
-    reporter.out(
-        &format!("Upgrading Elomar-Lang {current} → {latest} in {dir_text} ..."),
-        &format!("ترقية Elomar-Lang من {current} إلى {latest} في {dir_text} ..."),
-    );
+    reporter.out(&format!(
+        "Upgrading Elomar-Lang {current} → {latest} in {dir_text} ..."
+    ));
     // A local installer, for testing the scripts before they are published.
     let local = std::env::var("ELOMAR_INSTALL_SCRIPT").ok();
     let mut command = if cfg!(windows) {
@@ -167,17 +152,11 @@ pub(crate) fn run(check_only: bool, force: bool, reporter: &Reporter) -> ExitCod
     match command.status() {
         Ok(status) if status.success() => ExitCode::SUCCESS,
         Ok(_) => {
-            reporter.say(
-                "error: the installer failed; nothing was changed unless it said so",
-                "خطأ: فشل المثبّت؛ لم يتغير شيء ما لم يذكر ذلك",
-            );
+            reporter.say("error: the installer failed; nothing was changed unless it said so");
             ExitCode::from(1)
         }
         Err(e) => {
-            reporter.say(
-                &format!("error: could not start the installer: {e}"),
-                &format!("خطأ: تعذّر تشغيل المثبّت: {e}"),
-            );
+            reporter.say(&format!("error: could not start the installer: {e}"));
             ExitCode::from(1)
         }
     }

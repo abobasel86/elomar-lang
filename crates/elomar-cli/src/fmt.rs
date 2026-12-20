@@ -5,14 +5,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use elomar_diagnostics::{SourceFile, SourceMap};
-use elomar_fmt::{FormatError, Keywords};
+use elomar_fmt::FormatError;
 
 use crate::Reporter;
 
 /// Formats `src`, keeping Windows line endings if the file uses them.
-fn format_text(src: &str, keywords: Option<Keywords>) -> Result<String, FormatError> {
+fn format_text(src: &str) -> Result<String, FormatError> {
     let crlf = src.contains("\r\n");
-    let out = elomar_fmt::format_with(&src.replace("\r\n", "\n"), keywords)?;
+    let out = elomar_fmt::format(&src.replace("\r\n", "\n"))?;
     Ok(if crlf { out.replace('\n', "\r\n") } else { out })
 }
 
@@ -59,14 +59,10 @@ fn report_error(reporter: &Reporter, name: &str, src: &str, err: FormatError) {
                 reporter.emit(d, &map);
             }
             reporter.say(
-                &format!("error: `{name}` was not formatted because it has errors"),
-                &format!("خطأ: لم يُنسَّق `{name}` لأن فيه أخطاء"),
-            );
+                &format!("error: `{name}` was not formatted because it has errors"));
         }
         FormatError::Unsafe => reporter.say(
-            &format!("error: formatting `{name}` would change its meaning; it was left unchanged (please report this)"),
-            &format!("خطأ: تنسيق `{name}` كان سيغيّر معناه؛ تُرك دون تغيير (يرجى الإبلاغ عن ذلك)"),
-        ),
+            &format!("error: formatting `{name}` would change its meaning; it was left unchanged (please report this)")),
     }
 }
 
@@ -74,19 +70,15 @@ pub(crate) fn run_fmt(
     paths: &[PathBuf],
     check: bool,
     stdin: bool,
-    keywords: Option<Keywords>,
     reporter: &Reporter,
 ) -> ExitCode {
     if stdin {
         let mut src = String::new();
         if let Err(e) = std::io::stdin().read_to_string(&mut src) {
-            reporter.say(
-                &format!("error: cannot read standard input: {e}"),
-                &format!("خطأ: تعذّرت قراءة الإدخال القياسي: {e}"),
-            );
+            reporter.say(&format!("error: cannot read standard input: {e}"));
             return ExitCode::from(2);
         }
-        return match format_text(&src, keywords) {
+        return match format_text(&src) {
             Ok(out) => {
                 print!("{out}");
                 ExitCode::SUCCESS
@@ -105,22 +97,16 @@ pub(crate) fn run_fmt(
         let src = match std::fs::read_to_string(file) {
             Ok(s) => s,
             Err(e) => {
-                reporter.say(
-                    &format!("error: cannot read `{name}`: {e}"),
-                    &format!("خطأ: تعذّرت قراءة `{name}`: {e}"),
-                );
+                reporter.say(&format!("error: cannot read `{name}`: {e}"));
                 failed += 1;
                 continue;
             }
         };
-        match format_text(&src, keywords) {
+        match format_text(&src) {
             Ok(out) if out == src => {}
             Ok(out) => {
                 if !check && let Err(e) = std::fs::write(file, out) {
-                    reporter.say(
-                        &format!("error: cannot write `{name}`: {e}"),
-                        &format!("خطأ: تعذّرت كتابة `{name}`: {e}"),
-                    );
+                    reporter.say(&format!("error: cannot write `{name}`: {e}"));
                     failed += 1;
                     continue;
                 }
@@ -136,23 +122,17 @@ pub(crate) fn run_fmt(
     let n = changed.len();
     if check {
         for name in &changed {
-            reporter.out(
-                &format!("would reformat {name}"),
-                &format!("يحتاج إلى تنسيق: {name}"),
-            );
+            reporter.out(&format!("would reformat {name}"));
         }
-        reporter.out(
-            &format!("{n} of {} file(s) would be reformatted", files.len()),
-            &format!("{n} من {} من الملفات تحتاج إلى تنسيق", files.len()),
-        );
+        reporter.out(&format!(
+            "{n} of {} file(s) would be reformatted",
+            files.len()
+        ));
     } else {
         for name in &changed {
-            reporter.out(&format!("formatted {name}"), &format!("نُسِّق {name}"));
+            reporter.out(&format!("formatted {name}"));
         }
-        reporter.out(
-            &format!("{n} of {} file(s) reformatted", files.len()),
-            &format!("نُسِّق {n} من {} من الملفات", files.len()),
-        );
+        reporter.out(&format!("{n} of {} file(s) reformatted", files.len()));
     }
     if failed > 0 || (check && n > 0) {
         ExitCode::from(1)

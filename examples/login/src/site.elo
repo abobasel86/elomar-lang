@@ -1,559 +1,578 @@
-// الموقع: الصفحات والحسابات والجلسات.
+// The site: pages, accounts and sessions.
 //
-// - تُحفظ كلمات المرور كما ترجعها `تشفير.جزئ_كلمة_مرور` (Argon2id)، لا كما هي.
-// - الجلسة معرّف عشوائي (`تشفير.رمز_سري`) في ملف ارتباط لا يقرؤه JavaScript
-//   (`خادم.مع_ملف_ارتباط` تضع HttpOnly وSameSite=Lax).
-// - الصفحات قوالب في templates يملؤها `خادم.قالب`، وهي تهرّب كل قيمة،
-//   فلا يستطيع اسمٌ أن يحقن HTML.
-// - الملفات في public (مثل style.css) يرسلها `خادم.ملف_ثابت` كما هي.
-// - لكل عضو صفحة عامة /u/اسمه، يقرأ `خادم.طابق_مسار` الاسم من المسار.
-// - بعد 5 محاولات دخول فاشلة لاسم واحد خلال 15 دقيقة يُرفض الاسم (429) حتى
-//   تمضي الدقائق، ولو كانت كلمة المرور صحيحة، فلا يُخمَّن الاسم بلا نهاية.
-// - تنتهي الجلسة بعد 30 يومًا من الدخول، فلا يبقى ملف ارتباط مسروق صالحًا أبدًا.
-// - يغيّر العضو كلمة مروره في /password، فتُغلق جلساته الأخرى كلها.
-// - يكتب العضو منشورات في /new، لكل منها صفحة /posts/رقمه، ولا يعدّلها أو يحذفها
-//   إلا كاتبها.
-//   ونص المنشور Markdown، يحوّله `خادم.ماركداون` إلى HTML آمن.
-// - تعرض الرئيسية وصفحة كل عضو 10 منشورات في الصفحة، والأقدم في ?page=2 وما بعدها.
-// - أحدث 20 منشورًا في خلاصة Atom على /feed.xml، يتابعها القرّاء في برامج الخلاصات.
-// - يعلّق الأعضاء تحت كل منشور، ويحذف التعليقَ كاتبُه أو كاتب المنشور.
-// - لكل عضو 5 منشورات و20 تعليقًا في الساعة، وما زاد يُرفض (429)، فلا يُغرق حسابٌ الموقع.
-استخدم قياسي.خادم
-استخدم قياسي.بيانات
-استخدم قياسي.تشفير
-استخدم قياسي.ترميز
-استخدم قياسي.وقت
+// - Passwords are stored as `crypto.hash_password` returns them (Argon2id),
+//   never as typed.
+// - A session is a random id (`crypto.token`) in a cookie JavaScript cannot
+//   read (`server.with_cookie` sets HttpOnly and SameSite=Lax).
+// - Pages are templates in templates, filled by `server.render`, which escapes
+//   every value, so a name cannot inject HTML.
+// - Files in public (such as style.css) are sent as they are by `server.static`.
+// - Every member has a public page at /u/<name>; `server.match_path` reads the
+//   name from the path.
+// - After 5 failed logins for one name within 15 minutes, the name is refused
+//   (429) until those minutes pass, even with the right password, so a password
+//   cannot be guessed endlessly.
+// - A session ends 30 days after login, so a stolen cookie never stays valid.
+// - A member changes their password at /password, which closes all their other
+//   sessions.
+// - Members write posts at /new; each has a page at /posts/<id>, and only its
+//   author can edit or delete it. A post's text is Markdown, which
+//   `server.markdown` turns into safe HTML.
+// - The home page and each member page list 10 posts per page; older ones are
+//   at ?page=2 and beyond.
+// - The latest 20 posts are in an Atom feed at /feed.xml, for feed readers.
+// - Members comment under each post; a comment can be deleted by its author or
+//   by the post's author.
+// - Each member may write 5 posts and 20 comments an hour; more is refused
+//   (429), so one account cannot flood the site.
+use std.server
+use std.db
+use std.crypto
+use std.encoding
+use std.time
 
-/// المحاولات الفاشلة المسموحة لاسم واحد في `مدة_الحد`.
-ليكن حد_المحاولات = 5
-/// 15 دقيقة، بالميلي ثانية كما يرجع `وقت.الآن()`.
-ليكن مدة_الحد = 15 * 60 * 1000
-/// المنشورات والتعليقات المسموحة لعضو واحد في ساعة.
-ليكن حد_المنشورات = 5
-ليكن حد_التعليقات = 20
-/// ساعة، بالميلي ثانية.
-ليكن ساعة = 60 * 60 * 1000
-/// 30 يومًا: بعدها تنتهي الجلسة ويدخل العضو من جديد.
-ليكن عمر_الجلسة = 30 * 24 * 60 * 60 * 1000
-/// المنشورات في كل صفحة من القوائم.
-ليكن في_الصفحة = 10
+/// Failed logins allowed for one name within `failure_window`.
+let max_failures = 5
+/// 15 minutes, in milliseconds as `time.now()` returns.
+let failure_window = 15 * 60 * 1000
+/// Posts and comments allowed for one member in an hour.
+let max_posts = 5
+let max_comments = 20
+/// An hour, in milliseconds.
+let hour = 60 * 60 * 1000
+/// 30 days: after that the session ends and the member logs in again.
+let session_lifetime = 30 * 24 * 60 * 60 * 1000
+/// Posts on each page of a list.
+let per_page = 10
 
-/// منشور في قائمة: ما تعرضه الصفحة الرئيسية وصفحة العضو.
-نوع منشور = { id: صحيح, title: نص, author: نص }
-/// منشور كامل في صفحته.
-نوع مقال = { title: نص, author: نص, body: نص }
-/// منشور في خلاصة Atom.
-نوع مدخل = { id: صحيح, title: نص, author: نص, body: نص, at: صحيح, edited: صحيح }
-/// تعليق تحت منشور.
-نوع تعليق = { id: صحيح, author: نص, body: نص }
-/// منشور في استمارة التعديل، أو تحت تعليق جديد.
-نوع مسودة = { title: نص, author: نص, body: نص }
+/// A post in a list: what the home page and member pages show.
+type PostLink = { id: Int, title: String, author: String }
+/// A whole post, on its own page.
+type Post = { title: String, author: String, body: String }
+/// A post in the Atom feed.
+type FeedEntry = { id: Int, title: String, author: String, body: String, at: Int, edited: Int }
+/// A comment under a post.
+type Comment = { id: Int, author: String, body: String }
+/// A post in the edit form, or above a new comment.
+type Draft = { title: String, author: String, body: String }
 
-عام دالة جهز(قاعدة: قاعدة_بيانات) -> نتيجة<صحيح, خطأ_بيانات> !{بيانات} {
-    ليكن جاهز = بيانات.شغل(قاعدة, "CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS failures (name TEXT NOT NULL, at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY, author TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, edited INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, post INTEGER NOT NULL, author TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)")
-    // في قواعد ما قبل 1.27 ليس لجدول sessions عمود at، فيُضاف هنا وتنتهي جلساتها
-    // القديمة. وإن كان العمود موجودًا فشل الأمر، ولا بأس.
-    بيانات.شغل(قاعدة, "ALTER TABLE sessions ADD COLUMN at INTEGER NOT NULL DEFAULT 0")
-    // وفي قواعد ما قبل 1.30 ليس لجدول posts عمود edited (وقت آخر تعديل، و0 لما لم يُعدَّل).
-    بيانات.شغل(قاعدة, "ALTER TABLE posts ADD COLUMN edited INTEGER NOT NULL DEFAULT 0")
-    أرجع جاهز
+pub fn setup(conn: Db) -> Result<Int, DbError> !{db} {
+    let ready = db.execute(conn, "CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS failures (name TEXT NOT NULL, at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY, author TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, edited INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, post INTEGER NOT NULL, author TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)")
+    // Databases from before 1.27 have no `at` column in sessions: it is added
+    // here, and their old sessions end. If the column exists the command fails,
+    // which is fine.
+    db.execute(conn, "ALTER TABLE sessions ADD COLUMN at INTEGER NOT NULL DEFAULT 0")
+    // Databases from before 1.30 have no `edited` column in posts (the time of
+    // the last edit, or 0 for a post never edited).
+    db.execute(conn, "ALTER TABLE posts ADD COLUMN edited INTEGER NOT NULL DEFAULT 0")
+    return ready
 }
 
-عام دالة عالج(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب !{بيانات, ملفات} {
-    طابق خادم.ملف_ثابت(طلب, "public") {
-        قيمة(ملف) => أرجع ملف
-        لاشيء => {}
+pub fn handle(conn: Db, req: HttpRequest) -> HttpResponse !{db, fs} {
+    match server.static(req, "public") {
+        Some(file) => return file
+        None => {}
     }
-    إذا طلب.الطريقة == "GET" {
-        طابق خادم.طابق_مسار("/posts/:id/edit", طلب.المسار) {
-            قيمة(أجزاء) => أرجع صفحة_التعديل(قاعدة, طلب, أجزاء["id"])
-            لاشيء => {}
+    if req.method == "GET" {
+        match server.match_path("/posts/:id/edit", req.path) {
+            Some(parts) => return edit_page(conn, req, parts["id"])
+            None => {}
         }
-        طابق خادم.طابق_مسار("/u/:name", طلب.المسار) {
-            قيمة(أجزاء) => أرجع صفحة_عضو(قاعدة, طلب, أجزاء["name"])
-            لاشيء => {}
+        match server.match_path("/u/:name", req.path) {
+            Some(parts) => return member_page(conn, req, parts["name"])
+            None => {}
         }
-        طابق خادم.طابق_مسار("/posts/:id", طلب.المسار) {
-            قيمة(أجزاء) => أرجع صفحة_منشور(قاعدة, طلب, أجزاء["id"])
-            لاشيء => {}
-        }
-    }
-    إذا طلب.الطريقة == "POST" {
-        طابق خادم.طابق_مسار("/posts/:id/edit", طلب.المسار) {
-            قيمة(أجزاء) => أرجع عدل_منشورا(قاعدة, طلب, أجزاء["id"])
-            لاشيء => {}
-        }
-        طابق خادم.طابق_مسار("/posts/:id/comments", طلب.المسار) {
-            قيمة(أجزاء) => أرجع علق(قاعدة, طلب, أجزاء["id"])
-            لاشيء => {}
-        }
-        طابق خادم.طابق_مسار("/comments/:id/delete", طلب.المسار) {
-            قيمة(أجزاء) => أرجع احذف_تعليقا(قاعدة, طلب, أجزاء["id"])
-            لاشيء => {}
-        }
-        طابق خادم.طابق_مسار("/posts/:id/delete", طلب.المسار) {
-            قيمة(أجزاء) => أرجع احذف_منشورا(قاعدة, طلب, أجزاء["id"])
-            لاشيء => {}
+        match server.match_path("/posts/:id", req.path) {
+            Some(parts) => return post_page(conn, req, parts["id"])
+            None => {}
         }
     }
-    ليكن مسار = "{طلب.الطريقة} {طلب.المسار}"
-    أرجع طابق مسار {
-        "GET /" => الرئيسية(قاعدة, طلب)
-        "GET /feed.xml" => الخلاصة(قاعدة, طلب)
-        "GET /register" => صفحة_كاملة("حساب جديد", استمارة("/register", "أنشئ الحساب", ""))
-        "GET /login" => صفحة_كاملة("الدخول", استمارة("/login", "ادخل", ""))
-        "POST /register" => سجل(قاعدة, خادم.نموذج(طلب))
-        "POST /login" => ادخل(قاعدة, خادم.نموذج(طلب))
-        "POST /logout" => اخرج(قاعدة, طلب)
-        "GET /password" => صفحة_الكلمة(قاعدة, طلب)
-        "POST /password" => غير_الكلمة(قاعدة, طلب)
-        "GET /new" => صفحة_منشور_جديد(قاعدة, طلب)
-        "POST /new" => انشر(قاعدة, طلب)
-        _ => خادم.صفحة(404, "<p>لا توجد صفحة هنا</p>")
+    if req.method == "POST" {
+        match server.match_path("/posts/:id/edit", req.path) {
+            Some(parts) => return edit_post(conn, req, parts["id"])
+            None => {}
+        }
+        match server.match_path("/posts/:id/comments", req.path) {
+            Some(parts) => return add_comment(conn, req, parts["id"])
+            None => {}
+        }
+        match server.match_path("/comments/:id/delete", req.path) {
+            Some(parts) => return delete_comment(conn, req, parts["id"])
+            None => {}
+        }
+        match server.match_path("/posts/:id/delete", req.path) {
+            Some(parts) => return delete_post(conn, req, parts["id"])
+            None => {}
+        }
     }
-}
-
-/// اسم المستخدم الذي جاء منه الطلب، إن كان قد دخل في آخر 30 يومًا.
-عام دالة المستخدم(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> اختياري<نص> !{بيانات} {
-    ليكن جلسة = طابق خادم.ملفات_ارتباط(طلب).اجلب("session") {
-        قيمة(ج) => ج
-        لاشيء => أرجع لاشيء
-    }
-    ليكن منذ = وقت.الآن() - عمر_الجلسة
-    أرجع طابق بيانات.استعلم_واحدا<نص>(قاعدة, "SELECT name FROM sessions WHERE id = :id AND at > :since", { id: جلسة, since: منذ }) {
-        نجاح(اسم) => اسم
-        فشل(_) => لاشيء
+    let route = "{req.method} {req.path}"
+    return match route {
+        "GET /" => home_page(conn, req)
+        "GET /feed.xml" => feed(conn, req)
+        "GET /register" => full_page("Sign up", account_form("/register", "Create account", ""))
+        "GET /login" => full_page("Log in", account_form("/login", "Log in", ""))
+        "POST /register" => register(conn, server.form(req))
+        "POST /login" => login(conn, server.form(req))
+        "POST /logout" => logout(conn, req)
+        "GET /password" => password_page(conn, req)
+        "POST /password" => change_password(conn, req)
+        "GET /new" => new_post_page(conn, req)
+        "POST /new" => publish(conn, req)
+        _ => server.html(404, "<p>There is no page here</p>")
     }
 }
 
-دالة الرئيسية(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب {
-    ليكن صفحة = رقم_الصفحة(طلب)
-    ليكن أحدث = قائمة_المنشورات(بيانات.استعلم<منشور>(قاعدة, "SELECT id, title, author FROM posts ORDER BY id DESC LIMIT :n OFFSET :skip", { n: في_الصفحة + 1, skip: (صفحة - 1) * في_الصفحة }), صفحة, "/")
-    أرجع طابق المستخدم(قاعدة, طلب) {
-        قيمة(اسم) => صفحة_كاملة("أهلًا {اسم}", "<p>هذه صفحتك الخاصة. <a href=\"/new\">اكتب منشورًا</a>، <a href=\"/u/{ترميز.ترميز_رابط(اسم)}\">صفحتك العامة</a>، <a href=\"/password\">غيّر كلمة المرور</a>.</p><form method=\"post\" action=\"/logout\"><button>اخرج</button></form><h2>أحدث المنشورات</h2>" + أحدث)
-        لاشيء => صفحة_كاملة("أهلًا بك", "<p><a href=\"/login\">ادخل</a> أو <a href=\"/register\">أنشئ حسابًا</a>.</p><h2>أحدث المنشورات</h2>" + أحدث)
+/// The name of the user the request came from, if they logged in within the
+/// last 30 days.
+pub fn current_user(conn: Db, req: HttpRequest) -> Option<String> !{db} {
+    let session = match server.cookies(req).get("session") {
+        Some(s) => s
+        None => return None
+    }
+    let since = time.now() - session_lifetime
+    return match db.query_one<String>(conn, "SELECT name FROM sessions WHERE id = :id AND at > :since", { id: session, since: since }) {
+        Ok(name) => name
+        Err(_) => None
     }
 }
 
-/// صفحة العضو العامة: اسمه إن وُجد، وإلا 404.
-دالة صفحة_عضو(قاعدة: قاعدة_بيانات, طلب: طلب_ويب, اسم: نص) -> رد_ويب {
-    ليكن موجود = طابق بيانات.استعلم_واحدا<نص>(قاعدة, "SELECT name FROM users WHERE name = :name", { name: اسم }) {
-        نجاح(قيمة(م)) => م
-        _ => أرجع خادم.صفحة(404, "<p>لا يوجد عضو بهذا الاسم</p>")
-    }
-    ليكن صفحة = رقم_الصفحة(طلب)
-    ليكن منشوراته = بيانات.استعلم<منشور>(قاعدة, "SELECT id, title, author FROM posts WHERE author = :name ORDER BY id DESC LIMIT :n OFFSET :skip", { name: موجود, n: في_الصفحة + 1, skip: (صفحة - 1) * في_الصفحة })
-    أرجع صفحة_كاملة(موجود, "<p>عضو في هذا الموقع.</p><h2>منشوراته</h2>" + قائمة_المنشورات(منشوراته, صفحة, "/u/{ترميز.ترميز_رابط(موجود)}"))
-}
-
-/// رقم الصفحة من ?page=، و1 إن لم يكن رقمًا موجبًا.
-دالة رقم_الصفحة(طلب: طلب_ويب) -> صحيح {
-    ليكن رقم = طلب.الاستعلام.اجلب_أو("page", "1").حلل_صحيح().القيمة_أو(1)
-    إذا رقم < 1 {
-        أرجع 1
-    }
-    أرجع رقم
-}
-
-دالة سجل(قاعدة: قاعدة_بيانات, حقول: قاموس<نص, نص>) -> رد_ويب {
-    ليكن اسم = حقول.اجلب_أو("name", "").شذب()
-    ليكن كلمة = حقول.اجلب_أو("password", "")
-    إذا اسم.فارغ() || اسم.طول > 40 {
-        أرجع أعد_المحاولة(422, "/register", "اكتب اسمًا من 1 إلى 40 حرفًا.")
-    }
-    // الاسم جزء من رابط صفحته العامة (/u/اسمه)، فلا يكون فيه /.
-    إذا اسم.يحتوي("/") {
-        أرجع أعد_المحاولة(422, "/register", "لا تكتب / في الاسم.")
-    }
-    إذا كلمة.طول < 8 {
-        أرجع أعد_المحاولة(422, "/register", "كلمة المرور 8 أحرف على الأقل.")
-    }
-    ليكن مخزن = تشفير.جزئ_كلمة_مرور(كلمة)
-    أرجع طابق بيانات.شغل(قاعدة, "INSERT INTO users (name, hash) VALUES (:name, :hash)", { name: اسم, hash: مخزن }) {
-        نجاح(_) => ابدأ_جلسة(قاعدة, اسم)
-        فشل(خطأ_بيانات.قيد(_)) => أعد_المحاولة(409, "/register", "هذا الاسم مستخدم.")
-        فشل(خ) => خادم.صفحة(500, "<p>{خادم.آمن(خ.الرسالة())}</p>")
+fn home_page(conn: Db, req: HttpRequest) -> HttpResponse {
+    let page = page_number(req)
+    let latest = post_list(db.query<PostLink>(conn, "SELECT id, title, author FROM posts ORDER BY id DESC LIMIT :n OFFSET :skip", { n: per_page + 1, skip: (page - 1) * per_page }), page, "/")
+    return match current_user(conn, req) {
+        Some(name) => full_page("Hello, {name}", "<p>This is your private page. <a href=\"/new\">Write a post</a>, see <a href=\"/u/{encoding.url_encode(name)}\">your public page</a> or <a href=\"/password\">change your password</a>.</p><form method=\"post\" action=\"/logout\"><button>Log out</button></form><h2>Latest posts</h2>" + latest)
+        None => full_page("Welcome", "<p><a href=\"/login\">Log in</a> or <a href=\"/register\">create an account</a>.</p><h2>Latest posts</h2>" + latest)
     }
 }
 
-دالة ادخل(قاعدة: قاعدة_بيانات, حقول: قاموس<نص, نص>) -> رد_ويب {
-    ليكن اسم = حقول.اجلب_أو("name", "").شذب()
-    ليكن كلمة = حقول.اجلب_أو("password", "")
-    ليكن الآن = وقت.الآن()
-    ليكن منذ = الآن - مدة_الحد
-    إذا محظور(قاعدة, اسم, منذ) {
-        أرجع أعد_المحاولة(429, "/login", "محاولات كثيرة لهذا الاسم. حاول بعد 15 دقيقة.")
+/// A member's public page: their name if they exist, otherwise 404.
+fn member_page(conn: Db, req: HttpRequest, name: String) -> HttpResponse {
+    let member = match db.query_one<String>(conn, "SELECT name FROM users WHERE name = :name", { name: name }) {
+        Ok(Some(m)) => m
+        _ => return server.html(404, "<p>There is no member with this name</p>")
     }
-    ليكن مخزن = طابق بيانات.استعلم_واحدا<نص>(قاعدة, "SELECT hash FROM users WHERE name = :name", { name: اسم }) {
-        نجاح(قيمة(م)) => م
+    let page = page_number(req)
+    let posts = db.query<PostLink>(conn, "SELECT id, title, author FROM posts WHERE author = :name ORDER BY id DESC LIMIT :n OFFSET :skip", { name: member, n: per_page + 1, skip: (page - 1) * per_page })
+    return full_page(member, "<p>A member of this site.</p><h2>Their posts</h2>" + post_list(posts, page, "/u/{encoding.url_encode(member)}"))
+}
+
+/// The page number from ?page=, or 1 if it is not a positive number.
+fn page_number(req: HttpRequest) -> Int {
+    let number = req.query.get_or("page", "1").parse_int().unwrap_or(1)
+    if number < 1 {
+        return 1
+    }
+    return number
+}
+
+fn register(conn: Db, fields: Map<String, String>) -> HttpResponse {
+    let name = fields.get_or("name", "").trim()
+    let password = fields.get_or("password", "")
+    if name.is_empty() || name.length > 40 {
+        return try_again(422, "/register", "Choose a name of 1 to 40 characters.")
+    }
+    // The name is part of the link to its public page (/u/<name>), so it cannot
+    // contain /.
+    if name.contains("/") {
+        return try_again(422, "/register", "A name cannot contain /.")
+    }
+    if password.length < 8 {
+        return try_again(422, "/register", "The password needs at least 8 characters.")
+    }
+    let hash = crypto.hash_password(password)
+    return match db.execute(conn, "INSERT INTO users (name, hash) VALUES (:name, :hash)", { name: name, hash: hash }) {
+        Ok(_) => start_session(conn, name)
+        Err(DbError.Constraint(_)) => try_again(409, "/register", "This name is taken.")
+        Err(e) => server.html(500, "<p>{server.escape(e.message())}</p>")
+    }
+}
+
+fn login(conn: Db, fields: Map<String, String>) -> HttpResponse {
+    let name = fields.get_or("name", "").trim()
+    let password = fields.get_or("password", "")
+    let now = time.now()
+    let since = now - failure_window
+    if locked_out(conn, name, since) {
+        return try_again(429, "/login", "Too many attempts for this name. Try again in 15 minutes.")
+    }
+    let hash = match db.query_one<String>(conn, "SELECT hash FROM users WHERE name = :name", { name: name }) {
+        Ok(Some(h)) => h
         _ => ""
     }
-    // الجواب نفسه للاسم المجهول ولكلمة المرور الخاطئة.
-    إذا !تشفير.طابق_كلمة_مرور(كلمة, مخزن) {
-        سجل_فشلا(قاعدة, اسم, الآن, منذ)
-        أرجع أعد_المحاولة(401, "/login", "الاسم أو كلمة المرور غير صحيحة.")
+    // The same answer for an unknown name and for a wrong password.
+    if !crypto.verify_password(password, hash) {
+        record_failure(conn, name, now, since)
+        return try_again(401, "/login", "Wrong name or password.")
     }
-    بيانات.شغل(قاعدة, "DELETE FROM failures WHERE name = :name", { name: اسم })
-    أرجع ابدأ_جلسة(قاعدة, اسم)
+    db.execute(conn, "DELETE FROM failures WHERE name = :name", { name: name })
+    return start_session(conn, name)
 }
 
-/// هل فشل هذا الاسم `حد_المحاولات` مرة منذ `منذ`؟
-دالة محظور(قاعدة: قاعدة_بيانات, اسم: نص, منذ: صحيح) -> منطقي !{بيانات} {
-    أرجع طابق بيانات.استعلم_واحدا<صحيح>(قاعدة, "SELECT COUNT(*) FROM failures WHERE name = :name AND at > :since", { name: اسم, since: منذ }) {
-        نجاح(قيمة(ع)) => ع >= حد_المحاولات
-        _ => خطأ
-    }
-}
-
-/// تُحذف المحاولات الفاشلة القديمة، وتُحفظ هذه.
-دالة سجل_فشلا(قاعدة: قاعدة_بيانات, اسم: نص, الآن: صحيح, منذ: صحيح) !{بيانات} {
-    بيانات.شغل(قاعدة, "DELETE FROM failures WHERE at <= :since", { since: منذ })
-    بيانات.شغل(قاعدة, "INSERT INTO failures (name, at) VALUES (:name, :now)", { name: اسم, now: الآن })
-}
-
-دالة ابدأ_جلسة(قاعدة: قاعدة_بيانات, اسم: نص) -> رد_ويب {
-    ليكن جلسة = تشفير.رمز_سري(32)
-    ليكن الآن = وقت.الآن()
-    // تُحذف الجلسات المنتهية مع كل دخول، فلا يكبر الجدول.
-    بيانات.شغل(قاعدة, "DELETE FROM sessions WHERE at <= :since", { since: الآن - عمر_الجلسة })
-    أرجع طابق بيانات.شغل(قاعدة, "INSERT INTO sessions (id, name, at) VALUES (:id, :name, :now)", { id: جلسة, name: اسم, now: الآن }) {
-        // يحفظ المتصفح ملف الارتباط 720 ساعة (30 يومًا)، كعمر الجلسة.
-        نجاح(_) => خادم.مع_ملف_ارتباط(خادم.حول("/"), "session", جلسة, 720h)
-        فشل(خ) => خادم.صفحة(500, "<p>{خادم.آمن(خ.الرسالة())}</p>")
+/// Has this name failed `max_failures` times since `since`?
+fn locked_out(conn: Db, name: String, since: Int) -> Bool !{db} {
+    return match db.query_one<Int>(conn, "SELECT COUNT(*) FROM failures WHERE name = :name AND at > :since", { name: name, since: since }) {
+        Ok(Some(count)) => count >= max_failures
+        _ => false
     }
 }
 
-دالة اخرج(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب {
-    طابق خادم.ملفات_ارتباط(طلب).اجلب("session") {
-        قيمة(جلسة) => {
-            بيانات.شغل(قاعدة, "DELETE FROM sessions WHERE id = :id", { id: جلسة })
+/// Deletes old failed attempts and records this one.
+fn record_failure(conn: Db, name: String, now: Int, since: Int) !{db} {
+    db.execute(conn, "DELETE FROM failures WHERE at <= :since", { since: since })
+    db.execute(conn, "INSERT INTO failures (name, at) VALUES (:name, :now)", { name: name, now: now })
+}
+
+fn start_session(conn: Db, name: String) -> HttpResponse {
+    let session = crypto.token(32)
+    let now = time.now()
+    // Expired sessions are deleted on every login, so the table does not grow.
+    db.execute(conn, "DELETE FROM sessions WHERE at <= :since", { since: now - session_lifetime })
+    return match db.execute(conn, "INSERT INTO sessions (id, name, at) VALUES (:id, :name, :now)", { id: session, name: name, now: now }) {
+        // The browser keeps the cookie 720 hours (30 days), as long as the session.
+        Ok(_) => server.with_cookie(server.redirect("/"), "session", session, 720h)
+        Err(e) => server.html(500, "<p>{server.escape(e.message())}</p>")
+    }
+}
+
+fn logout(conn: Db, req: HttpRequest) -> HttpResponse {
+    match server.cookies(req).get("session") {
+        Some(session) => {
+            db.execute(conn, "DELETE FROM sessions WHERE id = :id", { id: session })
         }
-        لاشيء => {}
+        None => {}
     }
-    أرجع خادم.مع_ملف_ارتباط(خادم.حول("/"), "session", "")
+    return server.with_cookie(server.redirect("/"), "session", "")
 }
 
-/// استمارة تغيير كلمة المرور. ليس فيها قيم، فلا تحتاج قالبًا.
-ليكن استمارة_الكلمة = "<form method=\"post\" action=\"/password\"><label>كلمة المرور الحالية <input name=\"current\" type=\"password\" required></label><label>كلمة المرور الجديدة <input name=\"new\" type=\"password\" required></label><button>غيّر</button></form>"
+/// The change-password form. It holds no values, so it needs no template.
+let password_form = "<form method=\"post\" action=\"/password\"><label>Current password <input name=\"current\" type=\"password\" required></label><label>New password <input name=\"new\" type=\"password\" required></label><button>Change</button></form>"
 
-دالة صفحة_الكلمة(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب {
-    أرجع طابق المستخدم(قاعدة, طلب) {
-        قيمة(_) => صفحة_كاملة("غيّر كلمة المرور", استمارة_الكلمة)
-        لاشيء => خادم.حول("/login")
+fn password_page(conn: Db, req: HttpRequest) -> HttpResponse {
+    return match current_user(conn, req) {
+        Some(_) => full_page("Change your password", password_form)
+        None => server.redirect("/login")
     }
 }
 
-/// تتطلب كلمة المرور الحالية، فلا يغيّرها من وجد الجهاز مفتوحًا. وتُحسب الكلمة
-/// الحالية الخاطئة محاولةً فاشلة كما في الدخول.
-دالة غير_الكلمة(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب {
-    ليكن اسم = طابق المستخدم(قاعدة, طلب) {
-        قيمة(ا) => ا
-        لاشيء => أرجع خادم.حول("/login")
+/// Requires the current password, so whoever finds the device logged in cannot
+/// change it. A wrong current password counts as a failed attempt, as at login.
+fn change_password(conn: Db, req: HttpRequest) -> HttpResponse {
+    let name = match current_user(conn, req) {
+        Some(n) => n
+        None => return server.redirect("/login")
     }
-    ليكن حقول = خادم.نموذج(طلب)
-    ليكن الحالية = حقول.اجلب_أو("current", "")
-    ليكن الجديدة = حقول.اجلب_أو("new", "")
-    ليكن الآن = وقت.الآن()
-    ليكن منذ = الآن - مدة_الحد
-    إذا محظور(قاعدة, اسم, منذ) {
-        أرجع الكلمة_مرة_أخرى(429, "محاولات كثيرة. حاول بعد 15 دقيقة.")
+    let fields = server.form(req)
+    let current = fields.get_or("current", "")
+    let new_password = fields.get_or("new", "")
+    let now = time.now()
+    let since = now - failure_window
+    if locked_out(conn, name, since) {
+        return password_again(429, "Too many attempts. Try again in 15 minutes.")
     }
-    ليكن مخزن = طابق بيانات.استعلم_واحدا<نص>(قاعدة, "SELECT hash FROM users WHERE name = :name", { name: اسم }) {
-        نجاح(قيمة(م)) => م
+    let hash = match db.query_one<String>(conn, "SELECT hash FROM users WHERE name = :name", { name: name }) {
+        Ok(Some(h)) => h
         _ => ""
     }
-    إذا !تشفير.طابق_كلمة_مرور(الحالية, مخزن) {
-        سجل_فشلا(قاعدة, اسم, الآن, منذ)
-        أرجع الكلمة_مرة_أخرى(401, "كلمة المرور الحالية غير صحيحة.")
+    if !crypto.verify_password(current, hash) {
+        record_failure(conn, name, now, since)
+        return password_again(401, "The current password is wrong.")
     }
-    إذا الجديدة.طول < 8 {
-        أرجع الكلمة_مرة_أخرى(422, "كلمة المرور الجديدة 8 أحرف على الأقل.")
+    if new_password.length < 8 {
+        return password_again(422, "The new password needs at least 8 characters.")
     }
-    بيانات.شغل(قاعدة, "UPDATE users SET hash = :hash WHERE name = :name", { name: اسم, hash: تشفير.جزئ_كلمة_مرور(الجديدة) })
-    بيانات.شغل(قاعدة, "DELETE FROM failures WHERE name = :name", { name: اسم })
-    // من دخل بالكلمة القديمة على جهاز آخر يخرج، وتبقى هذه الجلسة.
-    ليكن جلسة = خادم.ملفات_ارتباط(طلب).اجلب_أو("session", "")
-    بيانات.شغل(قاعدة, "DELETE FROM sessions WHERE name = :name AND id != :id", { name: اسم, id: جلسة })
-    أرجع صفحة_كاملة("تغيّرت كلمة المرور", "<p>تغيّرت كلمة مرورك، وخرجت جلساتك الأخرى. <a href=\"/\">عد إلى صفحتك</a>.</p>")
+    db.execute(conn, "UPDATE users SET hash = :hash WHERE name = :name", { name: name, hash: crypto.hash_password(new_password) })
+    db.execute(conn, "DELETE FROM failures WHERE name = :name", { name: name })
+    // Anyone logged in with the old password on another device is logged out;
+    // this session stays.
+    let session = server.cookies(req).get_or("session", "")
+    db.execute(conn, "DELETE FROM sessions WHERE name = :name AND id != :id", { name: name, id: session })
+    return full_page("Password changed", "<p>Your password has changed, and your other sessions are logged out. <a href=\"/\">Back to your page</a>.</p>")
 }
 
-/// صفحة `صفحة` من المنشورات قائمةَ روابط، وتحتها رابطا الأحدث والأقدم إن وُجد ما
-/// يُعرض فيهما. `نتائج` فيها منشور زائد على `في_الصفحة` إن كانت بعدها صفحة.
-/// العناوين والأسماء تُهرَّب.
-دالة قائمة_المنشورات(نتائج: نتيجة<قائمة<منشور>, خطأ_بيانات>, صفحة: صحيح, رابط: نص) -> نص {
-    ليكن منشورات = طابق نتائج {
-        نجاح(م) => م
-        فشل(_) => []
+/// Page `page` of posts as a list of links, followed by links to newer and older
+/// posts when there are any. `results` holds one post more than `per_page` when
+/// another page follows. Titles and names are escaped.
+fn post_list(results: Result<List<PostLink>, DbError>, page: Int, link: String) -> String {
+    let posts = match results {
+        Ok(p) => p
+        Err(_) => []
     }
-    متغير html = "<p>لا منشورات بعد.</p>"
-    إذا !منشورات.فارغ() {
+    var html = "<p>No posts yet.</p>"
+    if !posts.is_empty() {
         html = "<ul>"
-        لكل م في منشورات.خذ(في_الصفحة) {
-            html = html + "<li><a href=\"/posts/{م.id}\">{خادم.آمن(م.title)}</a> — {خادم.آمن(م.author)}</li>"
+        for p in posts.take(per_page) {
+            html = html + "<li><a href=\"/posts/{p.id}\">{server.escape(p.title)}</a> — {server.escape(p.author)}</li>"
         }
         html = html + "</ul>"
     }
-    متغير روابط: قائمة<نص> = []
-    إذا صفحة > 1 {
-        روابط.أضف("<a href=\"{رابط}?page={صفحة - 1}\">الأحدث</a>")
+    var links: List<String> = []
+    if page > 1 {
+        links.push("<a href=\"{link}?page={page - 1}\">Newer</a>")
     }
-    إذا منشورات.طول > في_الصفحة {
-        روابط.أضف("<a href=\"{رابط}?page={صفحة + 1}\">الأقدم</a>")
+    if posts.length > per_page {
+        links.push("<a href=\"{link}?page={page + 1}\">Older</a>")
     }
-    إذا !روابط.فارغ() {
-        html = html + "<p class=\"pages\">{روابط.اربط(" · ")}</p>"
+    if !links.is_empty() {
+        html = html + "<p class=\"pages\">{links.join(" · ")}</p>"
     }
-    أرجع html
+    return html
 }
 
-دالة صفحة_منشور_جديد(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب {
-    أرجع طابق المستخدم(قاعدة, طلب) {
-        قيمة(_) => صفحة_كاملة("منشور جديد", استمارة_منشور("/new", "انشر", "", ""))
-        لاشيء => خادم.حول("/login")
-    }
-}
-
-دالة انشر(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب {
-    ليكن اسم = طابق المستخدم(قاعدة, طلب) {
-        قيمة(ا) => ا
-        لاشيء => أرجع خادم.حول("/login")
-    }
-    ليكن حقول = خادم.نموذج(طلب)
-    ليكن عنوان = حقول.اجلب_أو("title", "").شذب()
-    ليكن نصه = حقول.اجلب_أو("body", "").شذب()
-    إذا !منشور_صالح(عنوان, نصه) {
-        أرجع المنشور_مرة_أخرى(422, "اكتب عنوانًا حتى 100 حرف، ونصًا حتى 10000 حرف.", "/new", "انشر", عنوان, نصه)
-    }
-    إذا كتب_كثيرا(قاعدة, "posts", اسم, حد_المنشورات) {
-        أرجع المنشور_مرة_أخرى(429, "كتبت {حد_المنشورات} منشورات في الساعة الأخيرة. انشر هذا بعد قليل.", "/new", "انشر", عنوان, نصه)
-    }
-    بيانات.شغل(قاعدة, "INSERT INTO posts (author, title, body, at) VALUES (:author, :title, :body, :now)", { author: اسم, title: عنوان, body: نصه, now: وقت.الآن() })
-    أرجع طابق بيانات.استعلم_واحدا<صحيح>(قاعدة, "SELECT last_insert_rowid()") {
-        نجاح(قيمة(رقم)) => خادم.حول("/posts/{رقم}")
-        _ => خادم.حول("/")
+fn new_post_page(conn: Db, req: HttpRequest) -> HttpResponse {
+    return match current_user(conn, req) {
+        Some(_) => full_page("New post", post_form("/new", "Publish", "", ""))
+        None => server.redirect("/login")
     }
 }
 
-/// عنوان حتى 100 حرف، ونص حتى 10000، وكلاهما غير فارغ.
-دالة منشور_صالح(عنوان: نص, نصه: نص) -> منطقي {
-    أرجع !عنوان.فارغ() && عنوان.طول <= 100 && !نصه.فارغ() && نصه.طول <= 10000
-}
-
-/// الاستمارة مرة أخرى، بما كتبه العضو، وفوقها `رسالة`.
-دالة المنشور_مرة_أخرى(حالة: صحيح, رسالة: نص, فعل: نص, زر: نص, عنوان: نص, نصه: نص) -> رد_ويب {
-    أرجع بحالة(صفحة_كاملة("حاول مرة أخرى", "<p class=\"error\">{رسالة}</p>" + استمارة_منشور(فعل, زر, عنوان, نصه)), حالة)
-}
-
-/// هل كتب `اسم` في الساعة الأخيرة `حد` سطرًا أو أكثر في `جدول` (posts أو comments)؟
-/// `جدول` من هذا الملف، لا من الطلب، فلا خطر في وضعه في نص SQL.
-دالة كتب_كثيرا(قاعدة: قاعدة_بيانات, جدول: نص, اسم: نص, حد: صحيح) -> منطقي !{بيانات} {
-    أرجع طابق بيانات.استعلم_واحدا<صحيح>(قاعدة, "SELECT COUNT(*) FROM {جدول} WHERE author = :name AND at > :since", { name: اسم, since: وقت.الآن() - ساعة }) {
-        نجاح(قيمة(ع)) => ع >= حد
-        _ => خطأ
+fn publish(conn: Db, req: HttpRequest) -> HttpResponse {
+    let name = match current_user(conn, req) {
+        Some(n) => n
+        None => return server.redirect("/login")
+    }
+    let fields = server.form(req)
+    let title = fields.get_or("title", "").trim()
+    let body = fields.get_or("body", "").trim()
+    if !valid_post(title, body) {
+        return post_form_again(422, "Write a title of up to 100 characters and a text of up to 10000.", "/new", "Publish", title, body)
+    }
+    if wrote_too_much(conn, "posts", name, max_posts) {
+        return post_form_again(429, "You wrote {max_posts} posts in the last hour. Publish this one a little later.", "/new", "Publish", title, body)
+    }
+    db.execute(conn, "INSERT INTO posts (author, title, body, at) VALUES (:author, :title, :body, :now)", { author: name, title: title, body: body, now: time.now() })
+    return match db.query_one<Int>(conn, "SELECT last_insert_rowid()") {
+        Ok(Some(id)) => server.redirect("/posts/{id}")
+        _ => server.redirect("/")
     }
 }
 
-/// استمارة المنشور: ترسل إلى `فعل` (/new أو /posts/رقمه/edit)، وعلى زرها `زر`.
-دالة استمارة_منشور(فعل: نص, زر: نص, عنوان: نص, نصه: نص) -> نص {
-    أرجع خادم.قالب("templates/post-form.html", ["action": فعل, "button": زر, "title": عنوان, "body": نصه])
+/// A title of up to 100 characters and a text of up to 10000, neither empty.
+fn valid_post(title: String, body: String) -> Bool {
+    return !title.is_empty() && title.length <= 100 && !body.is_empty() && body.length <= 10000
 }
 
-/// صفحة المنشور، وفيها رابط التعديل وزر الحذف إن كان القارئ كاتبه. رقم غير صحيح أو
-/// مجهول: 404.
-دالة صفحة_منشور(قاعدة: قاعدة_بيانات, طلب: طلب_ويب, رقم: نص) -> رد_ويب {
-    ليكن id = طابق رقم.حلل_صحيح() {
-        قيمة(ع) => ع
-        لاشيء => أرجع خادم.صفحة(404, "<p>لا يوجد منشور هنا</p>")
-    }
-    ليكن م = طابق بيانات.استعلم_واحدا<مقال>(قاعدة, "SELECT title, author, body FROM posts WHERE id = :id", { id: id }) {
-        نجاح(قيمة(م)) => م
-        _ => أرجع خادم.صفحة(404, "<p>لا يوجد منشور هنا</p>")
-    }
-    متغير محتوى = خادم.قالب("templates/post.html", ["author": م.author, "author_link": ترميز.ترميز_رابط(م.author), "body": خادم.ماركداون(م.body)])
-    ليكن عدل = بيانات.استعلم_واحدا<صحيح>(قاعدة, "SELECT edited FROM posts WHERE id = :id", { id: id }).القيمة_أو(لاشيء).القيمة_أو(0)
-    إذا عدل > 0 {
-        محتوى = محتوى + "<p class=\"meta\">عُدّل في {وقت.نسق_بصيغة(عدل, "YYYY-MM-DD")}</p>"
-    }
-    ليكن قارئ = المستخدم(قاعدة, طلب)
-    إذا قارئ == قيمة(م.author) {
-        محتوى = محتوى + "<p><a href=\"/posts/{id}/edit\">عدّل المنشور</a></p><form method=\"post\" action=\"/posts/{id}/delete\"><button>احذف المنشور</button></form>"
-    }
-    أرجع صفحة_كاملة(م.title, محتوى + التعليقات(قاعدة, id, م.author, قارئ, ""))
+/// The form again, with what the member wrote, under `message`.
+fn post_form_again(status: Int, message: String, action: String, button: String, title: String, body: String) -> HttpResponse {
+    return with_status(full_page("Try again", "<p class=\"error\">{message}</p>" + post_form(action, button, title, body)), status)
 }
 
-/// تعليقات المنشور، كلٌّ باسم كاتبه، ونصها نص عادي مهرَّب (أسطره تبقى). وزر الحذف
-/// لكاتب التعليق ولكاتب المنشور. واستمارة التعليق لمن دخل، وفوقها `رسالة` إن وُجدت.
-دالة التعليقات(قاعدة: قاعدة_بيانات, id: صحيح, كاتب_المنشور: نص, قارئ: اختياري<نص>, رسالة: نص) -> نص {
-    ليكن تعليقات = طابق بيانات.استعلم<تعليق>(قاعدة, "SELECT id, author, body FROM comments WHERE post = :post ORDER BY id", { post: id }) {
-        نجاح(ت) => ت
-        فشل(_) => []
+/// Has `name` written `limit` rows or more in `table` (posts or comments) in the
+/// last hour? `table` comes from this file, never from the request, so putting
+/// it in the SQL text is safe.
+fn wrote_too_much(conn: Db, table: String, name: String, limit: Int) -> Bool !{db} {
+    return match db.query_one<Int>(conn, "SELECT COUNT(*) FROM {table} WHERE author = :name AND at > :since", { name: name, since: time.now() - hour }) {
+        Ok(Some(count)) => count >= limit
+        _ => false
     }
-    متغير html = "<section class=\"comments\"><h2>التعليقات ({تعليقات.طول})</h2>"
-    لكل ت في تعليقات {
-        html = html + "<div class=\"comment\"><p class=\"meta\"><a href=\"/u/{ترميز.ترميز_رابط(ت.author)}\">{خادم.آمن(ت.author)}</a></p><p>{خادم.آمن(ت.body)}</p>"
-        إذا قارئ == قيمة(ت.author) || قارئ == قيمة(كاتب_المنشور) {
-            html = html + "<form method=\"post\" action=\"/comments/{ت.id}/delete\"><button>احذف التعليق</button></form>"
+}
+
+/// The post form: it posts to `action` (/new or /posts/<id>/edit), and its
+/// button reads `button`.
+fn post_form(action: String, button: String, title: String, body: String) -> String {
+    return server.render("templates/post-form.html", ["action": action, "button": button, "title": title, "body": body])
+}
+
+/// A post's page, with an edit link and a delete button if the reader wrote it.
+/// A malformed or unknown id: 404.
+fn post_page(conn: Db, req: HttpRequest, id_text: String) -> HttpResponse {
+    let id = match id_text.parse_int() {
+        Some(n) => n
+        None => return server.html(404, "<p>There is no post here</p>")
+    }
+    let post = match db.query_one<Post>(conn, "SELECT title, author, body FROM posts WHERE id = :id", { id: id }) {
+        Ok(Some(p)) => p
+        _ => return server.html(404, "<p>There is no post here</p>")
+    }
+    var content = server.render("templates/post.html", ["author": post.author, "author_link": encoding.url_encode(post.author), "body": server.markdown(post.body)])
+    let edited = db.query_one<Int>(conn, "SELECT edited FROM posts WHERE id = :id", { id: id }).unwrap_or(None).unwrap_or(0)
+    if edited > 0 {
+        content = content + "<p class=\"meta\">Edited on {time.format_as(edited, "YYYY-MM-DD")}</p>"
+    }
+    let reader = current_user(conn, req)
+    if reader == Some(post.author) {
+        content = content + "<p><a href=\"/posts/{id}/edit\">Edit the post</a></p><form method=\"post\" action=\"/posts/{id}/delete\"><button>Delete the post</button></form>"
+    }
+    return full_page(post.title, content + comments_section(conn, id, post.author, reader, ""))
+}
+
+/// A post's comments, each under its author's name, as escaped plain text (line
+/// breaks kept). The comment's author and the post's author get a delete button.
+/// Members who are logged in get the comment form, under `message` if any.
+fn comments_section(conn: Db, id: Int, post_author: String, reader: Option<String>, message: String) -> String {
+    let comments = match db.query<Comment>(conn, "SELECT id, author, body FROM comments WHERE post = :post ORDER BY id", { post: id }) {
+        Ok(c) => c
+        Err(_) => []
+    }
+    var html = "<section class=\"comments\"><h2>Comments ({comments.length})</h2>"
+    for c in comments {
+        html = html + "<div class=\"comment\"><p class=\"meta\"><a href=\"/u/{encoding.url_encode(c.author)}\">{server.escape(c.author)}</a></p><p>{server.escape(c.body)}</p>"
+        if reader == Some(c.author) || reader == Some(post_author) {
+            html = html + "<form method=\"post\" action=\"/comments/{c.id}/delete\"><button>Delete the comment</button></form>"
         }
         html = html + "</div>"
     }
-    طابق قارئ {
-        قيمة(_) => {
-            إذا !رسالة.فارغ() {
-                html = html + "<p class=\"error\">{رسالة}</p>"
+    match reader {
+        Some(_) => {
+            if !message.is_empty() {
+                html = html + "<p class=\"error\">{message}</p>"
             }
-            html = html + "<form method=\"post\" action=\"/posts/{id}/comments\"><label>تعليقك <textarea name=\"body\" rows=\"3\" maxlength=\"2000\" required></textarea></label><button>علّق</button></form>"
+            html = html + "<form method=\"post\" action=\"/posts/{id}/comments\"><label>Your comment <textarea name=\"body\" rows=\"3\" maxlength=\"2000\" required></textarea></label><button>Comment</button></form>"
         }
-        لاشيء => {
-            html = html + "<p><a href=\"/login\">ادخل</a> لتعلّق.</p>"
+        None => {
+            html = html + "<p><a href=\"/login\">Log in</a> to comment.</p>"
         }
     }
-    أرجع html + "</section>"
+    return html + "</section>"
 }
 
-/// يضيف تعليق العضو (من 1 إلى 2000 حرف) تحت المنشور، ثم يعود إلى المنشور.
-دالة علق(قاعدة: قاعدة_بيانات, طلب: طلب_ويب, رقم: نص) -> رد_ويب {
-    ليكن اسم = طابق المستخدم(قاعدة, طلب) {
-        قيمة(ا) => ا
-        لاشيء => أرجع خادم.حول("/login")
+/// Adds the member's comment (1 to 2000 characters) under the post, then goes
+/// back to the post.
+fn add_comment(conn: Db, req: HttpRequest, id_text: String) -> HttpResponse {
+    let name = match current_user(conn, req) {
+        Some(n) => n
+        None => return server.redirect("/login")
     }
-    ليكن id = رقم.حلل_صحيح().القيمة_أو(0)
-    ليكن م = طابق بيانات.استعلم_واحدا<مسودة>(قاعدة, "SELECT title, author, body FROM posts WHERE id = :id", { id: id }) {
-        نجاح(قيمة(م)) => م
-        _ => أرجع خادم.صفحة(404, "<p>لا يوجد منشور هنا</p>")
+    let id = id_text.parse_int().unwrap_or(0)
+    let post = match db.query_one<Draft>(conn, "SELECT title, author, body FROM posts WHERE id = :id", { id: id }) {
+        Ok(Some(p)) => p
+        _ => return server.html(404, "<p>There is no post here</p>")
     }
-    ليكن نصه = خادم.نموذج(طلب).اجلب_أو("body", "").شذب()
-    إذا نصه.فارغ() || نصه.طول > 2000 {
-        أرجع بحالة(صفحة_كاملة(م.title, التعليقات(قاعدة, id, م.author, قيمة(اسم), "اكتب تعليقًا حتى 2000 حرف.")), 422)
+    let body = server.form(req).get_or("body", "").trim()
+    if body.is_empty() || body.length > 2000 {
+        return with_status(full_page(post.title, comments_section(conn, id, post.author, Some(name), "Write a comment of up to 2000 characters.")), 422)
     }
-    إذا كتب_كثيرا(قاعدة, "comments", اسم, حد_التعليقات) {
-        أرجع بحالة(صفحة_كاملة(م.title, التعليقات(قاعدة, id, م.author, قيمة(اسم), "كتبت {حد_التعليقات} تعليقًا في الساعة الأخيرة. علّق بعد قليل.")), 429)
+    if wrote_too_much(conn, "comments", name, max_comments) {
+        return with_status(full_page(post.title, comments_section(conn, id, post.author, Some(name), "You wrote {max_comments} comments in the last hour. Comment again a little later.")), 429)
     }
-    بيانات.شغل(قاعدة, "INSERT INTO comments (post, author, body, at) VALUES (:post, :author, :body, :now)", { post: id, author: اسم, body: نصه, now: وقت.الآن() })
-    أرجع خادم.حول("/posts/{id}")
+    db.execute(conn, "INSERT INTO comments (post, author, body, at) VALUES (:post, :author, :body, :now)", { post: id, author: name, body: body, now: time.now() })
+    return server.redirect("/posts/{id}")
 }
 
-/// يحذف التعليقَ كاتبُه أو كاتبُ المنشور الذي تحته؛ ولغيرهما 403.
-دالة احذف_تعليقا(قاعدة: قاعدة_بيانات, طلب: طلب_ويب, رقم: نص) -> رد_ويب {
-    ليكن اسم = طابق المستخدم(قاعدة, طلب) {
-        قيمة(ا) => ا
-        لاشيء => أرجع خادم.حول("/login")
+/// A comment can be deleted by its author or by the author of the post above it;
+/// anyone else gets 403.
+fn delete_comment(conn: Db, req: HttpRequest, id_text: String) -> HttpResponse {
+    let name = match current_user(conn, req) {
+        Some(n) => n
+        None => return server.redirect("/login")
     }
-    ليكن id = رقم.حلل_صحيح().القيمة_أو(0)
-    ليكن منشور = بيانات.استعلم_واحدا<صحيح>(قاعدة, "SELECT post FROM comments WHERE id = :id", { id: id }).القيمة_أو(لاشيء).القيمة_أو(0)
-    أرجع طابق بيانات.شغل(قاعدة, "DELETE FROM comments WHERE id = :id AND (author = :name OR post IN (SELECT id FROM posts WHERE author = :name))", { id: id, name: اسم }) {
-        نجاح(1) => خادم.حول("/posts/{منشور}")
-        _ => خادم.صفحة(403, "<p>لا تستطيع حذف هذا التعليق</p>")
-    }
-}
-
-/// استمارة التعديل، معبّأة بالمنشور. لكاتبه وحده؛ ولغيره 403.
-دالة صفحة_التعديل(قاعدة: قاعدة_بيانات, طلب: طلب_ويب, رقم: نص) -> رد_ويب {
-    ليكن اسم = طابق المستخدم(قاعدة, طلب) {
-        قيمة(ا) => ا
-        لاشيء => أرجع خادم.حول("/login")
-    }
-    ليكن id = رقم.حلل_صحيح().القيمة_أو(0)
-    ليكن م = طابق بيانات.استعلم_واحدا<مسودة>(قاعدة, "SELECT title, author, body FROM posts WHERE id = :id", { id: id }) {
-        نجاح(قيمة(م)) => م
-        _ => أرجع خادم.صفحة(404, "<p>لا يوجد منشور هنا</p>")
-    }
-    إذا م.author != اسم {
-        أرجع خادم.صفحة(403, "<p>لا تستطيع تعديل هذا المنشور</p>")
-    }
-    أرجع صفحة_كاملة("عدّل المنشور", استمارة_منشور("/posts/{id}/edit", "احفظ", م.title, م.body))
-}
-
-/// يحفظ التعديل ووقته، إن كان العضو كاتب المنشور؛ ولغيره 403.
-دالة عدل_منشورا(قاعدة: قاعدة_بيانات, طلب: طلب_ويب, رقم: نص) -> رد_ويب {
-    ليكن اسم = طابق المستخدم(قاعدة, طلب) {
-        قيمة(ا) => ا
-        لاشيء => أرجع خادم.حول("/login")
-    }
-    ليكن id = رقم.حلل_صحيح().القيمة_أو(0)
-    ليكن حقول = خادم.نموذج(طلب)
-    ليكن عنوان = حقول.اجلب_أو("title", "").شذب()
-    ليكن نصه = حقول.اجلب_أو("body", "").شذب()
-    إذا !منشور_صالح(عنوان, نصه) {
-        أرجع المنشور_مرة_أخرى(422, "اكتب عنوانًا حتى 100 حرف، ونصًا حتى 10000 حرف.", "/posts/{id}/edit", "احفظ", عنوان, نصه)
-    }
-    أرجع طابق بيانات.شغل(قاعدة, "UPDATE posts SET title = :title, body = :body, edited = :now WHERE id = :id AND author = :name", { title: عنوان, body: نصه, now: وقت.الآن(), id: id, name: اسم }) {
-        نجاح(1) => خادم.حول("/posts/{id}")
-        _ => خادم.صفحة(403, "<p>لا تستطيع تعديل هذا المنشور</p>")
+    let id = id_text.parse_int().unwrap_or(0)
+    let post_id = db.query_one<Int>(conn, "SELECT post FROM comments WHERE id = :id", { id: id }).unwrap_or(None).unwrap_or(0)
+    return match db.execute(conn, "DELETE FROM comments WHERE id = :id AND (author = :name OR post IN (SELECT id FROM posts WHERE author = :name))", { id: id, name: name }) {
+        Ok(1) => server.redirect("/posts/{post_id}")
+        _ => server.html(403, "<p>You cannot delete this comment</p>")
     }
 }
 
-/// وقت بالصيغة التي يطلبها Atom (RFC 3339)، مثل 2026-12-07T10:00:00Z.
-دالة وقت_أتوم(وقته: صحيح) -> نص {
-    أرجع وقت.نسق_بصيغة(وقته, "YYYY-MM-DDTHH:mm:ssZ")
+/// The edit form, filled with the post. Only for its author; anyone else gets 403.
+fn edit_page(conn: Db, req: HttpRequest, id_text: String) -> HttpResponse {
+    let name = match current_user(conn, req) {
+        Some(n) => n
+        None => return server.redirect("/login")
+    }
+    let id = id_text.parse_int().unwrap_or(0)
+    let post = match db.query_one<Draft>(conn, "SELECT title, author, body FROM posts WHERE id = :id", { id: id }) {
+        Ok(Some(p)) => p
+        _ => return server.html(404, "<p>There is no post here</p>")
+    }
+    if post.author != name {
+        return server.html(403, "<p>You cannot edit this post</p>")
+    }
+    return full_page("Edit the post", post_form("/posts/{id}/edit", "Save", post.title, post.body))
 }
 
-/// أحدث 20 منشورًا خلاصةَ Atom. الروابط فيها كاملة، من ترويسة Host، وبـ https إن
-/// جاء الطلب من وكيل HTTPS. كل قيمة تُهرَّب، ونص المنشور HTML من `خادم.ماركداون`
-/// يُهرَّب مرة أخرى داخل `<content type="html">`، كما يطلب Atom.
-دالة الخلاصة(قاعدة: قاعدة_بيانات, طلب: طلب_ويب) -> رد_ويب {
-    ليكن مخطط = طابق طلب.الترويسات.اجلب_أو("x-forwarded-proto", "http") {
+/// Saves the edit and its time, if the member wrote the post; anyone else gets 403.
+fn edit_post(conn: Db, req: HttpRequest, id_text: String) -> HttpResponse {
+    let name = match current_user(conn, req) {
+        Some(n) => n
+        None => return server.redirect("/login")
+    }
+    let id = id_text.parse_int().unwrap_or(0)
+    let fields = server.form(req)
+    let title = fields.get_or("title", "").trim()
+    let body = fields.get_or("body", "").trim()
+    if !valid_post(title, body) {
+        return post_form_again(422, "Write a title of up to 100 characters and a text of up to 10000.", "/posts/{id}/edit", "Save", title, body)
+    }
+    return match db.execute(conn, "UPDATE posts SET title = :title, body = :body, edited = :now WHERE id = :id AND author = :name", { title: title, body: body, now: time.now(), id: id, name: name }) {
+        Ok(1) => server.redirect("/posts/{id}")
+        _ => server.html(403, "<p>You cannot edit this post</p>")
+    }
+}
+
+/// A time in the format Atom asks for (RFC 3339), such as 2026-12-07T10:00:00Z.
+fn atom_time(at: Int) -> String {
+    return time.format_as(at, "YYYY-MM-DDTHH:mm:ssZ")
+}
+
+/// The latest 20 posts as an Atom feed. Its links are absolute, built from the
+/// Host header, with https if the request came through an HTTPS proxy. Every
+/// value is escaped, and a post's HTML from `server.markdown` is escaped once
+/// more inside `<content type="html">`, as Atom requires.
+fn feed(conn: Db, req: HttpRequest) -> HttpResponse {
+    let scheme = match req.headers.get_or("x-forwarded-proto", "http") {
         "https" => "https"
         _ => "http"
     }
-    ليكن أصل = خادم.آمن("{مخطط}://{طلب.الترويسات.اجلب_أو("host", "127.0.0.1:8080")}")
-    ليكن منشورات = طابق بيانات.استعلم<مدخل>(قاعدة, "SELECT id, title, author, body, at, edited FROM posts ORDER BY id DESC LIMIT 20") {
-        نجاح(م) => م
-        فشل(_) => []
+    let origin = server.escape("{scheme}://{req.headers.get_or("host", "127.0.0.1:8080")}")
+    let posts = match db.query<FeedEntry>(conn, "SELECT id, title, author, body, at, edited FROM posts ORDER BY id DESC LIMIT 20") {
+        Ok(p) => p
+        Err(_) => []
     }
-    متغير أحدث = 0
-    متغير مداخل = ""
-    لكل م في منشورات {
-        ليكن تحديث = إذا م.edited > 0 { م.edited } وإلا { م.at }
-        إذا تحديث > أحدث {
-            أحدث = تحديث
+    var latest = 0
+    var entries = ""
+    for p in posts {
+        let updated = if p.edited > 0 { p.edited } else { p.at }
+        if updated > latest {
+            latest = updated
         }
-        مداخل = مداخل + "<entry><title>{خادم.آمن(م.title)}</title><id>{أصل}/posts/{م.id}</id><link href=\"{أصل}/posts/{م.id}\"/><published>{وقت_أتوم(م.at)}</published><updated>{وقت_أتوم(تحديث)}</updated><author><name>{خادم.آمن(م.author)}</name></author><content type=\"html\">{خادم.آمن(خادم.ماركداون(م.body))}</content></entry>\n"
+        entries = entries + "<entry><title>{server.escape(p.title)}</title><id>{origin}/posts/{p.id}</id><link href=\"{origin}/posts/{p.id}\"/><published>{atom_time(p.at)}</published><updated>{atom_time(updated)}</updated><author><name>{server.escape(p.author)}</name></author><content type=\"html\">{server.escape(server.markdown(p.body))}</content></entry>\n"
     }
-    // خلاصة بلا منشورات: وقتها الآن.
-    إذا أحدث == 0 {
-        أحدث = وقت.الآن()
+    // A feed with no posts: its time is now.
+    if latest == 0 {
+        latest = time.now()
     }
-    ليكن xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>المنشورات</title><id>{أصل}/</id><link rel=\"self\" href=\"{أصل}/feed.xml\"/><link href=\"{أصل}/\"/><updated>{وقت_أتوم(أحدث)}</updated>\n" + مداخل + "</feed>\n"
-    أرجع { الحالة: 200, الترويسات: ["Content-Type": "application/atom+xml; charset=utf-8"], المحتوى: xml }
+    let xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Posts</title><id>{origin}/</id><link rel=\"self\" href=\"{origin}/feed.xml\"/><link href=\"{origin}/\"/><updated>{atom_time(latest)}</updated>\n" + entries + "</feed>\n"
+    return { status: 200, headers: ["Content-Type": "application/atom+xml; charset=utf-8"], body: xml }
 }
 
-/// لا يحذف المنشور إلا كاتبه؛ ولغيره 403.
-دالة احذف_منشورا(قاعدة: قاعدة_بيانات, طلب: طلب_ويب, رقم: نص) -> رد_ويب {
-    ليكن اسم = طابق المستخدم(قاعدة, طلب) {
-        قيمة(ا) => ا
-        لاشيء => أرجع خادم.حول("/login")
+/// Only a post's author can delete it; anyone else gets 403.
+fn delete_post(conn: Db, req: HttpRequest, id_text: String) -> HttpResponse {
+    let name = match current_user(conn, req) {
+        Some(n) => n
+        None => return server.redirect("/login")
     }
-    ليكن id = رقم.حلل_صحيح().القيمة_أو(0)
-    ليكن حذف = طابق بيانات.شغل(قاعدة, "DELETE FROM posts WHERE id = :id AND author = :name", { id: id, name: اسم }) {
-        نجاح(1) => صح
-        _ => خطأ
+    let id = id_text.parse_int().unwrap_or(0)
+    let deleted = match db.execute(conn, "DELETE FROM posts WHERE id = :id AND author = :name", { id: id, name: name }) {
+        Ok(1) => true
+        _ => false
     }
-    إذا !حذف {
-        أرجع خادم.صفحة(403, "<p>لا تستطيع حذف هذا المنشور</p>")
+    if !deleted {
+        return server.html(403, "<p>You cannot delete this post</p>")
     }
-    // وتُحذف تعليقاته معه.
-    بيانات.شغل(قاعدة, "DELETE FROM comments WHERE post = :id", { id: id })
-    أرجع خادم.حول("/")
+    // Its comments go with it.
+    db.execute(conn, "DELETE FROM comments WHERE post = :id", { id: id })
+    return server.redirect("/")
 }
 
-دالة الكلمة_مرة_أخرى(حالة: صحيح, رسالة: نص) -> رد_ويب {
-    أرجع بحالة(صفحة_كاملة("حاول مرة أخرى", "<p class=\"error\">{رسالة}</p>" + استمارة_الكلمة), حالة)
+fn password_again(status: Int, message: String) -> HttpResponse {
+    return with_status(full_page("Try again", "<p class=\"error\">{message}</p>" + password_form), status)
 }
 
-دالة أعد_المحاولة(حالة: صحيح, عنوان: نص, رسالة: نص) -> رد_ويب {
-    أرجع بحالة(صفحة_كاملة("حاول مرة أخرى", "<p class=\"error\">{رسالة}</p>" + استمارة(عنوان, "أرسل", "")), حالة)
+fn try_again(status: Int, action: String, message: String) -> HttpResponse {
+    return with_status(full_page("Try again", "<p class=\"error\">{message}</p>" + account_form(action, "Send", "")), status)
 }
 
-دالة استمارة(عنوان: نص, زر: نص, اسم: نص) -> نص {
-    أرجع خادم.قالب("templates/form.html", ["action": عنوان, "button": زر, "name": اسم])
+fn account_form(action: String, button: String, name: String) -> String {
+    return server.render("templates/form.html", ["action": action, "button": button, "name": name])
 }
 
-/// `رد` نفسه بالحالة `حالة` (422 أو 429 مثلًا) بدل 200.
-دالة بحالة(رد: رد_ويب, حالة: صحيح) -> رد_ويب {
-    أرجع { ...رد, الحالة: حالة }
+/// `res` itself with status `status` (422 or 429, say) instead of 200.
+fn with_status(res: HttpResponse, status: Int) -> HttpResponse {
+    return { ...res, status: status }
 }
 
-/// الصفحة كلها من templates/page.html: `عنوان` يُهرَّب، و`محتوى` HTML جاهز.
-دالة صفحة_كاملة(عنوان: نص, محتوى: نص) -> رد_ويب {
-    أرجع خادم.صفحة(200, خادم.قالب("templates/page.html", ["title": عنوان, "content": محتوى]))
+/// The whole page from templates/page.html: `title` is escaped, `content` is
+/// ready HTML.
+fn full_page(title: String, content: String) -> HttpResponse {
+    return server.html(200, server.render("templates/page.html", ["title": title, "content": content]))
 }

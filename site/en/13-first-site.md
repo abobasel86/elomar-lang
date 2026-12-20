@@ -11,8 +11,8 @@ This lesson builds a whole website, step by step: accounts, a private page
 for each member, and posts that members write. You will run it, change its
 look, add something new to it with a test, and see how to put it on the
 internet. All you need is Elomar installed (see
-[Getting started](01-start.html)). The site is written in Arabic; the
-[web lesson](08-web.html) explains every part of it in English.
+[Getting started](01-start.html)). The
+[web lesson](08-web.html) explains every part of it.
 
 ## 1. Make the site
 
@@ -31,8 +31,8 @@ elomar run src/main.elo
 ```
 
 Open `http://127.0.0.1:8080` in your browser. Make an account (any name, a
-password of 8 characters or more), then follow **اكتب منشورًا** ("write a
-post"), give it a title and a few lines, and press **انشر** ("publish").
+password of 8 characters or more), then follow **Write a post**, give it a title and a few lines, and press
+**Publish**.
 The text can use Markdown: `**bold**`, `*italic*`, `- lists` and
 `[links](https://example.com)`.
 The post gets its own page, `/posts/1`, and shows on the home page and on
@@ -44,7 +44,7 @@ and posts are kept in `data/site.db`, so they are there the next time.
 | File | What it does |
 |---|---|
 | `src/main.elo` | Opens the database and starts the server |
-| `src/site.elo` | The site: one function, `عالج` ("handle"), answers every request |
+| `src/site.elo` | The site: one function, `handle`, answers every request |
 | `templates/*.html` | The HTML of the pages, with `{% raw %}{{name}}{% endraw %}` where values go |
 | `public/style.css` | The stylesheet, sent as it is |
 | `tests/site_test.elo` | The tests: each one calls the site with a request built in the test |
@@ -79,14 +79,14 @@ restart (`Ctrl+C`, then `elomar run src/main.elo` again).
 The posts table already keeps when each post was written, in the column
 `at`. Let us show it on the post's page. Start with a test, so you know
 when it works. At the top of `tests/site_test.elo`, next to the other `use`
-lines, add `استخدم قياسي.وقت` (`use std.time`), and at the end add:
+lines, add `use std.time`, and at the end add:
 
 ```elomar
-دالة اختبار_تاريخ_المنشور() {
-    ليكن قاعدة = افتح()
-    ليكن جلسة = جلسة_من(site.عالج(قاعدة, طلب("POST", "/register", "", "name=maha&password=12345678")))
-    site.عالج(قاعدة, طلب("POST", "/new", جلسة, "title=hi&body=there"))
-    تأكد(site.عالج(قاعدة, طلب("GET", "/posts/1", "", "")).body.contains(وقت.اليوم()))
+fn test_post_date() {
+    let conn = open_db()
+    let session = session_of(site.handle(conn, request("POST", "/register", "", "name=maha&password=12345678")))
+    site.handle(conn, request("POST", "/new", session, "title=hi&body=there"))
+    assert(site.handle(conn, request("GET", "/posts/1", "", "")).body.contains(time.today()))
 }
 ```
 
@@ -96,7 +96,7 @@ contains today's date (`time.today()`, like `2026-12-06`). Run
 show the date yet:
 
 ```text
----- اختبار_تاريخ_المنشور ----
+---- test_post_date ----
 error[R0004]: assertion failed
 ...
 test result: FAILED. 23 passed; 1 failed
@@ -108,30 +108,28 @@ Now make it pass. Three small changes in `src/site.elo` and one in
 1. The type of a whole post gets the column `at`:
 
    ```elomar
-   نوع مقال = { title: نص, author: نص, body: نص, at: صحيح }
+   type Post = { title: String, author: String, body: String, at: Int }
    ```
 
-2. The query in `صفحة_منشور` reads it:
+2. The query in `post_page` reads it:
 
    ```elomar
    "SELECT title, author, body, at FROM posts WHERE id = :id"
    ```
 
 3. The values given to the template get the date, written with
-   `time.format_as` (`وقت.نسق_بصيغة`), after the text (which
-   `خادم.ماركداون` turns from Markdown into HTML):
+   `time.format_as`, after the text (which `server.markdown` turns from
+   Markdown into HTML):
 
    ```elomar
-   "body": خادم.ماركداون(م.body), "date": وقت.نسق_بصيغة(م.at, "YYYY-MM-DD")])
+   "body": server.markdown(post.body), "date": time.format_as(post.at, "YYYY-MM-DD")])
    ```
 
 4. And `templates/post.html` shows it after the writer's name:
 
    ```html
-   {% raw %}{{author}}</a> في {{date}}</p>{% endraw %}
+   {% raw %}{{author}}</a> on {{date}}</p>{% endraw %}
    ```
-
-   (`في` means "on".)
 
 Run `elomar test` again: `24 passed; 0 failed`. Restart the site and open
 a post: the date is under the title. This is the way to change the site

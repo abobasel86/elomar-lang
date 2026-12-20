@@ -127,10 +127,9 @@ impl Checker {
                     self.error(
                         "E1002",
                         span,
-                        Text::new(
-                            format!("the name `{short}` is already used by another import"),
-                            format!("الاسم `{short}` مستخدم مسبقًا لاستيراد آخر"),
-                        ),
+                        Text::new(format!(
+                            "the name `{short}` is already used by another import"
+                        )),
                     );
                     return;
                 }
@@ -145,15 +144,12 @@ impl Checker {
                     Diagnostic::error(
                         "E1009",
                         u.span,
-                        Text::new(
-                            format!("unknown module `{path}`"),
-                            format!("وحدة غير معروفة `{path}`"),
-                        ),
+                        Text::new(format!("unknown module `{path}`")),
                     )
-                    .with_hint(Text::new(
-                        format!("available modules: {}", known.join(", ")),
-                        format!("الوحدات المتاحة: {}", known.join("، ")),
-                    )),
+                    .with_hint(Text::new(format!(
+                        "available modules: {}",
+                        known.join(", ")
+                    ))),
                 );
             }
         }
@@ -165,14 +161,10 @@ impl Checker {
                 Diagnostic::error(
                     "E2013",
                     span,
-                    Text::new(
-                        "`await` can only be used inside an `async fn`",
-                        "لا يمكن استخدام `await` إلا داخل دالة `async fn`",
-                    ),
+                    Text::new("`await` can only be used inside an `async fn`"),
                 )
                 .with_hint(Text::new(
                     "mark the enclosing function `async`, e.g. `async fn main() { ... }`",
-                    "اجعل الدالة المحيطة `async`، مثل `async fn main() { ... }`",
                 )),
             );
         }
@@ -191,14 +183,12 @@ impl Checker {
                     Diagnostic::error(
                         "E2014",
                         inner.span,
-                        Text::new(
-                            format!("only a `Future` can be awaited, but this is `{shown}`"),
-                            format!("لا يُنتظر بـ `await` إلا `Future`، لكن هذه القيمة `{shown}`"),
-                        ),
+                        Text::new(format!(
+                            "only a `Future` can be awaited, but this is `{shown}`"
+                        )),
                     )
                     .with_hint(Text::new(
                         "only `async fn` calls and `ai.infer` produce futures; remove `await`",
-                        "وحدها استدعاءات `async fn` و`ai.infer` تُنتج `Future`؛ احذف `await`",
                     )),
                 );
                 Ty::Error
@@ -227,15 +217,11 @@ impl Checker {
                 Diagnostic::error(
                     "E1001",
                     func.span,
-                    Text::new(
-                        format!("unknown name `{module}`"),
-                        format!("اسم غير معروف `{module}`"),
-                    ),
+                    Text::new(format!("unknown name `{module}`")),
                 )
-                .with_hint(Text::new(
-                    format!("add `use {path}` at the top of the file"),
-                    format!("أضف `use {path}` في أعلى الملف"),
-                )),
+                .with_hint(Text::new(format!(
+                    "add `use {path}` at the top of the file"
+                ))),
             );
             self.check_args_loosely(args);
             return Some(Ty::Error);
@@ -394,14 +380,10 @@ impl Checker {
                         "E2008",
                         callee_span,
                         Text::new(
-                            format!("`{what}` needs the type of the answer"),
-                            format!("تحتاج `{what}` إلى نوع الإجابة المطلوبة"),
-                        ),
+                            format!("`{what}` needs the type of the answer")),
                     )
                     .with_hint(Text::new(
-                        format!("write it in angle brackets, e.g. `{what}<Ticket>(...)` or `{what}<String>(...)`"),
-                        format!("اكتبه بين قوسين زاويين، مثل `{what}<Ticket>(...)` أو `{what}<String>(...)`"),
-                    )),
+                        format!("write it in angle brackets, e.g. `{what}<Ticket>(...)` or `{what}<String>(...)`"))),
                 );
                 Ty::Error
             }
@@ -484,14 +466,10 @@ impl Checker {
                         "E2022",
                         at,
                         Text::new(
-                            format!("`{name}` is not one of the tools of this call"),
-                            format!("`{name}` ليست من أدوات هذا الاستدعاء"),
-                        ),
+                            format!("`{name}` is not one of the tools of this call")),
                     )
                     .with_hint(Text::new(
-                        "name a function from `tools`, or an MCP tool as `server.tool` with the server in `mcp`",
-                        "اذكر دالة من `tools`، أو أداة MCP بالصيغة `server.tool` والخادم مذكور في `mcp`",
-                    )),
+                        "name a function from `tools`, or an MCP tool as `server.tool` with the server in `mcp`")),
                 );
             }
         }
@@ -555,10 +533,7 @@ impl Checker {
             self.push(Diagnostic::error(
                 "E2022",
                 e.span,
-                Text::new(
-                    "`tools` must be a list of function names, e.g. `tools: [find_student]`",
-                    "يجب أن تكون `tools` قائمة بأسماء دوال، مثل `tools: [find_student]`",
-                ),
+                Text::new("`tools` must be a list of function names, e.g. `tools: [find_student]`"),
             ));
             return Vec::new();
         };
@@ -574,10 +549,7 @@ impl Checker {
                     self.error(
                         "E2022",
                         item.span,
-                        Text::new(
-                            "each tool must be the name of a function declared with `fn`",
-                            "كل أداة يجب أن تكون اسم دالة معرّفة بـ `fn`",
-                        ),
+                        Text::new("each tool must be the name of a function declared with `fn`"),
                     );
                     continue;
                 }
@@ -585,36 +557,22 @@ impl Checker {
             let sig = self.fns[&fn_name].clone();
             let tool = crate::modules::base_name(&fn_name).to_string();
             let problem = if !sig.type_params.is_empty() {
-                Some((
-                    "a generic function cannot be a tool".to_string(),
-                    "لا يمكن أن تكون الدالة العامة أداة".to_string(),
-                ))
+                Some("a generic function cannot be a tool".to_string())
             } else if sig.is_async {
-                Some((
-                    "an `async fn` cannot be a tool yet".into(),
-                    "لا يمكن بعد أن تكون `async fn` أداة".into(),
-                ))
+                Some("an `async fn` cannot be a tool yet".into())
             } else if tool.is_empty()
                 || !tool.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
             {
-                Some((
-                    format!(
-                        "tool `{tool}`: model APIs accept only ASCII letters, digits and `_` in tool names"
-                    ),
-                    format!(
-                        "الأداة `{tool}`: واجهات النماذج تقبل في أسماء الأدوات الحروف اللاتينية والأرقام و`_` فقط"
-                    ),
+                Some(format!(
+                    "tool `{tool}`: model APIs accept only ASCII letters, digits and `_` in tool names"
                 ))
             } else if names.contains(&tool) {
-                Some((
-                    format!("tool `{tool}` is listed twice"),
-                    format!("الأداة `{tool}` مذكورة مرتين"),
-                ))
+                Some(format!("tool `{tool}` is listed twice"))
             } else {
                 None
             };
-            if let Some((en, ar)) = problem {
-                self.error("E2022", item.span, Text::new(en, ar));
+            if let Some(en) = problem {
+                self.error("E2022", item.span, Text::new(en));
                 continue;
             }
             let mut bad = false;
@@ -655,10 +613,7 @@ impl Checker {
                     self.error(
                         "E2010",
                         arg.value.span,
-                        Text::new(
-                            "positional arguments must come before named ones",
-                            "المعاملات الموضعية يجب أن تسبق المعاملات المسماة",
-                        ),
+                        Text::new("positional arguments must come before named ones"),
                     );
                 }
                 None if i < slots.len() => slots[i] = Some(i),
@@ -669,10 +624,7 @@ impl Checker {
                         Some(j) if slots[j].is_some() => self.error(
                             "E2010",
                             id.span,
-                            Text::new(
-                                format!("parameter `{}` is given more than once", id.name),
-                                format!("المعامل `{}` أُعطي أكثر من مرة", id.name),
-                            ),
+                            Text::new(format!("parameter `{}` is given more than once", id.name)),
                         ),
                         Some(j) => slots[j] = Some(i),
                         None => {
@@ -681,20 +633,16 @@ impl Checker {
                             let mut diag = Diagnostic::error(
                                 "E2010",
                                 id.span,
-                                Text::new(
-                                    format!("`{what}` has no parameter named `{}`", id.name),
-                                    format!("`{what}` ليس لها معامل باسم `{}`", id.name),
-                                ),
+                                Text::new(format!("`{what}` has no parameter named `{}`", id.name)),
                             );
                             diag = match suggest(&id.name, &names) {
-                                Some(s) => diag.with_hint(Text::new(
-                                    format!("did you mean `{s}`?"),
-                                    format!("هل تقصد `{s}`؟"),
-                                )),
-                                None => diag.with_hint(Text::new(
-                                    format!("parameters: {}", names.join(", ")),
-                                    format!("المعاملات: {}", names.join("، ")),
-                                )),
+                                Some(s) => {
+                                    diag.with_hint(Text::new(format!("did you mean `{s}`?")))
+                                }
+                                None => diag.with_hint(Text::new(format!(
+                                    "parameters: {}",
+                                    names.join(", ")
+                                ))),
                             };
                             self.push(diag);
                         }
@@ -716,10 +664,7 @@ impl Checker {
                 self.error(
                     "E2002",
                     span,
-                    Text::new(
-                        format!("`{what}` is missing the argument `{name}`"),
-                        format!("ينقص `{what}` المعامل `{name}`"),
-                    ),
+                    Text::new(format!("`{what}` is missing the argument `{name}`")),
                 );
             }
         }
@@ -752,32 +697,22 @@ impl Checker {
         }
         let shown = self.subst.show(ty);
         let part = self.subst.show(bad);
-        let (en, ar) = match role {
-            DataRole::AiOutput => (
-                format!("`ai.infer` cannot produce a `{shown}`: `{part}` has no JSON form"),
-                format!(
-                    "لا يمكن أن تُنتج `ai.infer` قيمة `{shown}`: النوع `{part}` ليس له تمثيل JSON"
-                ),
-            ),
-            DataRole::AiInput => (
-                format!("a `{shown}` cannot be sent to a model: `{part}` has no JSON form"),
-                format!("لا يمكن إرسال `{shown}` إلى نموذج: النوع `{part}` ليس له تمثيل JSON"),
-            ),
-            DataRole::JsonParse => (
-                format!("`json.parse` cannot produce a `{shown}`: `{part}` has no JSON form"),
-                format!(
-                    "لا يمكن أن تُنتج `json.parse` قيمة `{shown}`: النوع `{part}` ليس له تمثيل JSON"
-                ),
-            ),
-            DataRole::JsonValue => (
-                format!("a `{shown}` cannot be written as JSON: `{part}` has no JSON form"),
-                format!("لا يمكن كتابة `{shown}` بصيغة JSON: النوع `{part}` ليس له تمثيل JSON"),
-            ),
+        let en = match role {
+            DataRole::AiOutput => {
+                format!("`ai.infer` cannot produce a `{shown}`: `{part}` has no JSON form")
+            }
+            DataRole::AiInput => {
+                format!("a `{shown}` cannot be sent to a model: `{part}` has no JSON form")
+            }
+            DataRole::JsonParse => {
+                format!("`json.parse` cannot produce a `{shown}`: `{part}` has no JSON form")
+            }
+            DataRole::JsonValue => {
+                format!("a `{shown}` cannot be written as JSON: `{part}` has no JSON form")
+            }
         };
-        self.push(Diagnostic::error("E2015", span, Text::new(en, ar)).with_hint(Text::new(
-            "JSON data is String, Int, Float, Bool, List<T>, Option<T>, enums of plain names, records of these, and (outside `ai.infer`) Map<String, T>",
-            "بيانات JSON هي String وInt وFloat وBool وList<T> وOption<T> والأنواع المعدودة الاسمية والسجلات المكونة منها، و(خارج `ai.infer`) Map<String, T>",
-        )));
+        self.push(Diagnostic::error("E2015", span, Text::new(en)).with_hint(Text::new(
+            "JSON data is String, Int, Float, Bool, List<T>, Option<T>, enums of plain names, records of these, and (outside `ai.infer`) Map<String, T>")));
     }
 }
 

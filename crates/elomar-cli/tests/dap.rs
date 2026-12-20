@@ -34,7 +34,7 @@ struct Session {
 impl Session {
     fn start(dir: &std::path::Path) -> Session {
         let mut child = Command::new(env!("CARGO_BIN_EXE_elomar"))
-            .args(["--lang", "en", "dap"])
+            .args(["dap"])
             .current_dir(dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

@@ -7,7 +7,6 @@
   const root = document.getElementById("ex-root");
   const dataNode = document.getElementById("ex-data");
   if (!root || !dataNode) return;
-  const lang = root.dataset.lang === "ar" ? "ar" : "en";
   const slug = root.dataset.slug;
   const base = root.dataset.base;
   const ALL = JSON.parse(dataNode.textContent);
@@ -15,7 +14,6 @@
   const TIME_LIMIT_MS = 10000;
 
   const T = {
-    en: {
       check: "Check",
       hint: "Hint",
       solution: "Show solution",
@@ -41,33 +39,7 @@
       done: "✓ solved",
       hintN: "Hint {n}:",
     },
-    ar: {
-      check: "تحقّق",
-      hint: "تلميح",
-      solution: "اعرض الحل",
-      reset: "ابدأ من جديد",
-      loading: "جارٍ تحميل Elomar-Lang…",
-      checking: "جارٍ التحقق…",
-      correct: "إجابة صحيحة، أحسنت!",
-      wrong: "ليس بعد: نجح {n} من {m} اختبارات.",
-      expected: "المتوقع",
-      got: "الناتج",
-      nothing: "(لا شيء)",
-      input: "المدخلات",
-      errors: "في البرنامج أخطاء:",
-      noteMain:
-        "احذف `fn main`: في هذا التمرين يضيف المصحّح دالة `main` خاصة به تستدعي دالتك.",
-      noteSignature:
-        "كودك سليم وحده، لكن المصحّح لا يستطيع استدعاء دالتك. أبقِ اسمها ومعاملاتها كما في الكود الأولي.",
-      timeout: "توقف: استغرق البرنامج أكثر من 10 ثوانٍ. هل فيه حلقة لا تنتهي؟",
-      crashed: "توقف البرنامج بشكل غير متوقع (مثلًا: استدعاء ذاتي عميق جدًا).",
-      confirmSolution: "أستبدل كودك بالحل؟",
-      confirmReset: "أستبدل كودك بالكود الأولي؟",
-      solved: "حللت {n} من {m}",
-      done: "✓ محلول",
-      hintN: "تلميح {n}:",
-    },
-  }[lang];
+  };
 
   const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k]);
 
@@ -149,7 +121,7 @@
     return new Promise((resolve) => {
       queue.push({
         resolve,
-        request: { source, lang, check: { mode: ex.mode, cases: ex.cases } },
+        request: { source, check: { mode: ex.mode, cases: ex.cases } },
       });
       next();
     });
@@ -246,11 +218,11 @@
     const card = el("article", "ex");
     card.id = ex.id;
 
-    const head = el("h3", null, index + 1 + ". " + ex.title[lang] + " ");
+    const head = el("h3", null, index + 1 + ". " + ex.title.en + " ");
     const badge = el("span", "ex-done", T.done);
     head.appendChild(badge);
     card.appendChild(head);
-    card.appendChild(rich(ex.task[lang]));
+    card.appendChild(rich(ex.task.en));
 
     const editor = el("textarea", "ex-code");
     editor.value = saved.code || ex.starter;
@@ -258,7 +230,7 @@
     editor.spellcheck = false;
     editor.setAttribute("autocapitalize", "off");
     editor.setAttribute("autocomplete", "off");
-    editor.setAttribute("aria-label", ex.title[lang]);
+    editor.setAttribute("aria-label", ex.title.en);
     editor.rows = Math.max(6, editor.value.split("\n").length + 2);
     card.appendChild(editor);
 
@@ -287,7 +259,7 @@
 
     let shown = 0;
     const showHint = () => {
-      const all = ex.hints[lang];
+      const all = ex.hints.en;
       if (shown >= all.length) return;
       const li = rich(all[shown]);
       const item = el("li");

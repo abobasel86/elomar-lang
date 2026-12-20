@@ -1,12 +1,12 @@
 // How long a cookie lasts: the same header in both engines.
-استخدم قياسي.خادم
+use std.server
 
-دالة main() {
-    ليكن رد = خادم.حول("/")
-    اطبع(خادم.مع_ملف_ارتباط(رد, "session", "abc", 720h).الترويسات["Set-Cookie"])
-    اطبع(server.with_cookie(رد, "theme", "dark", 90s).headers["Set-Cookie"])
-    اطبع(server.with_cookie(رد, "short", "x", 1500ms).headers["Set-Cookie"])
-    // قيمة فارغة تحذفه، مهما كانت المدة.
-    اطبع(server.with_cookie(رد, "old", "", 1h).headers["Set-Cookie"])
-    اطبع(server.with_cookie(رد, "plain", "1").headers["Set-Cookie"])
+fn main() {
+    let res = server.redirect("/")
+    print(server.with_cookie(res, "session", "abc", 720h).headers["Set-Cookie"])
+    print(server.with_cookie(res, "theme", "dark", 90s).headers["Set-Cookie"])
+    print(server.with_cookie(res, "short", "x", 1500ms).headers["Set-Cookie"])
+    // An empty value deletes the cookie, whatever the duration.
+    print(server.with_cookie(res, "old", "", 1h).headers["Set-Cookie"])
+    print(server.with_cookie(res, "plain", "1").headers["Set-Cookie"])
 }

@@ -98,10 +98,7 @@ impl Checker {
             self.error(
                 "E1011",
                 u.span,
-                Text::new(
-                    "`use app` needs a module name, e.g. `use app.students`",
-                    "يحتاج `use app` إلى اسم وحدة، مثل `use app.students`",
-                ),
+                Text::new("`use app` needs a module name, e.g. `use app.students`"),
             );
             return;
         }
@@ -120,15 +117,11 @@ impl Checker {
                 Diagnostic::error(
                     "E1011",
                     u.span,
-                    Text::new(
-                        format!("package `{package}` has no module `{rest}`"),
-                        format!("الحزمة `{package}` ليس فيها الوحدة `{rest}`"),
-                    ),
+                    Text::new(format!("package `{package}` has no module `{rest}`")),
                 )
-                .with_hint(Text::new(
-                    format!("expected the file `{file}` in the package folder"),
-                    format!("المتوقع وجود الملف `{file}` في مجلد الحزمة"),
-                )),
+                .with_hint(Text::new(format!(
+                    "expected the file `{file}` in the package folder"
+                ))),
             );
             return;
         }
@@ -138,17 +131,11 @@ impl Checker {
                 Diagnostic::error(
                     "E1011",
                     u.span,
-                    Text::new(
-                        format!("cannot find module `app.{target}`"),
-                        format!("تعذّر العثور على الوحدة `app.{target}`"),
-                    ),
+                    Text::new(format!("cannot find module `app.{target}`")),
                 )
-                .with_hint(Text::new(
-                    format!(
-                        "expected the file `{file}` in the project folder (where elomar.toml is)"
-                    ),
-                    format!("المتوقع وجود الملف `{file}` في مجلد المشروع (حيث elomar.toml)"),
-                )),
+                .with_hint(Text::new(format!(
+                    "expected the file `{file}` in the project folder (where elomar.toml is)"
+                ))),
             );
             return;
         }
@@ -174,13 +161,10 @@ impl Checker {
             self.error(
                 "E1002",
                 alias.span,
-                Text::new(
-                    format!(
-                        "the name `{}` is already used by another import",
-                        alias.name
-                    ),
-                    format!("الاسم `{}` مستخدم مسبقًا لاستيراد آخر", alias.name),
-                ),
+                Text::new(format!(
+                    "the name `{}` is already used by another import",
+                    alias.name
+                )),
             );
             return;
         }
@@ -203,16 +187,10 @@ impl Checker {
                 let mut diag = Diagnostic::error(
                     "E1008",
                     name.span,
-                    Text::new(
-                        format!("module `{alias}` has no item `{}`", name.name),
-                        format!("الوحدة `{alias}` ليس فيها العنصر `{}`", name.name),
-                    ),
+                    Text::new(format!("module `{alias}` has no item `{}`", name.name)),
                 );
                 if let Some(s) = suggest(&name.name, &available) {
-                    diag = diag.with_hint(Text::new(
-                        format!("did you mean `{s}`?"),
-                        format!("هل تقصد `{s}`؟"),
-                    ));
+                    diag = diag.with_hint(Text::new(format!("did you mean `{s}`?")));
                 }
                 self.push(diag);
                 continue;
@@ -222,21 +200,12 @@ impl Checker {
                     Diagnostic::error(
                         "E1012",
                         name.span,
-                        Text::new(
-                            format!("`{}` is private to module `{alias}`", name.name),
-                            format!("`{}` خاص بالوحدة `{alias}`", name.name),
-                        ),
+                        Text::new(format!("`{}` is private to module `{alias}`", name.name)),
                     )
-                    .with_hint(Text::new(
-                        format!(
-                            "mark it `pub` in src/{}.elo to use it from other files",
-                            target.replace('.', "/")
-                        ),
-                        format!(
-                            "علّمه بـ `pub` في src/{}.elo لاستخدامه من ملفات أخرى",
-                            target.replace('.', "/")
-                        ),
-                    )),
+                    .with_hint(Text::new(format!(
+                        "mark it `pub` in src/{}.elo to use it from other files",
+                        target.replace('.', "/")
+                    ))),
                 );
                 continue;
             }
@@ -256,10 +225,10 @@ impl Checker {
                 self.error(
                     "E1002",
                     name.span,
-                    Text::new(
-                        format!("the name `{}` is already defined in this file", name.name),
-                        format!("الاسم `{}` معرّف مسبقًا في هذا الملف", name.name),
-                    ),
+                    Text::new(format!(
+                        "the name `{}` is already defined in this file",
+                        name.name
+                    )),
                 );
                 continue;
             }
@@ -329,16 +298,10 @@ impl Checker {
             let mut diag = Diagnostic::error(
                 "E1008",
                 member.span,
-                Text::new(
-                    format!("module `{alias}` has no item `{}`", member.name),
-                    format!("الوحدة `{alias}` ليس فيها العنصر `{}`", member.name),
-                ),
+                Text::new(format!("module `{alias}` has no item `{}`", member.name)),
             );
             if let Some(s) = suggest(&member.name, &available) {
-                diag = diag.with_hint(Text::new(
-                    format!("did you mean `{alias}.{s}`?"),
-                    format!("هل تقصد `{alias}.{s}`؟"),
-                ));
+                diag = diag.with_hint(Text::new(format!("did you mean `{alias}.{s}`?")));
             }
             self.push(diag);
             return None;
@@ -348,21 +311,12 @@ impl Checker {
                 Diagnostic::error(
                     "E1012",
                     member.span,
-                    Text::new(
-                        format!("`{}` is private to module `{alias}`", member.name),
-                        format!("`{}` خاص بالوحدة `{alias}`", member.name),
-                    ),
+                    Text::new(format!("`{}` is private to module `{alias}`", member.name)),
                 )
-                .with_hint(Text::new(
-                    format!(
-                        "mark it `pub` in src/{}.elo to use it from other files",
-                        target.replace('.', "/")
-                    ),
-                    format!(
-                        "علّمه بـ `pub` في src/{}.elo لاستخدامه من ملفات أخرى",
-                        target.replace('.', "/")
-                    ),
-                )),
+                .with_hint(Text::new(format!(
+                    "mark it `pub` in src/{}.elo to use it from other files",
+                    target.replace('.', "/")
+                ))),
             );
             return None;
         }
@@ -388,15 +342,11 @@ impl Checker {
                     Diagnostic::error(
                         "E1006",
                         name.span,
-                        Text::new(
-                            format!("unknown type `{}`", name.name),
-                            format!("نوع غير معروف `{}`", name.name),
-                        ),
+                        Text::new(format!("unknown type `{}`", name.name)),
                     )
-                    .with_hint(Text::new(
-                        format!("to use a type from another file, add `use app.{alias}`"),
-                        format!("لاستخدام نوع من ملف آخر أضف `use app.{alias}`"),
-                    )),
+                    .with_hint(Text::new(format!(
+                        "to use a type from another file, add `use app.{alias}`"
+                    ))),
                 );
             }
             return None;

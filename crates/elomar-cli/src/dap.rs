@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use elomar_diagnostics::{Diagnostic, Lang, RenderOptions, SourceMap, Span, render_in};
+use elomar_diagnostics::{Diagnostic, RenderOptions, SourceMap, Span, render_in};
 use elomar_interpreter::{Debugger, Host, Inspect, MapKey, Resume, RuntimeError, Value};
 use serde_json::{Value as Json, json};
 
@@ -104,11 +104,7 @@ fn normalize(path: &Path) -> String {
     }
 }
 
-fn tr<'a>(lang: Lang, en: &'a str, ar: &'a str) -> &'a str {
-    if lang == Lang::Ar { ar } else { en }
-}
-
-pub(crate) fn serve(lang: Lang) -> ExitCode {
+pub(crate) fn serve() -> ExitCode {
     let out = Out {
         inner: Arc::new(Mutex::new((std::io::stdout(), 0))),
     };
@@ -135,7 +131,7 @@ pub(crate) fn serve(lang: Lang) -> ExitCode {
                 );
                 out.event("initialized", json!({}));
             }
-            "launch" => match prepare(&args, lang, &out) {
+            "launch" => match prepare(&args, &out) {
                 Ok(l) => {
                     launch = Some(l);
                     out.respond(seq, &command, json!({}));
@@ -174,7 +170,7 @@ pub(crate) fn serve(lang: Lang) -> ExitCode {
                     let (input_tx, input_rx) = channel();
                     commands = Some(command_tx);
                     input = Some(input_tx);
-                    start(l, lang, out.clone(), shared.clone(), command_rx, input_rx);
+                    start(l, out.clone(), shared.clone(), command_rx, input_rx);
                 }
             }
             "threads" => out.respond(
@@ -236,11 +232,7 @@ pub(crate) fn serve(lang: Lang) -> ExitCode {
                         _ => out.fail(
                             seq,
                             &command,
-                            tr(
-                                lang,
-                                "The program is running; pause it to look at values.",
-                                "البرنامج يعمل؛ أوقفه مؤقتًا لترى القيم.",
-                            ),
+                            "The program is running; pause it to look at values.",
                         ),
                     }
                 }
@@ -297,14 +289,9 @@ struct Launch {
 
 /// Loads and checks the program named in the `launch` request. Errors in
 /// the program are shown in the Debug Console.
-fn prepare(args: &Json, lang: Lang, out: &Out) -> Result<Launch, String> {
+fn prepare(args: &Json, out: &Out) -> Result<Launch, String> {
     let Some(program) = args["program"].as_str().filter(|p| !p.is_empty()) else {
-        return Err(tr(
-            lang,
-            "No program to debug: set `program` in launch.json.",
-            "لا يوجد برنامج لتنقيحه: اضبط `program` في launch.json.",
-        )
-        .into());
+        return Err("No program to debug: set `program` in launch.json.".into());
     };
     let path = PathBuf::from(program);
     let loaded = elomar_loader::load(&path, &project_root(&path))
@@ -321,7 +308,7 @@ fn prepare(args: &Json, lang: Lang, out: &Out) -> Result<Launch, String> {
             },
         ));
     }
-    let opts = RenderOptions { lang, color: false };
+    let opts = RenderOptions { color: false };
     let errors: Vec<&Diagnostic> = diags.iter().filter(|d| d.is_error()).collect();
     if !errors.is_empty() {
         for d in &errors {
@@ -330,12 +317,7 @@ fn prepare(args: &Json, lang: Lang, out: &Out) -> Result<Launch, String> {
                 &format!("{}\n", render_in(d, &loaded.sources, opts)),
             );
         }
-        return Err(tr(
-            lang,
-            "The program has errors; see the Debug Console.",
-            "في البرنامج أخطاء؛ انظر وحدة تحكم التنقيح (Debug Console).",
-        )
-        .into());
+        return Err("The program has errors; see the Debug Console.".into());
     }
     Ok(Launch {
         program,
@@ -358,7 +340,6 @@ fn prepare(args: &Json, lang: Lang, out: &Out) -> Result<Launch, String> {
 /// Runs the program on its own thread; reports how it ended.
 fn start(
     launch: Launch,
-    lang: Lang,
     out: Out,
     shared: Arc<Shared>,
     commands: Receiver<Command>,
@@ -374,7 +355,7 @@ fn start(
             stop_on_entry,
             ai,
         } = launch;
-        let opts = RenderOptions { lang, color: false };
+        let opts = RenderOptions { color: false };
         let result = elomar_interpreter::with_large_stack(|| {
             let mut host = DapHost {
                 out: out.clone(),
@@ -389,7 +370,6 @@ fn start(
                 sources: sources.clone(),
                 paths,
                 files,
-                lang,
                 mode: Mode::Run,
                 stop_on_entry,
                 last_line: None,
@@ -476,7 +456,6 @@ struct DapDebugger {
     paths: Vec<String>,
     /// Absolute path of each file in `sources`, as the editor knows it.
     files: Vec<PathBuf>,
-    lang: Lang,
     mode: Mode,
     stop_on_entry: bool,
     /// (file, line, depth) of the statement that ran last.
@@ -564,14 +543,14 @@ impl DapDebugger {
                 let frame = args["frameId"].as_u64().unwrap_or(1).saturating_sub(1) as usize;
                 self.nodes.push(Node::Locals(frame));
                 let mut scopes = vec![json!({
-                    "name": tr(self.lang, "Locals", "المتغيرات"),
+                    "name": "Locals",
                     "variablesReference": self.nodes.len(),
                     "expensive": false,
                 })];
                 if !inspect.globals().is_empty() {
                     self.nodes.push(Node::Globals);
                     scopes.push(json!({
-                        "name": tr(self.lang, "Constants", "الثوابت"),
+                        "name": "Constants",
                         "variablesReference": self.nodes.len(),
                         "expensive": false,
                     }));
@@ -608,11 +587,7 @@ impl DapDebugger {
                     None => self.out.fail(
                         seq,
                         command,
-                        tr(
-                            self.lang,
-                            "Only variables and their fields can be shown here, such as `total` or `student.name`.",
-                            "يمكن هنا عرض المتغيرات وحقولها فقط، مثل `total` أو `student.name`.",
-                        ),
+                        "Only variables and their fields can be shown here, such as `total` or `student.name`.",
                     ),
                 }
             }
@@ -677,7 +652,7 @@ impl Debugger for DapDebugger {
     }
 
     fn error(&mut self, inspect: &dyn Inspect, _span: Span, error: &RuntimeError) -> Resume {
-        let text = format!("[{}] {}", error.code, error.message.get(self.lang));
+        let text = format!("[{}] {}", error.code, error.message.get());
         self.stop(inspect, "exception", Some(text))
     }
 }

@@ -1646,10 +1646,7 @@ impl<'p> Interpreter<'p, '_> {
         Err(RuntimeError::new(
             "R0008",
             span,
-            Text::new(
-                format!("`{name}` was used before it was initialized"),
-                format!("استُخدم `{name}` قبل تهيئته"),
-            ),
+            Text::new(format!("`{name}` was used before it was initialized")),
         )
         .into())
     }
@@ -2146,10 +2143,7 @@ impl<'p> Interpreter<'p, '_> {
                 return Err(RuntimeError::new(
                     "R0009",
                     span,
-                    Text::new(
-                        "internal error: no `match` arm matched",
-                        "خطأ داخلي: لم يطابق أي فرع في `match`",
-                    ),
+                    Text::new("internal error: no `match` arm matched"),
                 )
                 .into());
             }

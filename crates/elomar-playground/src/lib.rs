@@ -3,7 +3,7 @@
 //!
 //! The page talks to the WebAssembly module through three functions:
 //! `elomar_alloc(len)` gives a buffer for the request, `elomar_run(ptr, len)`
-//! takes a JSON request `{ "source", "lang", "inputs" }` and returns a
+//! takes a JSON request `{ "source", "inputs" }` and returns a
 //! pointer to a 4-byte little-endian length followed by a JSON answer
 //! `{ "ok", "output", "errors" }`, and `elomar_free(ptr, len)` releases the
 //! request buffer. A request with a `"check"` field checks an exercise
@@ -16,7 +16,7 @@ use std::cell::RefCell;
 use elomar_ai_core::AiRuntime;
 use elomar_ai_provider_mock::MockProvider;
 use elomar_ast::{Item, Program};
-use elomar_diagnostics::{Diagnostic, Lang, RenderOptions, SourceFile, render};
+use elomar_diagnostics::{Diagnostic, RenderOptions, SourceFile, render};
 use elomar_interpreter::{BufferHost, run_limited};
 use elomar_policy::FsPolicy;
 use serde_json::{Value, json};
@@ -83,14 +83,14 @@ fn execute(
 }
 
 /// Checks and runs `source`. `inputs` answer `input()` in order.
-pub fn run_program(source: &str, lang: Lang, inputs: Vec<String>) -> Value {
-    run_program_limited(source, lang, inputs, 8_000)
+pub fn run_program(source: &str, inputs: Vec<String>) -> Value {
+    run_program_limited(source, inputs, 8_000)
 }
 
 /// Like [`run_program`], stopping the program after `limit_ms`.
-pub fn run_program_limited(source: &str, lang: Lang, inputs: Vec<String>, limit_ms: i64) -> Value {
+pub fn run_program_limited(source: &str, inputs: Vec<String>, limit_ms: i64) -> Value {
     let file = SourceFile::new("main.elo", source);
-    let opts = RenderOptions { lang, color: false };
+    let opts = RenderOptions { color: false };
     let (program, diags) = compile(source);
     let rendered: String = diags.iter().map(|d| render(d, &file, opts)).collect();
     let Some(program) = program else {
@@ -125,8 +125,8 @@ fn normalize(text: &str) -> String {
 /// `note` is `"main"` when a function exercise defines `main`, or
 /// `"signature"` when the checker's calls do not compile although the
 /// learner's code alone does: the page explains both.
-pub fn check_exercise(source: &str, lang: Lang, mode: &str, cases: &[Value]) -> Value {
-    let opts = RenderOptions { lang, color: false };
+pub fn check_exercise(source: &str, mode: &str, cases: &[Value]) -> Value {
+    let opts = RenderOptions { color: false };
     let function = mode == "function";
     let program_for = |case: &Value| -> String {
         if function {
@@ -156,7 +156,7 @@ pub fn check_exercise(source: &str, lang: Lang, mode: &str, cases: &[Value]) -> 
         if program
             .items
             .iter()
-            .any(|item| matches!(item, Item::Fn(f) if f.name.name == "main" || f.name.name == elomar_ast::MAIN_AR))
+            .any(|item| matches!(item, Item::Fn(f) if f.name.name == "main"))
         {
             return fail(String::new(), "main");
         }
@@ -198,10 +198,6 @@ pub fn check_exercise(source: &str, lang: Lang, mode: &str, cases: &[Value]) -> 
 pub fn run_json(request: &str) -> String {
     let req: Value = serde_json::from_str(request).unwrap_or(Value::Null);
     let source = req["source"].as_str().unwrap_or("");
-    let lang = match req["lang"].as_str() {
-        Some("ar") => Lang::Ar,
-        _ => Lang::En,
-    };
     let inputs = req["inputs"]
         .as_array()
         .map(|a| {
@@ -210,30 +206,13 @@ pub fn run_json(request: &str) -> String {
                 .collect()
         })
         .unwrap_or_default();
-    // The keyword switch: {"keywords": "ar", "sources": [...]} gives the
-    // same sources with every keyword in Arabic (or English with "en").
-    if let Some(to) = req["keywords"].as_str() {
-        let to = match to {
-            "ar" => elomar_fmt::Keywords::Arabic,
-            _ => elomar_fmt::Keywords::English,
-        };
-        let sources: Vec<Value> = req["sources"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|s| json!(elomar_fmt::convert(s.as_str().unwrap_or(""), to)))
-                    .collect()
-            })
-            .unwrap_or_default();
-        return json!({ "ok": true, "sources": sources }).to_string();
-    }
     if let Some(check) = req.get("check") {
         let mode = check["mode"].as_str().unwrap_or("program");
         let cases = check["cases"].as_array().cloned().unwrap_or_default();
-        return check_exercise(source, lang, mode, &cases).to_string();
+        return check_exercise(source, mode, &cases).to_string();
     }
     let limit = req["limit_ms"].as_i64().unwrap_or(8_000);
-    run_program_limited(source, lang, inputs, limit).to_string()
+    run_program_limited(source, inputs, limit).to_string()
 }
 
 thread_local! {
@@ -284,8 +263,8 @@ pub unsafe extern "C" fn elomar_run(ptr: *const u8, len: usize) -> *const u8 {
 mod tests {
     use super::*;
 
-    fn run(source: &str, lang: &str, inputs: &[&str]) -> Value {
-        let req = json!({ "source": source, "lang": lang, "inputs": inputs });
+    fn run(source: &str, inputs: &[&str]) -> Value {
+        let req = json!({ "source": source, "inputs": inputs });
         serde_json::from_str(&run_json(&req.to_string())).unwrap()
     }
 
@@ -293,7 +272,6 @@ mod tests {
     fn runs_programs() {
         let r = run(
             "fn main() {\n    let name = input(\"name? \")\n    print(\"Hi {name}\")\n}",
-            "en",
             &["Lina"],
         );
         assert_eq!(r["ok"], true);
@@ -302,15 +280,12 @@ mod tests {
     }
 
     #[test]
-    fn reports_errors_in_the_chosen_language() {
-        let r = run("fn main() {\n    print(1 + \"a\")\n}", "ar", &[]);
+    fn reports_errors() {
+        let r = run("fn main() {\n    print(1 + \"a\")\n}", &[]);
         assert_eq!(r["ok"], false);
         let errors = r["errors"].as_str().unwrap();
-        assert!(
-            errors.contains("E2005") && errors.contains("لا يمكن"),
-            "{errors}"
-        );
-        let r = run("fn main() {\n    print(1 div 0)\n}", "en", &[]);
+        assert!(errors.contains("E2005"), "{errors}");
+        let r = run("fn main() {\n    print(1 div 0)\n}", &[]);
         assert!(r["errors"].as_str().unwrap().contains("R0001"));
     }
 
@@ -319,7 +294,7 @@ mod tests {
         // (SQLite and HTTP are left out only in the WebAssembly build; when
         // the whole workspace is tested, the CLI turns them on.)
         let src = "use std.ai\nuse std.fs\nasync fn main() {\n    print(fs.read_text(\"x\").is_err())\n    print(await ai.infer<String>(\"mock\", \"Say hi\", \"x\"))\n}";
-        let r = run(src, "en", &[]);
+        let r = run(src, &[]);
         assert_eq!(r["ok"], true, "{r}");
         assert!(r["output"].as_str().unwrap().starts_with("true\nOk("));
     }
@@ -341,18 +316,11 @@ mod exercise_tests {
                 let id = &ex["id"];
                 let mode = ex["mode"].as_str().unwrap();
                 let cases = ex["cases"].as_array().unwrap();
-                for (key, lang) in [("en", Lang::En), ("ar", Lang::Ar)] {
-                    assert!(ex["title"][key].is_string(), "{lesson} {id}: title.{key}");
-                    assert!(ex["task"][key].is_string(), "{lesson} {id}: task.{key}");
-                    assert_eq!(
-                        ex["hints"]["en"].as_array().unwrap().len(),
-                        ex["hints"][key].as_array().unwrap().len(),
-                        "{lesson} {id}: hints.{key}"
-                    );
-                    let r = check_exercise(ex["solution"].as_str().unwrap(), lang, mode, cases);
-                    assert_eq!(r["ok"], true, "{lesson} {id}: the solution fails: {r}");
-                }
-                let r = check_exercise(ex["starter"].as_str().unwrap(), Lang::En, mode, cases);
+                assert!(ex["title"]["en"].is_string(), "{lesson} {id}: title");
+                assert!(ex["task"]["en"].is_string(), "{lesson} {id}: task");
+                let r = check_exercise(ex["solution"].as_str().unwrap(), mode, cases);
+                assert_eq!(r["ok"], true, "{lesson} {id}: the solution fails: {r}");
+                let r = check_exercise(ex["starter"].as_str().unwrap(), mode, cases);
                 assert_eq!(r["ok"], false, "{lesson} {id}: the starting code passes");
                 count += 1;
             }
@@ -360,50 +328,8 @@ mod exercise_tests {
         assert!(count >= 10, "only {count} exercises");
     }
 
-    /// The website's keyword switch: every gallery program, with Arabic
-    /// keywords, prints the same, and switching back gives it unchanged.
-    #[test]
-    fn keyword_switch_keeps_programs_working() {
-        let gallery: Vec<Value> =
-            serde_json::from_str(include_str!("../../../site/_data/gallery.json")).unwrap();
-        let codes: Vec<&str> = gallery
-            .iter()
-            .map(|g| g["code"].as_str().unwrap())
-            .collect();
-        let ask = |to: &str, sources: &[&str]| -> Vec<String> {
-            let answer: Value = serde_json::from_str(&run_json(
-                &json!({ "keywords": to, "sources": sources }).to_string(),
-            ))
-            .unwrap();
-            answer["sources"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|s| s.as_str().unwrap().to_string())
-                .collect()
-        };
-        let ar = ask("ar", &codes);
-        let ar_refs: Vec<&str> = ar.iter().map(String::as_str).collect();
-        let en = ask("en", &ar_refs);
-        for ((g, a), e) in gallery.iter().zip(&ar).zip(&en) {
-            let key = g["key"].as_str().unwrap();
-            assert!(a.contains("دالة"), "{key}");
-            if key != "keywords" {
-                assert_eq!(e, g["code"].as_str().unwrap(), "{key}");
-            }
-            if let Some(expected) = g["output"].as_str() {
-                let input: Vec<String> = g["input"]
-                    .as_str()
-                    .map(|i| i.lines().map(str::to_string).collect())
-                    .unwrap_or_default();
-                let r = run_program_limited(a, Lang::En, input, 60_000);
-                assert_eq!(r["output"], expected, "{key} with Arabic keywords");
-            }
-        }
-    }
-
     /// Every program of the gallery under the playground (and in its
-    /// Examples menu) runs in both languages and prints what the gallery
+    /// Examples menu) runs and prints what the gallery
     /// says it prints.
     #[test]
     fn site_gallery_programs_run() {
@@ -415,19 +341,16 @@ mod exercise_tests {
             let key = ex["key"].as_str().unwrap();
             assert!(keys.insert(key), "{key}: two programs with this key");
             let inputs: Vec<&str> = ex["input"].as_str().map(|i| vec![i]).unwrap_or_default();
-            for lang in ["en", "ar"] {
-                assert!(ex["title"][lang].is_string(), "{key}: title.{lang}");
-                assert!(ex["desc"][lang].is_string(), "{key}: desc.{lang}");
-                let req = json!({ "source": ex["code"], "lang": lang, "inputs": inputs,
-                                  "limit_ms": 60_000 });
-                let r: Value = serde_json::from_str(&run_json(&req.to_string())).unwrap();
-                // Outside the browser this build has no random source (the
-                // page gives it one), so `crypto.uuid()` may stop here.
-                let no_random = r["errors"].as_str().unwrap_or("").contains("R0006");
-                assert!(r["ok"] == true || no_random, "{key} ({lang}): {r}");
-                if let Some(expected) = ex["output"].as_str() {
-                    assert_eq!(r["output"], expected, "{key} ({lang})");
-                }
+            assert!(ex["title"]["en"].is_string(), "{key}: title");
+            assert!(ex["desc"]["en"].is_string(), "{key}: desc");
+            let req = json!({ "source": ex["code"], "inputs": inputs, "limit_ms": 60_000 });
+            let r: Value = serde_json::from_str(&run_json(&req.to_string())).unwrap();
+            // Outside the browser this build has no random source (the
+            // page gives it one), so `crypto.uuid()` may stop here.
+            let no_random = r["errors"].as_str().unwrap_or("").contains("R0006");
+            assert!(r["ok"] == true || no_random, "{key}: {r}");
+            if let Some(expected) = ex["output"].as_str() {
+                assert_eq!(r["output"], expected, "{key}");
             }
         }
         assert!(keys.contains("hello"), "the playground starts with `hello`");
@@ -439,7 +362,6 @@ mod exercise_tests {
         let cases = [json!({ "expr": "double(2)", "expect": "4" })];
         let r = check_exercise(
             "fn double(n: Int) -> Int {\n    return n\n}",
-            Lang::En,
             "function",
             &cases,
         );
@@ -447,28 +369,24 @@ mod exercise_tests {
         assert_eq!(r["cases"][0]["got"], "2");
         let r = check_exercise(
             "fn double(n: Int) -> Int {\n    return n +\n}",
-            Lang::En,
             "function",
             &cases,
         );
         assert!(r["errors"].as_str().unwrap().contains("main.elo:3"), "{r}");
         let r = check_exercise(
             "fn twice(n: Int) -> Int {\n    return n * 2\n}",
-            Lang::En,
             "function",
             &cases,
         );
         assert_eq!(r["note"], "signature");
         let r = check_exercise(
             "fn double(n: Int) -> Int {\n    return n * 2\n}\nfn main() {\n}",
-            Lang::En,
             "function",
             &cases,
         );
         assert_eq!(r["note"], "main");
         let r = check_exercise(
             "fn double(n: Int) -> Int {\n    return n div 0\n}",
-            Lang::En,
             "function",
             &cases,
         );
@@ -477,7 +395,7 @@ mod exercise_tests {
             "{r}"
         );
         let r = run_json(
-            &json!({ "source": "fn double(n: Int) -> Int {\n    return n * 2\n}", "lang": "en",
+            &json!({ "source": "fn double(n: Int) -> Int {\n    return n * 2\n}", 
                      "check": { "mode": "function", "cases": cases } })
             .to_string(),
         );
@@ -493,7 +411,7 @@ mod limit_tests {
     fn endless_programs_stop_and_keep_their_output() {
         let src = "fn main() {\n    print(\"start\")\n    var i = 0\n    while true {\n        i += 1\n    }\n}";
         let r: Value = serde_json::from_str(&run_json(
-            &json!({ "source": src, "lang": "en", "inputs": [], "limit_ms": 200 }).to_string(),
+            &json!({ "source": src, "inputs": [], "limit_ms": 200 }).to_string(),
         ))
         .unwrap();
         assert_eq!(r["ok"], false);

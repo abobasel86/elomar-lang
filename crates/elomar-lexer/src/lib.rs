@@ -182,19 +182,6 @@ impl TokenKind {
         format!("`{s}`")
     }
 
-    /// Arabic rendering of [`TokenKind::describe`] for the few non-symbol cases.
-    pub fn describe_ar(&self) -> String {
-        match self {
-            TokenKind::Str(_) | TokenKind::Template(_) => "نص حرفي".into(),
-            TokenKind::Newline => "نهاية السطر".into(),
-            TokenKind::Eof => "نهاية الملف".into(),
-            other => match keyword_spellings(other) {
-                Some((en, ar)) => format!("`{ar}` (`{en}`)"),
-                None => other.describe(),
-            },
-        }
-    }
-
     /// Whether a line break after this token ends the statement (spec §8.5).
     fn can_end_statement(&self) -> bool {
         use TokenKind::*;
@@ -238,72 +225,46 @@ pub fn lex_at(src: &str, base: usize) -> (Vec<Token>, Vec<Diagnostic>) {
     (apply_newline_rules(raw), diags)
 }
 
-/// Every keyword: its kind, its English spelling and its Arabic spelling.
-/// Either spelling may be used anywhere, even in the same file.
-pub const KEYWORDS: &[(TokenKind, &str, &str)] = &[
-    (TokenKind::Let, "let", "ليكن"),
-    (TokenKind::Var, "var", "متغير"),
-    (TokenKind::Fn, "fn", "دالة"),
-    (TokenKind::Return, "return", "أرجع"),
-    (TokenKind::If, "if", "إذا"),
-    (TokenKind::Else, "else", "وإلا"),
-    (TokenKind::While, "while", "طالما"),
-    (TokenKind::For, "for", "لكل"),
-    (TokenKind::In, "in", "في"),
-    (TokenKind::Break, "break", "توقف"),
-    (TokenKind::Continue, "continue", "تابع"),
-    (TokenKind::True, "true", "صح"),
-    (TokenKind::False, "false", "خطأ"),
-    (TokenKind::Type, "type", "نوع"),
-    (TokenKind::Enum, "enum", "تعداد"),
-    (TokenKind::Match, "match", "طابق"),
-    (TokenKind::Use, "use", "استخدم"),
-    (TokenKind::Pub, "pub", "عام"),
-    (TokenKind::Async, "async", "غير_متزامن"),
-    (TokenKind::Await, "await", "انتظر"),
-    (TokenKind::Trait, "trait", "سمة"),
-    (TokenKind::Impl, "impl", "نفذ"),
-    (TokenKind::SelfKw, "self", "هذا"),
-    (TokenKind::As, "as", "بصفة"),
-    (TokenKind::Div, "div", "قسمة"),
+/// Every keyword and its spelling.
+pub const KEYWORDS: &[(TokenKind, &str)] = &[
+    (TokenKind::Let, "let"),
+    (TokenKind::Var, "var"),
+    (TokenKind::Fn, "fn"),
+    (TokenKind::Return, "return"),
+    (TokenKind::If, "if"),
+    (TokenKind::Else, "else"),
+    (TokenKind::While, "while"),
+    (TokenKind::For, "for"),
+    (TokenKind::In, "in"),
+    (TokenKind::Break, "break"),
+    (TokenKind::Continue, "continue"),
+    (TokenKind::True, "true"),
+    (TokenKind::False, "false"),
+    (TokenKind::Type, "type"),
+    (TokenKind::Enum, "enum"),
+    (TokenKind::Match, "match"),
+    (TokenKind::Use, "use"),
+    (TokenKind::Pub, "pub"),
+    (TokenKind::Async, "async"),
+    (TokenKind::Await, "await"),
+    (TokenKind::Trait, "trait"),
+    (TokenKind::Impl, "impl"),
+    (TokenKind::SelfKw, "self"),
+    (TokenKind::As, "as"),
+    (TokenKind::Div, "div"),
 ];
 
-/// The keyword a word spells, in English or Arabic. Arabic words match
-/// with or without hamza on alef (`أرجع`, `ارجع`), with `ى` for final `ي`
-/// and `ه` for `ة`, and ignoring harakat, shadda and tatweel (`نفّذ`).
+/// The keyword a word spells.
 pub fn keyword(s: &str) -> Option<TokenKind> {
-    if s.is_ascii() {
-        return KEYWORDS
-            .iter()
-            .find(|(_, en, _)| *en == s)
-            .map(|(k, _, _)| k.clone());
-    }
-    let word = arabic_key(s);
     KEYWORDS
         .iter()
-        .find(|(_, _, ar)| arabic_key(ar) == word)
-        .map(|(k, _, _)| k.clone())
+        .find(|(_, en)| *en == s)
+        .map(|(k, _)| k.clone())
 }
 
-/// The English and Arabic spellings of a keyword token.
-pub fn keyword_spellings(kind: &TokenKind) -> Option<(&'static str, &'static str)> {
-    KEYWORDS
-        .iter()
-        .find(|(k, _, _)| k == kind)
-        .map(|(_, en, ar)| (*en, *ar))
-}
-
-/// `s` with the differences [`keyword`] ignores removed.
-fn arabic_key(s: &str) -> String {
-    s.nfc()
-        .filter(|c| !matches!(c, '\u{064B}'..='\u{065F}' | '\u{0670}' | '\u{0640}'))
-        .map(|c| match c {
-            'أ' | 'إ' | 'آ' | 'ٱ' => 'ا',
-            'ى' => 'ي',
-            'ة' => 'ه',
-            c => c,
-        })
-        .collect()
+/// How a keyword token is spelled.
+pub fn keyword_spelling(kind: &TokenKind) -> Option<&'static str> {
+    KEYWORDS.iter().find(|(k, _)| k == kind).map(|(_, en)| *en)
 }
 
 fn is_ident_start(c: char) -> bool {
@@ -407,7 +368,7 @@ impl<'a> Lexer<'a> {
                         "E0004",
                         start,
                         start + 2,
-                        Text::new("unterminated block comment", "تعليق متعدد الأسطر غير مغلق"),
+                        Text::new("unterminated block comment"),
                     );
                     return;
                 }
@@ -548,10 +509,7 @@ impl<'a> Lexer<'a> {
                         "E0007",
                         open,
                         open + 1,
-                        Text::new(
-                            "`{` in a string is not closed; write `\\{` for a literal brace",
-                            "القوس `{` داخل النص غير مغلق؛ اكتب `\\{` لقوس حرفي",
-                        ),
+                        Text::new("`{` in a string is not closed; write `\\{` for a literal brace"),
                     );
                     return None;
                 }
@@ -564,7 +522,6 @@ impl<'a> Lexer<'a> {
                         open + 1,
                         Text::new(
                             "`{` in a string starts an expression; write `\\{` for a literal brace",
-                            "القوس `{` داخل النص يبدأ تعبيرًا؛ اكتب `\\{` لقوس حرفي",
                         ),
                     );
                     // Skip the rest of the string, so later lines lex normally.
@@ -612,9 +569,7 @@ impl<'a> Lexer<'a> {
                 open,
                 self.pos,
                 Text::new(
-                    "empty `{}` in a string; put an expression inside, or write `\\{` for a literal brace",
-                    "`{}` فارغ داخل النص؛ ضع تعبيرًا داخله، أو اكتب `\\{` لقوس حرفي",
-                ),
+                    "empty `{}` in a string; put an expression inside, or write `\\{` for a literal brace"),
             );
             return Some(StrPart::Lit(String::new()));
         }
@@ -649,7 +604,7 @@ impl<'a> Lexer<'a> {
             "E0002",
             start,
             start + 1,
-            Text::new("unterminated string literal", "نص حرفي غير مغلق"),
+            Text::new("unterminated string literal"),
         );
     }
 
@@ -659,10 +614,7 @@ impl<'a> Lexer<'a> {
             "E0003",
             start,
             end,
-            Text::new(
-                "invalid escape sequence in string",
-                "تسلسل هروب غير صالح داخل النص",
-            ),
+            Text::new("invalid escape sequence in string"),
         );
     }
 
@@ -709,10 +661,7 @@ impl<'a> Lexer<'a> {
                         "E0005",
                         start,
                         end,
-                        Text::new(
-                            "integer literal is too large for `Int` (64-bit)",
-                            "العدد الصحيح أكبر من سعة `Int` (64 بت)",
-                        ),
+                        Text::new("integer literal is too large for `Int` (64-bit)"),
                     );
                     self.push(TokenKind::Int(0), start);
                 }
@@ -735,14 +684,10 @@ impl<'a> Lexer<'a> {
                 "E0006",
                 start,
                 end,
-                Text::new(
-                    format!("invalid number suffix `{suffix}`"),
-                    format!("لاحقة عدد غير صالحة `{suffix}`"),
-                ),
+                Text::new(format!("invalid number suffix `{suffix}`")),
             );
             self.diags.last_mut().expect("just pushed").hint = Some(Text::new(
                 "durations are whole numbers with `ms`, `s`, `m` or `h`, e.g. `10s`; put a space between a number and a name",
-                "المدد الزمنية أعداد صحيحة مع `ms` أو `s` أو `m` أو `h`، مثل `10s`؛ وضع مسافة بين العدد والاسم",
             ));
             self.push(TokenKind::Int(0), start);
             return;
@@ -754,10 +699,7 @@ impl<'a> Lexer<'a> {
                     "E0005",
                     start,
                     end,
-                    Text::new(
-                        "duration literal is too large",
-                        "المدة الزمنية أكبر من المسموح",
-                    ),
+                    Text::new("duration literal is too large"),
                 );
                 self.push(TokenKind::Duration(0), start);
             }
@@ -828,10 +770,7 @@ impl<'a> Lexer<'a> {
                     "E0001",
                     start,
                     end,
-                    Text::new(
-                        format!("unexpected character `{c}`"),
-                        format!("حرف غير متوقع `{c}`"),
-                    ),
+                    Text::new(format!("unexpected character `{c}`")),
                 );
                 return;
             }
@@ -1071,65 +1010,21 @@ mod tests {
     }
 
     #[test]
-    fn arabic_identifiers_and_strings() {
+    fn unicode_identifiers_and_strings() {
         assert_eq!(
-            kinds("let اسم = \"مرحبا\\n\""),
-            vec![Let, Ident("اسم".into()), Eq, Str("مرحبا\n".into()), Eof]
+            kinds("let größe = \"grüß\\n\""),
+            vec![Let, Ident("größe".into()), Eq, Str("grüß\n".into()), Eof]
         );
     }
 
     #[test]
-    fn arabic_keywords() {
-        assert_eq!(
-            kinds("دالة ف() { ليكن س = صح\nإذا س { أرجع 1 } وإلا { أرجع 2 } }"),
-            vec![
-                Fn,
-                Ident("ف".into()),
-                LParen,
-                RParen,
-                LBrace,
-                Let,
-                Ident("س".into()),
-                Eq,
-                True,
-                Newline,
-                If,
-                Ident("س".into()),
-                LBrace,
-                Return,
-                Int(1),
-                RBrace,
-                Else,
-                LBrace,
-                Return,
-                Int(2),
-                RBrace,
-                RBrace,
-                Eof
-            ]
-        );
-        // Every keyword, in both spellings.
-        for (kind, en, ar) in KEYWORDS {
+    fn keywords() {
+        for (kind, en) in KEYWORDS {
             assert_eq!(kinds(en), vec![kind.clone(), Eof], "{en}");
-            assert_eq!(kinds(ar), vec![kind.clone(), Eof], "{ar}");
-        }
-        // Hamza, ى, ة, harakat, shadda and tatweel do not matter.
-        for word in [
-            "ارجع",
-            "اذا",
-            "والا",
-            "خطا",
-            "فى",
-            "داله",
-            "نفّذ",
-            "دالـــة",
-            "لِكُلِّ",
-        ] {
-            assert!(keyword(word).is_some(), "{word}");
         }
         // Longer words are names.
-        assert_eq!(kinds("دالتي"), vec![Ident("دالتي".into()), Eof]);
-        assert_eq!(kinds("في_المخزن"), vec![Ident("في_المخزن".into()), Eof]);
+        assert_eq!(kinds("letter"), vec![Ident("letter".into()), Eof]);
+        assert_eq!(kinds("in_stock"), vec![Ident("in_stock".into()), Eof]);
     }
 
     #[test]

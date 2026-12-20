@@ -107,10 +107,9 @@ fn str_slice(s: &Rc<String>, args: &[Value], span: Span) -> R<Value> {
         return Err(RuntimeError::new(
             "R0003",
             span,
-            Text::new(
-                format!("slice {start}..{end} is out of bounds for a string of length {len}"),
-                format!("المقطع {start}..{end} خارج حدود نص طوله {len}"),
-            ),
+            Text::new(format!(
+                "slice {start}..{end} is out of bounds for a string of length {len}"
+            )),
         ));
     }
     Ok(Value::str(&s[b.byte(start as usize)..b.byte(end as usize)]))
@@ -120,19 +119,16 @@ pub(crate) fn overflow(span: Span) -> RuntimeError {
     RuntimeError::new(
         "R0002",
         span,
-        Text::new(
-            "integer overflow: the result does not fit in `Int` (64-bit)",
-            "تجاوز سعة العدد الصحيح: النتيجة لا تتسع في `Int` (64 بت)",
-        ),
+        Text::new("integer overflow: the result does not fit in `Int` (64-bit)"),
     )
 }
 
 fn div_by_zero(span: Span) -> RuntimeError {
-    RuntimeError::new("R0001", span, Text::new("division by zero", "قسمة على صفر"))
+    RuntimeError::new("R0001", span, Text::new("division by zero"))
 }
 
-fn invalid_arg(span: Span, en: String, ar: String) -> RuntimeError {
-    RuntimeError::new("R0006", span, Text::new(en, ar))
+fn invalid_arg(span: Span, en: String) -> RuntimeError {
+    RuntimeError::new("R0006", span, Text::new(en))
 }
 
 fn conversion(span: Span, x: f64) -> RuntimeError {
@@ -140,10 +136,7 @@ fn conversion(span: Span, x: f64) -> RuntimeError {
     RuntimeError::new(
         "R0007",
         span,
-        Text::new(
-            format!("cannot convert {shown} to `Int`"),
-            format!("لا يمكن تحويل {shown} إلى `Int`"),
-        ),
+        Text::new(format!("cannot convert {shown} to `Int`")),
     )
 }
 
@@ -155,10 +148,9 @@ pub(crate) fn missing_key(key: &Value, span: Span) -> RuntimeError {
     RuntimeError::new(
         "R0011",
         span,
-        Text::new(
-            format!("the key {shown} is not in the map; use `.get(key)` when it may be missing"),
-            format!("المفتاح {shown} غير موجود في القاموس؛ استخدم `.get(key)` إن كان قد يغيب"),
-        ),
+        Text::new(format!(
+            "the key {shown} is not in the map; use `.get(key)` when it may be missing"
+        )),
     )
 }
 
@@ -170,10 +162,9 @@ pub(crate) fn check_index(i: i64, len: usize, span: Span) -> R<usize> {
         Err(RuntimeError::new(
             "R0003",
             span,
-            Text::new(
-                format!("index {i} is out of bounds for a list of length {len}"),
-                format!("الفهرس {i} خارج حدود قائمة طولها {len}"),
-            ),
+            Text::new(format!(
+                "index {i} is out of bounds for a list of length {len}"
+            )),
         ))
     }
 }
@@ -275,11 +266,7 @@ fn record(fields: Vec<(&str, Value)>) -> Value {
 }
 
 fn bad_range(span: Span, lo: &str, hi: &str) -> RuntimeError {
-    invalid_arg(
-        span,
-        format!("`clamp` needs min <= max, got {lo} and {hi}"),
-        format!("`clamp` تحتاج أن يكون الأدنى <= الأعلى، والموجود {lo} و{hi}"),
-    )
+    invalid_arg(span, format!("`clamp` needs min <= max, got {lo} and {hi}"))
 }
 
 fn arg_int(v: &Value) -> i64 {
@@ -324,14 +311,11 @@ pub(crate) fn call_function(
         "parse_float" => parse_float(arg_str(&args[0])),
         "assert" => {
             if !matches!(args[0], Value::Bool(true)) {
-                let (en, ar) = match args.get(1) {
-                    Some(msg) => (
-                        format!("assertion failed: {}", arg_str(msg)),
-                        format!("فشل التحقق: {}", arg_str(msg)),
-                    ),
-                    None => ("assertion failed".to_string(), "فشل التحقق".to_string()),
+                let en = match args.get(1) {
+                    Some(msg) => format!("assertion failed: {}", arg_str(msg)),
+                    None => "assertion failed".to_string(),
                 };
-                return Err(RuntimeError::new("R0004", span, Text::new(en, ar)));
+                return Err(RuntimeError::new("R0004", span, Text::new(en)));
             }
             Value::Unit
         }
@@ -347,14 +331,9 @@ pub(crate) fn call_function(
                 return Err(RuntimeError::new(
                     "R0004",
                     span,
-                    Text::new(
-                        format!(
-                            "assertion failed: values differ\n    actual:   {actual}\n    expected: {expected}"
-                        ),
-                        format!(
-                            "فشل التحقق: القيمتان مختلفتان\n    الفعلية:   {actual}\n    المتوقعة: {expected}"
-                        ),
-                    ),
+                    Text::new(format!(
+                        "assertion failed: values differ\n    actual:   {actual}\n    expected: {expected}"
+                    )),
                 ));
             }
             Value::Unit
@@ -521,7 +500,6 @@ pub(crate) fn call_method(recv: Value, method: &str, args: Vec<Value>, span: Spa
                     format!(
                         "`pow` needs an exponent of 0 or more, got {e}; use a Float for negative powers"
                     ),
-                    format!("`pow` تحتاج أسًّا 0 أو أكبر، والموجود {e}؛ استخدم Float للأسس السالبة"),
                 ));
             }
             let e = u32::try_from(e).map_err(|_| overflow(span))?;
@@ -562,7 +540,6 @@ pub(crate) fn call_method(recv: Value, method: &str, args: Vec<Value>, span: Spa
                 return Err(invalid_arg(
                     span,
                     format!("cannot take the square root of a negative number ({shown})"),
-                    format!("لا يمكن حساب الجذر التربيعي لعدد سالب ({shown})"),
                 ));
             }
             Value::Float(x.sqrt())
@@ -612,10 +589,9 @@ fn list_method(items: &Rc<Vec<Value>>, method: &str, args: &[Value], span: Span)
                 return Err(RuntimeError::new(
                     "R0003",
                     span,
-                    Text::new(
-                        format!("slice {start}..{end} is out of bounds for a list of length {len}"),
-                        format!("المقطع {start}..{end} خارج حدود قائمة طولها {len}"),
-                    ),
+                    Text::new(format!(
+                        "slice {start}..{end} is out of bounds for a list of length {len}"
+                    )),
                 ));
             }
             Value::list(items[start as usize..end as usize].to_vec())
@@ -662,7 +638,6 @@ fn list_method(items: &Rc<Vec<Value>>, method: &str, args: &[Value], span: Span)
                 return Err(invalid_arg(
                     span,
                     format!("`chunks` needs a size of 1 or more, got {n}"),
-                    format!("`chunks` تحتاج حجمًا 1 أو أكبر، والموجود {n}"),
                 ));
             }
             Value::list(
@@ -678,7 +653,6 @@ fn list_method(items: &Rc<Vec<Value>>, method: &str, args: &[Value], span: Span)
                 return Err(invalid_arg(
                     span,
                     format!("`windows` needs a size of 1 or more, got {n}"),
-                    format!("`windows` تحتاج حجمًا 1 أو أكبر، والموجود {n}"),
                 ));
             }
             Value::list(
@@ -746,7 +720,6 @@ fn str_method(s: &str, method: &str, args: &[Value], span: Span) -> R<Value> {
                 return Err(invalid_arg(
                     span,
                     format!("`{method}` needs a non-empty fill text"),
-                    format!("`{method}` تحتاج نص تعبئة غير فارغ"),
                 ));
             }
             let have = graphemes(s).count();
@@ -755,7 +728,6 @@ fn str_method(s: &str, method: &str, args: &[Value], span: Span) -> R<Value> {
                 return Err(invalid_arg(
                     span,
                     format!("cannot pad a string to {width} letters"),
-                    format!("لا يمكن إكمال نص إلى {width} حرفًا"),
                 ));
             }
             let mut pad = String::new();
@@ -791,7 +763,6 @@ fn str_method(s: &str, method: &str, args: &[Value], span: Span) -> R<Value> {
                 return Err(invalid_arg(
                     span,
                     format!("cannot repeat a string {n} times"),
-                    format!("لا يمكن تكرار النص {n} مرة"),
                 ));
             }
             Value::str(s.repeat(n as usize))
