@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
 PackageIdentifier: ElomarLang.ElomarLang
-PackageVersion: 1.36.0
+PackageVersion: 2.0.0
 InstallerType: zip
 NestedInstallerType: portable
 Commands:
@@ -9,16 +9,16 @@ FileExtensions:
 - elo
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/abobasel86/elomar-lang/releases/download/v1.36.0/elomar-1.36.0-x86_64-pc-windows-msvc.zip
-  InstallerSha256: 85580AA7B38580ED5F68EF0E3339FCDBEB034D8F1BE73D3EB8899A9C5766AE5A
+  InstallerUrl: https://github.com/abobasel86/elomar-lang/releases/download/v2.0.0/elomar-2.0.0-x86_64-pc-windows-msvc.zip
+  InstallerSha256: D0CD53552377A852409F4B922A51229E60D5393876AB09FFCDD00FFA5FD71C44
   NestedInstallerFiles:
-  - RelativeFilePath: elomar-1.36.0-x86_64-pc-windows-msvc\elomar.exe
+  - RelativeFilePath: elomar-2.0.0-x86_64-pc-windows-msvc\elomar.exe
     PortableCommandAlias: elomar
 - Architecture: arm64
-  InstallerUrl: https://github.com/abobasel86/elomar-lang/releases/download/v1.36.0/elomar-1.36.0-aarch64-pc-windows-msvc.zip
-  InstallerSha256: EE20629E7BAEF88041898A269E491709D01ABB63953F31BA6979F07F92D3CECE
+  InstallerUrl: https://github.com/abobasel86/elomar-lang/releases/download/v2.0.0/elomar-2.0.0-aarch64-pc-windows-msvc.zip
+  InstallerSha256: 7619C4A5F9DAE00D6328CED91CF91186258CD0B094DB798023B5A984236D038C
   NestedInstallerFiles:
-  - RelativeFilePath: elomar-1.36.0-aarch64-pc-windows-msvc\elomar.exe
+  - RelativeFilePath: elomar-2.0.0-aarch64-pc-windows-msvc\elomar.exe
     PortableCommandAlias: elomar
 ManifestType: installer
 ManifestVersion: 1.9.0

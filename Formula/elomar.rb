@@ -2,30 +2,30 @@
 #   brew tap abobasel86/elomar https://github.com/abobasel86/elomar-lang
 #   brew install elomar
 class Elomar < Formula
-  desc "Typed programming language with AI built in"
+  desc "Typed programming language with AI built in, in English and Arabic"
   homepage "https://abobasel86.github.io/elomar-lang/"
-  version "1.36.0"
+  version "2.0.0"
   license any_of: ["MIT", "Apache-2.0"]
 
   on_macos do
     on_arm do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.36.0/elomar-1.36.0-aarch64-apple-darwin.tar.gz"
-      sha256 "144e8e2ee1b45b99095dfa6a4b1a72ce72c53d7985a600690713062a5ed6cbef"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.0.0/elomar-2.0.0-aarch64-apple-darwin.tar.gz"
+      sha256 "fee81ec0c4f2a79a8422ea9afddbb26161e94276d85fd792cdf315246c9a5293"
     end
     on_intel do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.36.0/elomar-1.36.0-x86_64-apple-darwin.tar.gz"
-      sha256 "f8cbcb8d7d81515e7c0bf18133fb71882f51d78f009481bd285d863000b0e854"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.0.0/elomar-2.0.0-x86_64-apple-darwin.tar.gz"
+      sha256 "538b146d9f8b24c2bca5ba83608db586451a940b8ebeb6b36cf81b1554d2fc04"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.36.0/elomar-1.36.0-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "ed2090242c591ca8d4128c5415df9888326342c1abe9b0c47633c8fd5efabaf3"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.0.0/elomar-2.0.0-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "aa955ed82e12adf99eb764756f8eca5f5eb9d50508f04d0da6f437faa77014b9"
     end
     on_intel do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v1.36.0/elomar-1.36.0-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "6bab76610a0412de07e07adaa8c7ab0246bbd7f446ae5a83a137bea35a118f1a"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.0.0/elomar-2.0.0-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "80a5a277250ed50f601864462be447e91bb92373c4685db38e5c1115f2210a05"
     end
   end
 
