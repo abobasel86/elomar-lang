@@ -4,28 +4,28 @@
 class Elomar < Formula
   desc "Typed programming language with AI built in, in English and Arabic"
   homepage "https://abobasel86.github.io/elomar-lang/"
-  version "2.0.0"
+  version "2.1.0"
   license any_of: ["MIT", "Apache-2.0"]
 
   on_macos do
     on_arm do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.0.0/elomar-2.0.0-aarch64-apple-darwin.tar.gz"
-      sha256 "fee81ec0c4f2a79a8422ea9afddbb26161e94276d85fd792cdf315246c9a5293"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.1.0/elomar-2.1.0-aarch64-apple-darwin.tar.gz"
+      sha256 "0447115f17cfc9381485a5c0e2a00158b5da73224f9783d60514dd8edc8327ec"
     end
     on_intel do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.0.0/elomar-2.0.0-x86_64-apple-darwin.tar.gz"
-      sha256 "538b146d9f8b24c2bca5ba83608db586451a940b8ebeb6b36cf81b1554d2fc04"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.1.0/elomar-2.1.0-x86_64-apple-darwin.tar.gz"
+      sha256 "028ab56b6a33cd1eb69061dbc1f2bfa9a52c48ff0be07654f6fe6a57e5227a3a"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.0.0/elomar-2.0.0-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "aa955ed82e12adf99eb764756f8eca5f5eb9d50508f04d0da6f437faa77014b9"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.1.0/elomar-2.1.0-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "b8ddfe4738182c19dc0995b0dd408b4c1efc324ea1493564631884e9906dfa93"
     end
     on_intel do
-      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.0.0/elomar-2.0.0-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "80a5a277250ed50f601864462be447e91bb92373c4685db38e5c1115f2210a05"
+      url "https://github.com/abobasel86/elomar-lang/releases/download/v2.1.0/elomar-2.1.0-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "73e155023b773c466e5782a3a217f1e4590cfbe38ba8c3a98ff54dcbf0a925f1"
     end
   end
 
