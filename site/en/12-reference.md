@@ -21,6 +21,10 @@ These words are reserved and cannot be names:
 `true` `false` `type` `enum` `match` `use` `pub` `async` `await` `trait`
 `impl` `self` `as` `div`
 
+`requires` and `ensures` are keywords only between a function's signature
+and its body ([contracts](03-control.html#contracts)); elsewhere they are
+ordinary names.
+
 A program starts in `main`.
 
 ## Built-in functions
@@ -167,6 +171,7 @@ permission in `elomar.toml` ([lesson 7](07-data.html)).
 | Command | What it does |
 |---|---|
 | `elomar run file.elo` | Check and run a program |
+| `elomar run --contracts=requires` · `--contracts=off` | Check only `requires`, or no contracts |
 | `elomar check file.elo` | Only check |
 | `elomar repl` | Type code and see the result at once |
 | `elomar fmt` | Format in the standard style |

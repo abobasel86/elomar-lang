@@ -72,8 +72,9 @@ variant     = IDENT , [ "(" , type , { "," , type } , ")" ] ;
 const_decl  = "let" , IDENT , [ ":" , type ] , "=" , expr ;
 fn_decl     = [ "pub" ] , [ "async" ] , "fn" , IDENT , [ "<" , IDENT , { "," , IDENT } , ">" ] ,
               "(" , [ param , { "," , param } , [ "," ] ] , ")" ,
-              [ "->" , type ] , [ effects ] , block ;
+              [ "->" , type ] , [ effects ] , { contract } , block ;
 param       = IDENT , ":" , type , [ "=" , expr ] ;   (* default value since 1.36 *)
+contract    = ( "requires" | "ensures" ) , expr , [ "," , STRING ] ;   (* since 2.1; see 4.17 *)
 effects     = "!" , "{" , [ IDENT , { "," , IDENT } ] , "}" ;
 
 type        = path , [ "<" , type , { "," , type } , ">" ]   (* `students.Student` *)
@@ -1204,6 +1205,52 @@ report([1, 2])
   found once the type is known in the same function; if it never is (`let f = show` unused), the error is `E2020`: give the type,
   `let f: fn(Int) -> String = show`.
 
+## 4.17 Contracts: `requires` and `ensures` (since 2.1)
+
+A function states which values it accepts and what it promises to return. The clauses come between the signature and the
+body, usually one per line, and are checked while the program runs:
+
+```elomar
+fn divide(a: Int, b: Int) -> Int
+    requires b != 0, "cannot divide by zero"
+    ensures result * b + a % b == a
+{
+    return a div b
+}
+```
+
+- **`requires cond`** is checked when a call starts, after the arguments are bound and default values filled, before the
+  body runs. It is the caller's promise: when it is false, the error `R0014` points at the call.
+- **`ensures cond`** is checked each time the function returns: at `return`, at the end of the body and on an early return
+  from `?`. It is the function's promise: when it is false, `R0014` points at the clause, with a note at the call. Inside
+  `ensures`, `result` is the returned value (`()` for a function with no return type). Parameters cannot be changed, so in
+  `ensures` they still have the values the function was called with.
+- A function may have any number of clauses, checked in the order written; the first false one stops the program. Clauses
+  may also stay on the signature's line: `fn f(x: Int) -> Int requires x > 0 {`. The optional message is a string, which
+  may use `{...}` with the parameters (`requires n >= 0, "n is {n}"`).
+- `requires` and `ensures` are keywords only in this place, between a signature and its body: a variable named `requires`
+  elsewhere is an ordinary name.
+- Clauses are allowed on functions and on methods in an `impl`. A trait method's signature cannot have them yet (`E0101`).
+- The `R0014` message shows the clause as written, the value of every parameter it names and of `result` (as `print`
+  shows them, cut to 200 characters), and the clause's message. In `elomar test`, a broken contract fails the test.
+- `async fn`: `requires` is checked when the body starts running (when the future is first awaited), `ensures` when it
+  finishes.
+- **AI tools:** when a model calls a tool function (§4.6.3) with arguments that break its `requires`, the tool does not
+  run; the model receives the clause and its message as the tool's error, so it can correct itself, and the program goes on.
+  The tool's `requires` clauses are also in the description the model sees.
+- **Switching contracts off:** `elomar run --contracts=requires` checks only `requires` (callers are checked, functions'
+  promises trusted); `elomar run --contracts=off` checks nothing. The default is `on`. `elomar test` always checks every
+  contract.
+
+| Rule | Code |
+|---|---|
+| A condition is a `Bool` | `E2003` |
+| `result` exists only inside `ensures` | `E1001` |
+| A parameter named `result` in a function that has `ensures` | `E1002` |
+| A condition has no effects; it may call functions whose effects are empty | `E3005` |
+| No `await` in a condition | `E2013` |
+| The message is a string literal | `E0101` |
+
 ## 5. Effects
 
 Known effects: `io` `fs` `net` `ai` `db` `py` `mcp` `process`. Their sources: `io` (`print`, `input`
@@ -1217,6 +1264,7 @@ and `std.os`), `ai` (`ai.infer`, `ai.run` and `agent.run`), `net` (`std.http`, `
 | Any function that declares `!{...}` must include all its actual effects in the declaration | `E3001` |
 | Unknown effect name | `E3003` |
 | The value of a file constant must have no effects | `E3004` |
+| A contract's condition must have no effects (§4.17) | `E3005` |
 | `main` needs no declaration | — |
 
 ---
@@ -1323,7 +1371,7 @@ and `std.os`), `ai` (`ai.infer`, `ai.run` and `agent.run`), `net` (`std.http`, `
 | `E2010` | Error in named arguments; a default value that is not a constant |
 | `E2011` | Invalid `main` signature |
 | `E2012` | Value cannot be iterated |
-| `E2013` | `await` outside an `async fn` |
+| `E2013` | `await` outside an `async fn`, or in a contract |
 | `E2014` | `await` on a value that is not a `Future` |
 | `E2015` | Type with no JSON representation in `ai.infer` (as output or input) |
 | `E2016` | `?` in a function that does not return the matching `Result`/`Option` |
@@ -1347,6 +1395,7 @@ and `std.os`), `ai` (`ai.infer`, `ai.run` and `agent.run`), `net` (`std.http`, `
 | `E3002` | Public function without an effect declaration |
 | `E3003` | Unknown effect |
 | `E3004` | File constant with effects |
+| `E3005` | Contract condition with effects |
 
 ### Warnings (`Wxxxx`)
 
@@ -1373,6 +1422,7 @@ and `std.os`), `ai` (`ai.infer`, `ai.run` and `agent.run`), `net` (`std.http`, `
 | `R0011` | Key does not exist in the `Map` on `m[k]` |
 | `R0012` | Awaiting an operation that `timeout` stopped |
 | `R0013` | The whole program exceeded its time limit (8 seconds in the browser playground) |
+| `R0014` | A contract was broken: a `requires` at a call, or an `ensures` when the function returned (§4.17) |
 
 ---
 

@@ -7,6 +7,16 @@ other: ar/news.html
 
 # What's new
 
+## Contracts: requires and ensures
+
+- A function can state which values it accepts and what it promises to
+  return: `requires b != 0, "cannot divide by zero"` and
+  `ensures result >= 0` go between the signature and the body, and are
+  checked while the program runs. A broken `requires` points at the call,
+  a broken `ensures` at the function, and a model that calls a tool with
+  values its `requires` does not allow is told the rule instead of
+  stopping the program. See [Contracts](03-control.html#contracts).
+
 ## 2.0: English only
 
 - Elomar-Lang 2.0 is written in English only: the Arabic keywords, the

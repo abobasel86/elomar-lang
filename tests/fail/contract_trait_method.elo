@@ -1,0 +1,7 @@
+// expect: E0101
+trait Shape {
+    fn area(self) -> Float
+        ensures result >= 0.0
+}
+
+fn main() {}

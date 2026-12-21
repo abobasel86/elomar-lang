@@ -181,7 +181,7 @@ impl Checker {
         }
     }
 
-    fn check_condition(&mut self, cond: &mut Expr) {
+    pub(crate) fn check_condition(&mut self, cond: &mut Expr) {
         let ty = self.check_expr(cond, Some(&Ty::Bool));
         if !self.subst.unify(&Ty::Bool, &ty) {
             let found = self.subst.show(&ty);
@@ -1160,7 +1160,12 @@ impl Checker {
                     .iter()
                     .map(|(n, t)| format!("{n}: {}{}", self.subst.show(t), default_suffix(sig, n)))
                     .collect();
-                d.hint = Some(Text::new(format!("signature: {name}({})", list.join(", "))));
+                let mut text = format!("signature: {name}({})", list.join(", "));
+                for c in &sig.contracts {
+                    text.push(' ');
+                    text.push_str(c);
+                }
+                d.hint = Some(Text::new(text));
             }
         }
         if sig.is_async {

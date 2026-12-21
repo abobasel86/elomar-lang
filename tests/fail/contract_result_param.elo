@@ -1,0 +1,10 @@
+// expect: E1002
+fn f(result: Int) -> Int
+    ensures result > 0
+{
+    return result
+}
+
+fn main() {
+    print(f(1))
+}

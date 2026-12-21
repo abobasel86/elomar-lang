@@ -1,0 +1,10 @@
+// expect: E0101
+fn f(n: Int) -> Int
+    requires n > 0, n
+{
+    return n
+}
+
+fn main() {
+    print(f(1))
+}

@@ -9,6 +9,8 @@
 //!   starting with `.`);
 //! - spacing follows one style: `a + b`, `f(x, y)`, `{ name: "Lina" }`,
 //!   `0..10`, `!{ai, net}`, `xs[0]`, `-x`;
+//! - a `requires` or `ensures` clause on its own line is indented one
+//!   level under the function's signature;
 //! - `;` at the end of a line is removed (it is optional there);
 //! - runs of blank lines become one, trailing spaces are removed, and the
 //!   file ends with exactly one newline.
@@ -123,11 +125,25 @@ fn starts_continuation(k: &TokenKind) -> bool {
     )
 }
 
+/// Whether a line is a `requires` or `ensures` clause of a function:
+/// such a line is indented one level under the signature.
+fn is_contract_line(code: &[&Token]) -> bool {
+    use TokenKind::*;
+    matches!(&code[0].kind, Ident(w) if w == "requires" || w == "ensures")
+        && code.get(1).is_some_and(|t| {
+            !matches!(
+                t.kind,
+                Eq | PlusEq | MinusEq | StarEq | SlashEq | LParen | Dot | LBracket | Question
+            )
+        })
+}
+
 /// Whether a `-` or `!` after `prev` is a prefix operator.
 fn starts_operand(prev: Option<&TokenKind>) -> bool {
     use TokenKind::*;
     match prev {
         None => true,
+        Some(Ident(w)) => w == "requires" || w == "ensures",
         Some(k) => {
             is_binary(k)
                 || is_opener(k)
@@ -176,7 +192,9 @@ impl<'a> Printer<'a> {
         // `f([` followed by items indents them once, not twice.
         // Per open bracket: whether it added an indent level, and the
         // indent of the line that opened it (where its closer lines up).
-        let mut open: Vec<(bool, i32)> = Vec::new();
+        // The third value is the extra indent of everything inside the
+        // bracket: one level when it opened on a `requires`/`ensures` line.
+        let mut open: Vec<(bool, i32, i32)> = Vec::new();
         let mut blank = false;
         let mut prev_last: Option<TokenKind> = None;
         let mut prev_opened = false;
@@ -189,18 +207,21 @@ impl<'a> Printer<'a> {
             }
             let leading_closers = code.iter().take_while(|t| is_closer(&t.kind)).count();
             let still_open = open.len().saturating_sub(leading_closers);
+            let inherited = open[..still_open].last().map_or(0, |o| o.2);
+            let contract = is_contract_line(&code);
             let mut indent = if leading_closers > 0 && still_open < open.len() {
                 open[still_open].1
             } else {
                 open[..still_open]
                     .iter()
-                    .filter(|(added, _)| *added)
+                    .filter(|(added, _, _)| *added)
                     .count() as i32
+                    + inherited
             };
             let continues = prev_last.as_ref().is_some_and(is_binary) && !prev_opened
                 || code[0].kind == TokenKind::Dot
                 || starts_continuation(&code[0].kind);
-            if continues && leading_closers == 0 {
+            if (continues || contract) && leading_closers == 0 {
                 indent += 1;
             }
             if blank {
@@ -216,7 +237,8 @@ impl<'a> Printer<'a> {
             let mut lowest = open.len();
             for t in &code {
                 if is_opener(&t.kind) {
-                    open.push((false, indent));
+                    let extra = open.last().map_or(0, |o| o.2) + i32::from(contract);
+                    open.push((false, indent, extra));
                 } else if is_closer(&t.kind) {
                     open.pop();
                     lowest = lowest.min(open.len());
@@ -662,6 +684,42 @@ print(xs)
         2
     ])
     print(xs)
+}
+"
+        );
+    }
+
+    #[test]
+    fn contract_clauses_are_indented() {
+        assert_eq!(
+            fmt("fn f(xs: List<Int>) -> Int
+requires !xs.is_empty(),\"empty\"
+ensures match result {
+Some(n) => n > 0
+None => true
+}
+{
+return xs[0]
+}
+fn g(n: Int) -> Int requires n>0 {
+let requires = n
+requires = 2
+return requires
+}
+"),
+            "fn f(xs: List<Int>) -> Int
+    requires !xs.is_empty(), \"empty\"
+    ensures match result {
+        Some(n) => n > 0
+        None => true
+    }
+{
+    return xs[0]
+}
+fn g(n: Int) -> Int requires n > 0 {
+    let requires = n
+    requires = 2
+    return requires
 }
 "
         );

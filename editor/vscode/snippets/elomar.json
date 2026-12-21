@@ -19,6 +19,11 @@
     "body": ["pub fn ${1:name}(${2:x}: ${3:Int}) -> ${4:Int} !{${5}} {", "\t$0", "}"],
     "description": "Public function with declared effects"
   },
+  "function with contracts": {
+    "prefix": "cfn",
+    "body": ["fn ${1:name}(${2:x}: ${3:Int}) -> ${4:Int}", "    requires ${5:x > 0}", "    ensures ${6:result >= 0}", "{", "\t$0", "}"],
+    "description": "Function with requires and ensures"
+  },
   "type": {
     "prefix": "type",
     "body": ["type ${1:Name} = {", "\t${2:field}: ${3:String}", "}"],

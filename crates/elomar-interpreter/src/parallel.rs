@@ -133,7 +133,7 @@ fn each_expr_in_stmt<'p, F: FnMut(&'p Expr) + ?Sized>(s: &'p Stmt, f: &mut F) {
     }
 }
 
-fn each_expr<'p, F: FnMut(&'p Expr) + ?Sized>(e: &'p Expr, f: &mut F) {
+pub(crate) fn each_expr<'p, F: FnMut(&'p Expr) + ?Sized>(e: &'p Expr, f: &mut F) {
     f(e);
     match &e.kind {
         ExprKind::Interp(parts) => {
@@ -944,7 +944,12 @@ impl<'p> Interpreter<'p, '_> {
             };
             for item in &self.program.items {
                 match item {
-                    Item::Fn(f) => each_expr_in_block(&f.body, &mut add),
+                    Item::Fn(f) => {
+                        each_expr_in_block(&f.body, &mut add);
+                        for c in &f.contracts {
+                            each_expr(&c.cond, &mut add);
+                        }
+                    }
                     Item::Const(c) => each_expr(&c.value, &mut add),
                     Item::Impl(i) => {
                         for m in &i.methods {

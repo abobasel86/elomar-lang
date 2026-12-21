@@ -33,6 +33,11 @@ struct Cli {
 enum Command {
     /// Check a program and run it
     Run {
+        /// Which contracts to check: `on` (all), `requires` (only what
+        /// callers pass), or `off`
+        #[arg(long, default_value = "on", value_name = "WHICH",
+              value_parser = ["on", "requires", "off"])]
+        contracts: String,
         /// Path to a `.elo` source file
         file: PathBuf,
         /// Arguments for the program, read with `os.args()`
@@ -244,7 +249,16 @@ fn main() -> ExitCode {
 
     let mut program_args = Vec::new();
     let (path, execute) = match &cli.command {
-        Command::Run { file, args } => {
+        Command::Run {
+            file,
+            args,
+            contracts,
+        } => {
+            elomar_interpreter::set_contracts(match contracts.as_str() {
+                "requires" => elomar_interpreter::Contracts::Requires,
+                "off" => elomar_interpreter::Contracts::Off,
+                _ => elomar_interpreter::Contracts::On,
+            });
             program_args = args.clone();
             (file.as_path(), true)
         }

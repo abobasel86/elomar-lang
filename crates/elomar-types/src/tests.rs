@@ -1082,6 +1082,50 @@ fn hover_shows_default_values() {
 }
 
 #[test]
+fn hover_shows_contracts() {
+    let src = "fn divide(a: Int, b: Int) -> Int\n    requires b != 0, \"no zero\"\n    ensures result * b <= a\n{\n  return a div b\n}\nfn main() {\n  print(divide(4, 2))\n}";
+    let (mut program, diags) = elomar_parser::parse(src);
+    assert!(diags.is_empty());
+    let (diags, info) = crate::analyze(&mut program, CheckOptions::default());
+    assert!(diags.is_empty(), "{diags:#?}");
+    let at = src.find("divide(4").unwrap() as u32;
+    let hover = info.hovers.iter().find(|h| h.span.start == at).unwrap();
+    assert_eq!(
+        hover.text,
+        "fn divide(a: Int, b: Int) -> Int\n    requires b != 0\n    ensures result * b <= a"
+    );
+}
+
+#[test]
+fn contracts_are_checked() {
+    ok(
+        "fn f(xs: List<Int>, n: Int) -> Int\n  requires n >= 0 && n < xs.length, \"n is {n}\"\n  ensures xs.contains(result)\n{\n  return xs[n]\n}\nfn main() {\n  print(f([1], 0))\n}",
+    );
+    assert_eq!(
+        codes("fn f(n: Int) -> Int requires n + 1 {\n  return n\n}\nfn main() {}"),
+        vec!["E2003"]
+    );
+    assert_eq!(
+        codes("fn f(n: Int) -> Int ensures result == \"x\" {\n  return n\n}\nfn main() {}"),
+        vec!["E2005"]
+    );
+    assert_eq!(
+        codes("fn f(n: Int) -> Int requires n > 0, \"{missing}\" {\n  return n\n}\nfn main() {}"),
+        vec!["E1001"]
+    );
+    // A condition may call a function without effects, not one with.
+    ok(
+        "fn small(n: Int) -> Bool {\n  return n < 10\n}\nfn f(n: Int) -> Int requires small(n) {\n  return n\n}\nfn main() {}",
+    );
+    assert_eq!(
+        codes("fn f(n: Int) -> Int requires input(\"x\") != \"\" {\n  return n\n}\nfn main() {}"),
+        vec!["E3005"]
+    );
+    // The condition's effects are not the function's.
+    ok("pub fn f(n: Int) -> Int requires n > 0 {\n  return n\n}\nfn main() {}");
+}
+
+#[test]
 fn analyze_records_hovers_and_definitions() {
     let src = "trait Describe {\n  fn describe(self) -> String\n}\ntype P = { x: Int }\nimpl Describe for P {\n  fn describe(self) -> String {\n    return to_string(self.x)\n  }\n}\nfn twice(n: Int) -> Int {\n  return n * 2\n}\nfn main() {\n  var count = twice(3)\n  let p: P = { x: count }\n  print(p.describe(), p.x)\n}";
     let (mut program, diags) = elomar_parser::parse(src);

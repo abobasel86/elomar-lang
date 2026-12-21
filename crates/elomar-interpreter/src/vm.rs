@@ -1760,7 +1760,16 @@ impl<'p> Interpreter<'p, '_> {
                 }
                 Op::Call { f, args, argc, dst } => {
                     let callee = self.vm.fns[f as usize];
-                    let v = match self.compiled_at(f) {
+                    // A function with contracts goes through `call_fn`,
+                    // which checks them around the compiled call.
+                    let compiled = if callee.contracts.is_empty()
+                        || crate::contracts() == crate::Contracts::Off
+                    {
+                        self.compiled_at(f)
+                    } else {
+                        None
+                    };
+                    let v = match compiled {
                         Some(callee_code) => {
                             let from = base + args as usize;
                             for i in 0..argc as usize {

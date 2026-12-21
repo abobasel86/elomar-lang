@@ -74,6 +74,9 @@ by the compiler when they are not declared.
 - No semicolons needed; `/` always returns a `Float`, `div` is integer division.
 - Structural records and value semantics (no surprising aliasing).
 - `match` with exhaustiveness checking.
+- Contracts: `requires b != 0` and `ensures result >= 0` on a function are
+  checked while the program runs; a model that calls a tool with values its
+  `requires` does not allow is told the rule.
 - Enums with payloads (`Shape.Circle(1.0)`), maps (`["a": 1]`), and the `?`
   operator for propagating `Err`/`None`.
 - Files and JSON: `std.fs` (the `fs` effect, default-deny `filesystem_read` /

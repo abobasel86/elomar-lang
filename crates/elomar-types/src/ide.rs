@@ -131,6 +131,10 @@ impl Checker {
             let list: Vec<&str> = effects.iter().map(String::as_str).collect();
             out.push_str(&format!(" !{{{}}}", list.join(", ")));
         }
+        for c in &sig.contracts {
+            out.push_str("\n    ");
+            out.push_str(c);
+        }
         out
     }
 

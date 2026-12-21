@@ -159,6 +159,52 @@ fn main() {
 }
 ```
 
+### Contracts: requires and ensures {#contracts}
+
+Since 2.1, a function can say which values it accepts and what it promises
+to return. The clauses go between the signature and the body:
+
+```elomar
+fn divide(a: Int, b: Int) -> Int
+    requires b != 0, "cannot divide by zero"
+    ensures result * b + a % b == a
+{
+    return a div b
+}
+
+fn main() {
+    print(divide(7, 2))  // 3
+    print(divide(1, 0))  // stops with error R0014
+}
+```
+
+- `requires` is checked when the call starts. If it is false, the caller
+  made the mistake, and the error points at the call:
+
+  ```text
+  error[R0014]: `divide` was called with values its contract does not allow
+  ```
+
+  with a note: `requires b != 0` is false (b = 0): cannot divide by zero.
+- `ensures` is checked each time the function returns, with the returned
+  value named `result`. If it is false, the function made the mistake, and
+  the error points at the clause.
+- The message after the comma is optional, and can use the parameters:
+  `requires n >= 0, "n is {n}"`.
+- A condition only looks at values: it cannot print, read files or call a
+  model (`E3005`). It can call your own functions that do none of that.
+- `requires` and `ensures` are special only in this place; elsewhere they
+  are ordinary names.
+
+Contracts are part of the function's signature: the editor shows them when
+you hover over a call. When a model calls a function as a tool
+([lesson 9](09-ai.html)) with values its `requires` does not allow, the
+function does not run, and the model is told the rule so it can try again.
+
+Contracts are on by default. `elomar run --contracts=requires` checks only
+`requires`, and `elomar run --contracts=off` checks none; `elomar test`
+always checks them all.
+
 ### Names in any language
 
 Your own names can use letters from any language:

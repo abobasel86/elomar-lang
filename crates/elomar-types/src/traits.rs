@@ -177,6 +177,7 @@ impl Checker {
                         params: m.params.clone(),
                         ret: m.ret.clone(),
                         effects: m.effects.clone(),
+                        contracts: Vec::new(),
                         body: m.body.clone().expect("default method"),
                         span: m.span,
                     });

@@ -716,6 +716,31 @@ fn ai_run_reports_bad_tool_calls_to_the_model_and_limits_steps() {
     );
 }
 
+#[test]
+fn ai_run_tells_the_model_a_broken_requires() {
+    // The tool does not run when the model breaks its `requires`; the
+    // model gets the rule back and tries again.
+    let src = "use std.ai
+fn divide(a: Int, b: Int) -> Int
+    requires b != 0, \"cannot divide by zero\"
+{
+  print(\"tool:\", a, b)
+  return a div b
+}
+async fn main() {
+  print(await ai.run<{ answer: String }>(model: \"support\", instructions: \"i\", input: \"q\", tools: [divide], max_steps: 4))
+}";
+    let rules = vec![
+        tool_rule("divide", serde_json::json!({ "a": 6, "b": 0 })),
+        tool_rule("divide", serde_json::json!({ "a": 6, "b": 3 })),
+        rule(None, Some("{\"answer\": \"{{last_tool_result}}\"}"), None),
+    ];
+    assert_eq!(
+        run_ai(src, rules, AiPolicy::default()),
+        "tool: 6 3\nOk({ answer: \"2\" })\n"
+    );
+}
+
 // ----- agent.run and std.mcp ------------------------------------------------------------
 
 const AGENT_RUN: &str = "use std.agent

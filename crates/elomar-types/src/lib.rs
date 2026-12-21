@@ -101,6 +101,8 @@ struct FnSig {
     is_pub: bool,
     is_async: bool,
     name_span: Span,
+    /// `requires ...` and `ensures ...`, as written, for signatures.
+    contracts: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -132,6 +134,10 @@ struct Checker {
     loop_depth: u32,
     /// Whether the function being checked is `async` (so `await` is allowed).
     in_async: bool,
+    /// Checking a `requires` or `ensures` condition.
+    in_contract: bool,
+    /// What each contract condition does: conditions must have no effects.
+    contract_usage: Vec<(Span, Usage)>,
     /// Imports and visibility per module (see `modules.rs`).
     scopes_mod: modules::ModuleScopes,
     /// Type parameters in scope while checking a generic function, alias or
@@ -219,6 +225,7 @@ impl Checker {
         let effects = infer_effects(&fn_usage);
         self.check_fn_effects(&fn_usage, &effects);
         self.check_const_effects(&const_usage, &effects);
+        self.check_contract_effects(&effects);
         if self.ide.is_some() {
             self.inferred_effects = effects;
         }
@@ -802,6 +809,11 @@ impl Checker {
                     is_pub: f.is_pub,
                     is_async: f.is_async,
                     name_span: f.name.span,
+                    contracts: f
+                        .contracts
+                        .iter()
+                        .map(|c| format!("{} {}", c.kind.keyword(), c.text))
+                        .collect(),
                 },
             );
         }
@@ -895,11 +907,18 @@ impl Checker {
         for (p, (_, ty)) in f.params.iter().zip(&sig.params) {
             self.declare(&p.name, ty.clone(), false, true);
         }
+        self.check_contracts(f, &sig);
         self.check_block(&mut f.body);
         self.pop_scope();
         let pending = std::mem::take(&mut self.pending_values);
         self.fill_pending_values(pending, &mut |visit| {
-            walk::exprs_in_block(&mut f.body, visit)
+            walk::exprs_in_block(&mut f.body, visit);
+            for c in &mut f.contracts {
+                walk::exprs(&mut c.cond, visit);
+                if let Some(m) = &mut c.message {
+                    walk::exprs(m, visit);
+                }
+            }
         });
         self.ret_ty = None;
         self.type_params.clear();
@@ -923,6 +942,83 @@ impl Checker {
                 .with_note(f.name.span, Text::new("function declared here"))
                 .with_hint(Text::new("make sure every path ends with `return`")),
             );
+        }
+    }
+
+    // ----- contracts ---------------------------------------------------------
+
+    /// Checks each `requires` and `ensures` condition: a `Bool` over the
+    /// parameters (and `result` in `ensures`), with no effects and no
+    /// `await`. The message is a string.
+    fn check_contracts(&mut self, f: &mut FnDecl, sig: &FnSig) {
+        if f.contracts.is_empty() {
+            return;
+        }
+        if f.contracts.iter().any(|c| c.kind == ContractKind::Ensures)
+            && let Some(p) = f.params.iter().find(|p| p.name.name == "result")
+        {
+            self.push(
+                Diagnostic::error(
+                    "E1002",
+                    p.name.span,
+                    Text::new("a function with `ensures` cannot have a parameter named `result`"),
+                )
+                .with_hint(Text::new(
+                    "`result` is the returned value inside `ensures`; rename the parameter",
+                )),
+            );
+        }
+        let saved_usage = std::mem::take(&mut self.usage);
+        let saved_async = std::mem::replace(&mut self.in_async, false);
+        self.in_contract = true;
+        for c in &mut f.contracts {
+            self.push_scope();
+            if c.kind == ContractKind::Ensures {
+                let result = Ident {
+                    name: "result".into(),
+                    span: c.span,
+                };
+                self.declare(&result, sig.ret.clone(), false, false);
+            }
+            self.check_condition(&mut c.cond);
+            if let Some(m) = &mut c.message {
+                self.check_expr_against(m, &Ty::Str);
+            }
+            self.pop_scope();
+            let usage = std::mem::take(&mut self.usage);
+            self.contract_usage.push((c.cond.span, usage));
+        }
+        self.in_contract = false;
+        self.in_async = saved_async;
+        self.usage = saved_usage;
+    }
+
+    /// `E3005`: a contract condition performs an effect.
+    fn check_contract_effects(&mut self, effects: &HashMap<String, BTreeSet<String>>) {
+        for (span, u) in std::mem::take(&mut self.contract_usage) {
+            let mut actual = BTreeSet::new();
+            for (e, _) in &u.direct {
+                actual.insert(e.clone());
+            }
+            for (callee, _) in &u.calls {
+                if let Some(es) = effects.get(callee) {
+                    actual.extend(es.iter().cloned());
+                }
+            }
+            if let Some(eff) = actual.iter().next() {
+                let site = effect_site(eff, &u, effects);
+                let site = if site == Span::default() { span } else { site };
+                self.push(
+                    Diagnostic::error(
+                        "E3005",
+                        site,
+                        Text::new(format!("a contract's condition performs effect `{eff}`")),
+                    )
+                    .with_hint(Text::new(
+                        "conditions in `requires` and `ensures` must have no effects; they only look at values",
+                    )),
+                );
+            }
         }
     }
 

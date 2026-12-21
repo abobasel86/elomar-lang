@@ -1,0 +1,74 @@
+// Contracts (requires and ensures) that hold: both engines agree, and
+// a function with contracts can call, recurse and return early.
+type Account = { owner: String, balance: Int }
+
+impl Account {
+    fn withdraw(self, amount: Int) -> Account
+        requires amount > 0, "amount is {amount}"
+        requires amount <= self.balance
+        ensures result.balance == self.balance - amount
+    {
+        return { ...self, balance: self.balance - amount }
+    }
+}
+
+fn divide(a: Int, b: Int) -> Int
+    requires b != 0, "cannot divide by zero"
+    ensures result * b + a % b == a
+{
+    return a div b
+}
+
+fn factorial(n: Int) -> Int requires n >= 0 ensures result >= 1 {
+    if n == 0 {
+        return 1
+    }
+    return n * factorial(n - 1)
+}
+
+fn first_even(xs: List<Int>) -> Option<Int>
+    ensures match result {
+        Some(n) => n % 2 == 0
+        None => xs.all(|x| x % 2 != 0)
+    }
+{
+    for x in xs {
+        if x % 2 == 0 {
+            return Some(x)
+        }
+    }
+    return None
+}
+
+fn parse_age(s: String) -> Option<Int>
+    ensures match result {
+        Some(n) => n >= 0
+        None => true
+    }
+{
+    let n = parse_int(s)?
+    return Some(n)
+}
+
+fn is_valid(n: Int) -> Bool {
+    return n >= 0 && n <= 100
+}
+
+fn grade(score: Int) -> String
+    requires is_valid(score)
+{
+    return if score >= 50 { "pass" } else { "fail" }
+}
+
+fn main() {
+    let a = { owner: "Zoë", balance: 10 }
+    print(a.withdraw(3).balance)
+    print(divide(7, 2), divide(-7, 2))
+    print(factorial(10))
+    print(first_even([1, 3, 4, 5]), first_even([1, 3]))
+    print(parse_age("12"), parse_age("x"))
+    print([10, 60, 90].map(grade))
+    let requires = 3
+    let ensures = requires + 1
+    print(requires, ensures)
+}

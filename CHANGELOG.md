@@ -4,6 +4,38 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- **Contracts**: `requires` and `ensures` clauses between a function's
+  signature and its body state which values it accepts and what it
+  promises to return, and are checked while the program runs.
+  ```elomar
+  fn divide(a: Int, b: Int) -> Int
+      requires b != 0, "cannot divide by zero"
+      ensures result * b + a % b == a
+  {
+      return a div b
+  }
+  ```
+  - A false `requires` is the caller's mistake: the new runtime error
+    `R0014` points at the call. A false `ensures` is the function's: it
+    points at the clause. The error shows the clause, the values it names
+    and its message.
+  - A condition must be a `Bool` with no effects (new code `E3005`); `await`
+    is not allowed in it (`E2013`), and `result` exists only in `ensures`.
+  - When a model calls a tool function with arguments its `requires` does
+    not allow, the tool does not run and the model is told the rule; the
+    tool's `requires` are also in the description the model sees.
+  - `elomar run --contracts=requires` checks only `requires`, and
+    `--contracts=off` checks none. `elomar test` always checks them.
+  - Hover and the signature hint in errors show the clauses, `elomar fmt`
+    indents them under the signature, and the VS Code extension colours
+    them and has a `cfn` snippet.
+  - `requires` and `ensures` are keywords only in that place, so programs
+    that use them as names keep working.
+
 ## [2.0.0] - 2026-12-21
 
 Elomar-Lang 2.0 is English only. Writing programs in Arabic made the

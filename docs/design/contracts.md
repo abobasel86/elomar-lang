@@ -1,6 +1,10 @@
 # Design: contracts (`requires` and `ensures`)
 
-Status: **proposal**, for Elomar-Lang 2.1. Nothing here is implemented yet.
+Status: **implemented** for Elomar-Lang 2.1 (see `docs/grammar.md` §4.17).
+Differences from this proposal: the VM runs a function with contracts
+through the same checked call as the tree walker instead of compiling the
+checks into its bytecode, and a broken `ensures` has a note at the call
+rather than at the `return`.
 
 ## Why
 

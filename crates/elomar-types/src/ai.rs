@@ -156,7 +156,13 @@ impl Checker {
     }
 
     pub(crate) fn check_await(&mut self, inner: &mut Expr, span: Span) -> Ty {
-        if !self.in_async {
+        if self.in_contract {
+            self.error(
+                "E2013",
+                span,
+                Text::new("`await` cannot be used in a contract"),
+            );
+        } else if !self.in_async {
             self.push(
                 Diagnostic::error(
                     "E2013",

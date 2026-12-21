@@ -91,6 +91,8 @@ pub struct RuntimeError {
     pub trace: Vec<(String, Span)>,
     /// Set by `os.exit(code)`: not an error, the program asked to stop.
     pub exit: Option<i32>,
+    /// More places and facts, such as the clause of a broken contract.
+    pub notes: Vec<(Span, Text)>,
 }
 
 impl RuntimeError {
@@ -101,6 +103,7 @@ impl RuntimeError {
             span,
             trace: Vec::new(),
             exit: None,
+            notes: Vec::new(),
         }
     }
 
@@ -119,12 +122,51 @@ impl RuntimeError {
     /// As a diagnostic, with call sites as secondary labels.
     pub fn to_diagnostic(&self) -> Diagnostic {
         let mut d = Diagnostic::error(self.code, self.span, self.message.clone());
+        for (span, text) in &self.notes {
+            d = d.with_note(*span, text.clone());
+        }
         for (name, span) in self.trace.iter().take(8) {
             d = d.with_note(*span, Text::new(format!("in a call to `{name}`")));
         }
         d
     }
 }
+
+/// Which contract clauses are checked (`elomar run --contracts=...`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Contracts {
+    /// Every `requires` and `ensures` (the default).
+    On,
+    /// Only `requires`: callers are checked, functions' promises trusted.
+    Requires,
+    /// None.
+    Off,
+}
+
+static CONTRACTS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Sets which contracts programs started from now on check, in this
+/// process.
+pub fn set_contracts(c: Contracts) {
+    let n = match c {
+        Contracts::On => 0,
+        Contracts::Requires => 1,
+        Contracts::Off => 2,
+    };
+    CONTRACTS.store(n, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Which contracts programs started now check.
+pub fn contracts() -> Contracts {
+    match CONTRACTS.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => Contracts::On,
+        1 => Contracts::Requires,
+        _ => Contracts::Off,
+    }
+}
+
+/// Values in contract messages are cut to this many characters.
+const CONTRACT_VALUE_CHARS: usize = 200;
 
 /// Maximum depth of nested function calls before `R0005`.
 #[cfg(not(target_family = "wasm"))]
@@ -2355,7 +2397,7 @@ impl<'p, 'h> Interpreter<'p, 'h> {
             .map(|t| ToolSpec {
                 name: t.name.clone(),
                 params: Schema::Record(t.params.clone()),
-                description: String::new(),
+                description: self.tool_rules(&t.fn_name),
                 raw_schema: None,
             })
             .collect();
@@ -2498,17 +2540,49 @@ impl<'p, 'h> Interpreter<'p, 'h> {
             );
         }
         let null = serde_json::Value::Null;
-        let args = tool
+        let args: Vec<Value> = tool
             .params
             .iter()
             .map(|(n, s)| ai::from_json(s, c.arguments.get(n).unwrap_or(&null)))
             .collect();
         let f = self.fns[tool.fn_name.as_str()];
+        // A broken `requires` is the model's mistake: the tool does not
+        // run, and the model is told the rule so it can try again.
+        if let Err(Flow::Error(e)) =
+            self.check_contracts(f, ContractKind::Requires, &args, None, span)
+            && e.code == "R0014"
+        {
+            let rule = e
+                .notes
+                .first()
+                .map(|(_, t)| t.en.clone())
+                .unwrap_or_default();
+            return Ok(serde_json::json!({ "error": format!("contract: {rule}") }).to_string());
+        }
         let result = self.call_fn(f, args, span)?;
         Ok(match tool.ret {
             None => "null".into(),
             Some(_) => ai::to_json(&result).to_string(),
         })
+    }
+
+    /// A tool's `requires` clauses, told to the model in its description.
+    fn tool_rules(&self, fn_name: &str) -> String {
+        let Some(f) = self.fns.get(fn_name) else {
+            return String::new();
+        };
+        f.contracts
+            .iter()
+            .filter(|c| c.kind == ContractKind::Requires)
+            .map(|c| match &c.message {
+                Some(Expr {
+                    kind: ExprKind::Str(m),
+                    ..
+                }) => format!("requires {}: {m}", c.text),
+                _ => format!("requires {}", c.text),
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
     }
 
     fn check_depth(&self, call_span: Span) -> Exec<()> {
@@ -2560,8 +2634,82 @@ impl<'p, 'h> Interpreter<'p, 'h> {
         }
     }
 
+    /// Checks `f`'s clauses of `kind` with the parameters `args` (and
+    /// `result` for `ensures`); the first false one is `R0014`.
+    pub(crate) fn check_contracts(
+        &mut self,
+        f: &'p FnDecl,
+        kind: ContractKind,
+        args: &[Value],
+        result: Option<&Value>,
+        call_span: Span,
+    ) -> Exec<()> {
+        match (contracts(), kind) {
+            (Contracts::Off, _) | (Contracts::Requires, ContractKind::Ensures) => return Ok(()),
+            _ => {}
+        }
+        for c in f.contracts.iter().filter(|c| c.kind == kind) {
+            let mut frame = self.take_frame();
+            frame.vars.extend(
+                f.params
+                    .iter()
+                    .map(|p| p.name.name.as_str())
+                    .zip(args.iter().cloned()),
+            );
+            if let Some(r) = result {
+                frame.vars.push(("result", r.clone()));
+            }
+            self.frames.push(frame);
+            let outcome = match self.eval_bool(&c.cond) {
+                Ok(true) => Ok(None),
+                Ok(false) => match &c.message {
+                    Some(m) => self.eval(m).map(|v| Some(Some(v.to_string()))),
+                    None => Ok(Some(None)),
+                },
+                Err(e) => Err(e),
+            };
+            if let Some(frame) = self.frames.pop() {
+                self.recycle(frame);
+            }
+            if let Some(message) = outcome? {
+                return Err(contract_broken(f, c, args, result, message, call_span).into());
+            }
+        }
+        Ok(())
+    }
+
     /// Runs `f` with its parameters already in `frame`.
-    fn enter_fn(&mut self, f: &'p FnDecl, mut frame: Frame<'p>, call_span: Span) -> Exec<Value> {
+    fn enter_fn(&mut self, f: &'p FnDecl, frame: Frame<'p>, call_span: Span) -> Exec<Value> {
+        if !f.contracts.is_empty() && contracts() != Contracts::Off {
+            return self.enter_fn_checked(f, frame, call_span);
+        }
+        self.enter_fn_unchecked(f, frame, call_span)
+    }
+
+    /// [`Self::enter_fn`] for a function with contracts.
+    #[inline(never)]
+    fn enter_fn_checked(
+        &mut self,
+        f: &'p FnDecl,
+        frame: Frame<'p>,
+        call_span: Span,
+    ) -> Exec<Value> {
+        let args: Vec<Value> = frame.vars.iter().map(|(_, v)| v.clone()).collect();
+        if let Err(e) = self.check_contracts(f, ContractKind::Requires, &args, None, call_span) {
+            self.recycle(frame);
+            return Err(e);
+        }
+        let result = self.enter_fn_unchecked(f, frame, call_span)?;
+        self.check_contracts(f, ContractKind::Ensures, &args, Some(&result), call_span)?;
+        Ok(result)
+    }
+
+    fn enter_fn_unchecked(
+        &mut self,
+        f: &'p FnDecl,
+        mut frame: Frame<'p>,
+        call_span: Span,
+    ) -> Exec<Value> {
         if self.vm.enabled
             && let Some(code) = self.compiled(f)
         {
@@ -2600,6 +2748,73 @@ impl<'p, 'h> Interpreter<'p, 'h> {
             Err(other) => Err(other),
         }
     }
+}
+
+/// `R0014`: the clause `c` of `f` is false. For `requires` the caller is
+/// at fault and the error points at the call; for `ensures` it is `f`, and
+/// the error points at the clause.
+fn contract_broken(
+    f: &FnDecl,
+    c: &Contract,
+    args: &[Value],
+    result: Option<&Value>,
+    message: Option<String>,
+    call_span: Span,
+) -> RuntimeError {
+    let name = &f.name.name;
+    let mut shown: Vec<String> = Vec::new();
+    parallel::each_expr(&c.cond, &mut |e: &Expr| {
+        let ExprKind::Name(n) = &e.kind else { return };
+        let value = match f.params.iter().position(|p| p.name.name == *n) {
+            Some(i) => args.get(i),
+            None if n == "result" => result,
+            None => None,
+        };
+        if let Some(v) = value {
+            let mut text = v.to_string();
+            if text.chars().count() > CONTRACT_VALUE_CHARS {
+                text = text.chars().take(CONTRACT_VALUE_CHARS).collect::<String>() + "...";
+            }
+            let entry = format!("{n} = {text}");
+            if !shown.contains(&entry) {
+                shown.push(entry);
+            }
+        }
+    });
+    let mut fact = format!("`{} {}` is false", c.kind.keyword(), c.text);
+    if !shown.is_empty() {
+        fact.push_str(&format!(" ({})", shown.join(", ")));
+    }
+    if let Some(m) = message {
+        fact.push_str(": ");
+        fact.push_str(&m);
+    }
+    let mut err = match c.kind {
+        ContractKind::Requires => {
+            let mut err = RuntimeError::new(
+                "R0014",
+                call_span,
+                Text::new(format!(
+                    "`{name}` was called with values its contract does not allow"
+                )),
+            );
+            err.notes.push((c.span, Text::new(fact)));
+            err
+        }
+        ContractKind::Ensures => {
+            let mut err = RuntimeError::new(
+                "R0014",
+                c.span,
+                Text::new(format!(
+                    "`{name}` returned a value its contract does not allow"
+                )),
+            );
+            err.notes.push((call_span, Text::new(fact)));
+            err
+        }
+    };
+    err.trace.clear();
+    err
 }
 
 /// List methods that take a function argument.

@@ -20,8 +20,16 @@ pub fn parse(src: &str) -> (Program, Vec<Diagnostic>) {
 /// share one span space (see `elomar_diagnostics::SourceMap`).
 pub fn parse_at(src: &str, base: usize) -> (Program, Vec<Diagnostic>) {
     let (tokens, mut diags) = elomar_lexer::lex_at(src, base);
-    let (program, parse_diags) = parse_tokens(tokens);
-    diags.extend(parse_diags);
+    let mut p = Parser {
+        tokens,
+        pos: 0,
+        diags: Vec::new(),
+        self_ty: None,
+        src: src.into(),
+        base,
+    };
+    let program = p.program();
+    diags.extend(p.diags);
     (program, diags)
 }
 
@@ -31,6 +39,8 @@ pub fn parse_tokens(tokens: Vec<Token>) -> (Program, Vec<Diagnostic>) {
         pos: 0,
         diags: Vec::new(),
         self_ty: None,
+        src: "".into(),
+        base: 0,
     };
     let program = p.program();
     (program, p.diags)
@@ -47,6 +57,10 @@ struct Parser {
     diags: Vec<Diagnostic>,
     /// The type of `self` while parsing an `impl` or `trait` body.
     self_ty: Option<TypeExpr>,
+    /// The source text and the offset of its first byte in the span space,
+    /// for the text of contract clauses.
+    src: std::rc::Rc<str>,
+    base: usize,
 }
 
 fn not_yet(span: Span, what_en: &str, phase: &str) -> Diagnostic {
@@ -340,6 +354,17 @@ impl Parser {
                     return Err(not_yet(tp.span, "generic trait methods", "a later version"));
                 }
                 self.require_self(&params, &mname)?;
+                if self.at_contract() {
+                    self.skip_newlines();
+                    return Err(Diagnostic::error(
+                        "E0101",
+                        self.span(),
+                        Text::new("a trait method cannot have `requires` or `ensures` yet"),
+                    )
+                    .with_hint(Text::new(
+                        "put the contract on the method in each `impl` instead",
+                    )));
+                }
                 let body = if self.at(&TokenKind::LBrace) {
                     Some(self.block()?)
                 } else {
@@ -620,6 +645,7 @@ impl Parser {
 
     fn fn_decl(&mut self, is_pub: bool, start: Span) -> PResult<FnDecl> {
         let (is_async, name, type_params, bounds, params, ret, effects) = self.fn_header()?;
+        let contracts = self.contracts()?;
         let body = self.block()?;
         Ok(FnDecl {
             is_pub,
@@ -630,9 +656,74 @@ impl Parser {
             params,
             ret,
             effects,
+            contracts,
             span: start.to(body.span),
             body,
         })
+    }
+
+    /// Whether the next token, after any line breaks, is `requires` or
+    /// `ensures`: they are keywords only between a signature and its body.
+    fn at_contract(&self) -> bool {
+        let mut n = 0;
+        while self.peek_n(n) == &TokenKind::Newline {
+            n += 1;
+        }
+        matches!(self.peek_n(n), TokenKind::Ident(w) if w == "requires" || w == "ensures")
+    }
+
+    /// `requires cond[, "message"]` and `ensures cond[, "message"]` clauses
+    /// after a signature; the body's `{` may follow on its own line.
+    fn contracts(&mut self) -> PResult<Vec<Contract>> {
+        let mut out = Vec::new();
+        while self.at_contract() {
+            self.skip_newlines();
+            let start = self.span();
+            let kind = match self.bump().kind {
+                TokenKind::Ident(w) if w == "requires" => ContractKind::Requires,
+                _ => ContractKind::Ensures,
+            };
+            let cond = self.expr()?;
+            let text = self.source_text(cond.span);
+            let message = if self.eat(&TokenKind::Comma) {
+                let m = self.expr()?;
+                if !matches!(m.kind, ExprKind::Str(_) | ExprKind::Interp(_)) {
+                    return Err(Diagnostic::error(
+                        "E0101",
+                        m.span,
+                        Text::new("a contract's message must be a string literal"),
+                    )
+                    .with_hint(Text::new(
+                        "write the message in quotes, e.g. `requires n > 0, \"n must be positive\"`",
+                    )));
+                }
+                Some(m)
+            } else {
+                None
+            };
+            out.push(Contract {
+                kind,
+                cond,
+                message,
+                text,
+                span: start.to(self.prev_span()),
+            });
+        }
+        if !out.is_empty() {
+            self.skip_newlines();
+        }
+        Ok(out)
+    }
+
+    /// The source text of `span`, or empty when the source is not known.
+    fn source_text(&self, span: Span) -> String {
+        let (start, end) = (span.start as usize, span.end as usize);
+        start
+            .checked_sub(self.base)
+            .zip(end.checked_sub(self.base))
+            .and_then(|(a, b)| self.src.get(a..b))
+            .unwrap_or_default()
+            .to_string()
     }
 
     fn effect_set(&mut self) -> PResult<EffectSet> {
@@ -1068,6 +1159,8 @@ impl Parser {
                         pos: 0,
                         diags: Vec::new(),
                         self_ty: self.self_ty.clone(),
+                        src: self.src.clone(),
+                        base: self.base,
                     };
                     sub.skip_newlines();
                     match sub.expr() {
@@ -2265,6 +2358,42 @@ fn f(x: lib.Level) {
 }",
         );
         assert_eq!(diags[0].code, "E0101");
+    }
+
+    #[test]
+    fn contracts() {
+        let program = parse_ok(
+            "fn f(a: Int, b: Int) -> Int !{io}
+    requires b != 0, \"no zero\"
+    ensures result >= 0
+{
+  return a div b
+}
+fn g(n: Int) -> Int requires n > 0 ensures result > n { return n + 1 }
+fn h(requires: Int) -> Int {
+  let ensures = requires
+  return ensures
+}",
+        );
+        let Item::Fn(f) = &program.items[0] else {
+            panic!("expected a function")
+        };
+        assert_eq!(f.contracts.len(), 2);
+        assert_eq!(f.contracts[0].kind, ContractKind::Requires);
+        assert_eq!(f.contracts[0].text, "b != 0");
+        assert!(
+            matches!(&f.contracts[0].message, Some(Expr { kind: ExprKind::Str(m), .. }) if m == "no zero")
+        );
+        assert_eq!(f.contracts[1].kind, ContractKind::Ensures);
+        assert_eq!(f.contracts[1].text, "result >= 0");
+        let Item::Fn(g) = &program.items[1] else {
+            panic!("expected a function")
+        };
+        assert_eq!(g.contracts.len(), 2);
+        let Item::Fn(h) = &program.items[2] else {
+            panic!("expected a function")
+        };
+        assert!(h.contracts.is_empty());
     }
 
     #[test]

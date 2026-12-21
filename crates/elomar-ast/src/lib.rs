@@ -141,8 +141,42 @@ pub struct FnDecl {
     pub params: Vec<Param>,
     pub ret: Option<TypeExpr>,
     pub effects: Option<EffectSet>,
+    /// `requires` and `ensures` clauses (since 2.1), in the order written.
+    pub contracts: Vec<Contract>,
     pub body: Block,
     pub span: Span,
+}
+
+/// Which promise a contract clause states.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContractKind {
+    /// `requires cond`: checked when a call starts; the caller's promise.
+    Requires,
+    /// `ensures cond`: checked when the function returns, with the value
+    /// as `result`; the function's promise.
+    Ensures,
+}
+
+/// `requires b != 0, "cannot divide by zero"`
+#[derive(Debug, Clone, PartialEq)]
+pub struct Contract {
+    pub kind: ContractKind,
+    pub cond: Expr,
+    /// The optional message: a string literal, maybe with `{...}`.
+    pub message: Option<Expr>,
+    /// The condition as written, for error messages.
+    pub text: String,
+    /// The whole clause, from `requires` or `ensures`.
+    pub span: Span,
+}
+
+impl ContractKind {
+    pub fn keyword(self) -> &'static str {
+        match self {
+            ContractKind::Requires => "requires",
+            ContractKind::Ensures => "ensures",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

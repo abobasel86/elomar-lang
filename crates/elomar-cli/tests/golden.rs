@@ -791,6 +791,67 @@ fn test_command_reports_failures() {
 }
 
 #[test]
+fn contracts_end_to_end() {
+    let main = module_project(
+        "contracts",
+        &[
+            ("elomar.toml", ""),
+            (
+                "src/lib.elo",
+                "pub fn divide(a: Int, b: Int) -> Int\n    requires b != 0, \"cannot divide by zero\"\n{\n    return a div b\n}\n\npub fn half(n: Int) -> Int\n    ensures result * 2 <= n\n{\n    if n < 0 {\n        return 0\n    }\n    return n div 2\n}\n",
+            ),
+            (
+                "src/main.elo",
+                "use app.lib\n\nfn main() {\n    print(lib.half(-4))\n    print(lib.divide(1, 0))\n}\n",
+            ),
+            (
+                "tests/lib_test.elo",
+                "use app.lib\n\nfn test_divide() {\n    assert_eq(lib.divide(6, 0), 0)\n}\n",
+            ),
+        ],
+    );
+    // `ensures` is the function's fault: the error is at the clause.
+    let out = elomar(&["run", main.to_str().unwrap()]);
+    let stderr = lines(&String::from_utf8_lossy(&out.stderr));
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("error[R0014]: `lib.half` returned a value its contract does not allow"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("`ensures result * 2 <= n` is false (result = 0, n = -4)"),
+        "{stderr}"
+    );
+    // `--contracts=requires` trusts `ensures`; `requires` is the caller's
+    // fault: the error is at the call.
+    let out = elomar(&["run", "--contracts=requires", main.to_str().unwrap()]);
+    let stderr = lines(&String::from_utf8_lossy(&out.stderr));
+    assert_eq!(lines(&String::from_utf8_lossy(&out.stdout)), "0\n");
+    assert!(
+        stderr.contains(
+            "error[R0014]: `lib.divide` was called with values its contract does not allow"
+        ),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("`requires b != 0` is false (b = 0): cannot divide by zero"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("main.elo:5:11"), "{stderr}");
+    // `--contracts=off` checks nothing: the division itself fails.
+    let out = elomar(&["run", "--contracts=off", main.to_str().unwrap()]);
+    let stderr = lines(&String::from_utf8_lossy(&out.stderr));
+    assert!(stderr.contains("error[R0001]"), "{stderr}");
+    // In `elomar test`, a broken contract fails the test.
+    let project = main.parent().unwrap().parent().unwrap();
+    let out = elomar_in(project, &["test"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(1), "{stdout}");
+    assert!(stdout.contains("test test_divide ... FAILED"), "{stdout}");
+    assert!(stdout.contains("R0014"), "{stdout}");
+}
+
+#[test]
 fn example_project_tests_pass() {
     let out = elomar(&["test", root().join("examples/school").to_str().unwrap()]);
     let stdout = String::from_utf8_lossy(&out.stdout);

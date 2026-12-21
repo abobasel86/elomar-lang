@@ -1,0 +1,14 @@
+// expect: E2013
+async fn ready() -> Bool {
+    return true
+}
+
+async fn f(n: Int) -> Int
+    requires await ready()
+{
+    return n
+}
+
+async fn main() {
+    print(await f(1))
+}

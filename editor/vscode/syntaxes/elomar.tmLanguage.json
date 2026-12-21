@@ -158,6 +158,10 @@
         {
           "name": "keyword.other.reserved.elomar",
           "match": "\\bas\\b"
+        },
+        {
+          "name": "keyword.other.contract.elomar",
+          "match": "\\b(?:requires|ensures)\\b(?=[ \\t]+[^=\\s(.\\[])"
         }
       ]
     },
