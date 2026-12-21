@@ -5,6 +5,11 @@ The extension's version follows Elomar-Lang's; a patch version (such as
 [changelog](https://github.com/abobasel86/elomar-lang/blob/main/CHANGELOG.md)
 for what each version adds.
 
+## 2.1.0
+
+Works with Elomar-Lang 2.1.0. Colours `requires` and `ensures`, and adds
+the `cfn` snippet for a function with contracts.
+
 ## 2.0.0
 
 Works with Elomar-Lang 2.0.0. The `elomar.language` setting and the Arabic

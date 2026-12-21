@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Contracts: requires and ensures
+## 2.1: Contracts: requires and ensures
 
 - A function can state which values it accepts and what it promises to
   return: `requires b != 0, "cannot divide by zero"` and
@@ -442,7 +442,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **2.0** | English only: Arabic keywords and built-in names are removed |
+| **2.1** | Contracts: `requires` and `ensures` |
+| 2.0 | English only: Arabic keywords and built-in names are removed |
 | 1.36 | Copying a record with other values; default values for parameters |
 | 1.35 | `if ... else ...` gives a value |
 | 1.34 | Posting limits in `--web` sites: 5 posts and 20 comments an hour |
