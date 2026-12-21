@@ -4,7 +4,7 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
-## [Unreleased]
+## [2.0.0] - 2026-12-21
 
 Elomar-Lang 2.0 is English only. Writing programs in Arabic made the
 language larger and harder to learn for everyone else, so it is removed.

@@ -7,6 +7,17 @@ other: ar/news.html
 
 # What's new
 
+## 2.0: English only
+
+- Elomar-Lang 2.0 is written in English only: the Arabic keywords, the
+  Arabic names of built-in functions and methods, `--lang ar` and
+  `elomar fmt --keywords` are removed. Names and strings may still use
+  letters from any language, and everything else written for 1.x works
+  unchanged.
+- Moving a program that uses Arabic keywords: run
+  `elomar fmt --keywords en` with `elomar` 1.36 on it before upgrading.
+  See the [stability promise](https://github.com/abobasel86/elomar-lang/blob/main/docs/stability.md).
+
 ## 1.36: Copying a record with other values
 
 - `{ ...lina, grade: 96 }` is a copy of the record `lina` with another
@@ -421,7 +432,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **1.36** | Copying a record with other values; default values for parameters |
+| **2.0** | English only: Arabic keywords and built-in names are removed |
+| 1.36 | Copying a record with other values; default values for parameters |
 | 1.35 | `if ... else ...` gives a value |
 | 1.34 | Posting limits in `--web` sites: 5 posts and 20 comments an hour |
 | 1.33 | Comments on posts in `--web` sites |
