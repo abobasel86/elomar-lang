@@ -74,7 +74,9 @@ fn test_low_grades() {
 ```
 
 `elomar test` runs them all and shows only the failures. Use
-`elomar test --filter high` to run some of them.
+`elomar test --filter high` to run some of them. `elomar test --fuzz` also
+calls every function that has a contract with many made-up arguments (see
+[Testing contracts](03-control.html#fuzz)).
 
 ## Formatting
 

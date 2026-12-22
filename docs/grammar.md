@@ -66,7 +66,8 @@ bound_list  = "<" , IDENT , [ ":" , path , { "+" , path } ] , { "," , ... } , ">
 path        = IDENT , { "." , IDENT } ;
 
 use_decl    = "use" , IDENT , { "." , IDENT } ;
-type_decl   = "type" , IDENT , [ "<" , IDENT , { "," , IDENT } , ">" ] , "=" , type ;
+type_decl   = "type" , IDENT , [ "<" , IDENT , { "," , IDENT } , ">" ] , "=" , type , { invariant } ;
+invariant   = "where" , expr , [ "," , STRING ] ;   (* since 2.2; see 4.18 *)
 enum_decl   = "enum" , IDENT , [ "<" , IDENT , { "," , IDENT } , ">" ] , "{" , [ variant , { ( "," | NEWLINE ) , variant } ] , "}" ;
 variant     = IDENT , [ "(" , type , { "," , type } , ")" ] ;
 const_decl  = "let" , IDENT , [ ":" , type ] , "=" , expr ;
@@ -1059,6 +1060,8 @@ fn test_greets_by_name() {
 - **Isolation:** each test runs in a new interpreter with a new AI budget, and its output is shown only if it fails.
 - **Access to the code:** test files use the project items marked `pub` through `use app.<module>`. The permissions and models of `elomar.toml` apply to them.
 - `elomar test [PATH] [--filter TEXT]`: the path is the project folder (default: the current folder) or a single test file. The exit code is 1 on any failure.
+- `elomar test --fuzz [--cases N] [--seed N]` (since 2.2): after the tests, every function that has a contract (§4.17, §4.18)
+  is called with made-up arguments; see §4.18.1.
 - `elomar new` does not write over an existing folder that is not empty.
 - `elomar new NAME --ai PROVIDER` (since 1.11), with `mock`, `ollama`, `openai` or `anthropic`: a project whose `src/tickets.elo` calls
   `ai.infer<Ticket>` and whose `main` also searches with `ai.search` (except for `anthropic`, which makes no embeddings), with
@@ -1251,6 +1254,81 @@ fn divide(a: Int, b: Int) -> Int
 | No `await` in a condition | `E2013` |
 | The message is a string literal | `E0101` |
 
+## 4.18 Types with rules: `where` (since 2.2)
+
+A `type` may be followed by `where` clauses: conditions that every value of the type, named `self`, must make true. They
+come after the type, on its line or on the next lines:
+
+```elomar
+type Percent = Float where self >= 0.0 && self <= 100.0, "a percent is between 0 and 100"
+type Email = String
+    where self.contains("@")
+    where self.length <= 100
+type Span = { low: Int, high: Int } where self.low <= self.high
+type NonEmpty<T> = List<T> where !self.is_empty()
+```
+
+- The type is still the type it names: a `Percent` is a `Float`, and the rules add no conversions. A value is checked
+  where it enters a place whose **written** type holds a type with rules:
+  - a `let` or `var` with a written type, a constant with one, and each later `x = ...` or `x op= ...` on such a variable
+    (`x += 1.0` is checked as `x = x + 1.0`);
+  - a function's parameters, when the call starts (like `requires`, before the function's own `requires`), and its
+    returned value (like `ensures`; not for an `async fn`);
+  - the answer of `ai.infer<T>` and `agent.run<T>`, and the value of `json.parse<T>` (below).
+- The check looks inside the value: the elements of a `List`, `Set` and `Map` (keys and values), `Some`, `Ok` and `Err`,
+  tuples, a record's fields, and the payloads of enum variants, including recursive and generic enums
+  (`Tree<Percent>`). A type with rules made of another one (`type Small = Percent where self < 10.0`) checks the inner
+  rules first.
+- Not checked: a value changed in place (`s.grade = 200.0`, `xs.push(-1.0)`) and the parameters of a lambda. The value is
+  checked again when it next enters a checked place.
+- A broken rule is `R0015`, at the value: "the value of `p` is not a valid `Percent`", "argument `xs` of `average` holds
+  a value that is not a valid `Percent`" (the bad part is inside), "the value `boost` returned is not a valid `Percent`"
+  (at the return type, with a note at the call). A note at the clause shows it as written, the value of `self` (cut to 200
+  characters) and the message.
+- Clauses are checked in order, like contracts, and follow the same rules: a `Bool`, no effects, no `await`, and the
+  message is a string literal. `self` is the only name the type adds; constants and pure functions may be used. `where` is
+  special only after a `type`.
+- **Models and JSON:** the rules of the types inside `T` are added to the instructions of `ai.infer<T>` and
+  `agent.run<T>` ("Rules for the answer: ..."). An answer that breaks one is `Err(AIError.InvalidStructuredOutput(...))`,
+  and JSON that breaks one makes `json.parse<T>` return `Err(JsonError.TypeMismatch(...))`; the text names the rule and
+  the value. When a model calls a tool (§4.6.3) with an argument that breaks a rule, the tool does not run and the model
+  gets the rule back, as for `requires`.
+- **Switching off:** `elomar run --contracts=off` turns off the checks of variables, parameters and results with the
+  contracts (`--contracts=requires` keeps those of variables and parameters). Values from models and JSON are always
+  checked: they come from outside the program.
+
+| Rule | Code |
+|---|---|
+| A clause is a `Bool` | `E2003` |
+| Only `self`, constants and functions are names in a clause | `E1001` |
+| A clause has no effects | `E3005` |
+| No `await` in a clause | `E2013` |
+| The message is a string literal | `E0101` |
+
+### 4.18.1 Testing contracts with made-up values: `elomar test --fuzz`
+
+`elomar test --fuzz` runs the tests, then calls each function that has a contract (its own `requires` or `ensures`, or a
+parameter or result whose type has rules) with made-up arguments:
+
+- **Which functions:** those of the project's entry file (`entry` in `elomar.toml`), of the test files and of the modules
+  they use, or of the file given as `PATH`; each once. Left out: `main`, `test_*`, functions of packages, and, with the
+  reason shown, functions that are `async`, generic, perform effects, or take values that cannot be made (functions,
+  futures, databases, ranges). `--filter TEXT` applies to them too.
+- **Values:** every type of data can be made: numbers, text, lists, sets, maps, options, results, tuples, records and enums.
+  Small values and edge cases (`0`, `1`, `-1`, `""`, `[]`, `None`) come often, and sizes grow over the run. A value of a
+  type with rules is made again (up to 30 times) until it satisfies them.
+- **Cases:** a call whose arguments break the function's `requires` (or a parameter's rules) is thrown away. The others
+  count as cases; `--cases N` (default 100) per function, with at most 20 times as many attempts. A function passes when
+  every case returns.
+- **Failures:** any error in a case is a failure: a broken `ensures` or rule of the result (`R0014`, `R0015`), a broken
+  `requires` of a function it calls, a crash (`R0001`, ...), or a call running longer than 2 seconds (`R0013`). The
+  failing arguments are made smaller (numbers toward 0, shorter text and lists) while the call still fails with the same
+  code; the smallest call and its error are shown.
+- **Seeds:** the values depend only on `--seed N` (default 1) and the function's name, so a run can be repeated exactly
+  on any machine.
+- Output lines: `fuzz NAME ... ok (N cases[, M rejected by `requires`])`, `fuzz NAME ... FAILED`, and
+  `fuzz NAME ... skipped: REASON`; the summary counts fuzzed functions with the tests.
+
 ## 5. Effects
 
 Known effects: `io` `fs` `net` `ai` `db` `py` `mcp` `process`. Their sources: `io` (`print`, `input`
@@ -1264,7 +1342,7 @@ and `std.os`), `ai` (`ai.infer`, `ai.run` and `agent.run`), `net` (`std.http`, `
 | Any function that declares `!{...}` must include all its actual effects in the declaration | `E3001` |
 | Unknown effect name | `E3003` |
 | The value of a file constant must have no effects | `E3004` |
-| A contract's condition must have no effects (§4.17) | `E3005` |
+| A contract's or `where` clause's condition must have no effects (§4.17, §4.18) | `E3005` |
 | `main` needs no declaration | — |
 
 ---
@@ -1371,7 +1449,7 @@ and `std.os`), `ai` (`ai.infer`, `ai.run` and `agent.run`), `net` (`std.http`, `
 | `E2010` | Error in named arguments; a default value that is not a constant |
 | `E2011` | Invalid `main` signature |
 | `E2012` | Value cannot be iterated |
-| `E2013` | `await` outside an `async fn`, or in a contract |
+| `E2013` | `await` outside an `async fn`, or in a contract or `where` clause |
 | `E2014` | `await` on a value that is not a `Future` |
 | `E2015` | Type with no JSON representation in `ai.infer` (as output or input) |
 | `E2016` | `?` in a function that does not return the matching `Result`/`Option` |
@@ -1395,7 +1473,7 @@ and `std.os`), `ai` (`ai.infer`, `ai.run` and `agent.run`), `net` (`std.http`, `
 | `E3002` | Public function without an effect declaration |
 | `E3003` | Unknown effect |
 | `E3004` | File constant with effects |
-| `E3005` | Contract condition with effects |
+| `E3005` | Contract or `where` condition with effects |
 
 ### Warnings (`Wxxxx`)
 
@@ -1423,6 +1501,7 @@ and `std.os`), `ai` (`ai.infer`, `ai.run` and `agent.run`), `net` (`std.http`, `
 | `R0012` | Awaiting an operation that `timeout` stopped |
 | `R0013` | The whole program exceeded its time limit (8 seconds in the browser playground) |
 | `R0014` | A contract was broken: a `requires` at a call, or an `ensures` when the function returned (§4.17) |
+| `R0015` | A value broke the `where` rules of its type (§4.18) |
 
 ---
 

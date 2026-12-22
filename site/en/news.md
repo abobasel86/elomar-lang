@@ -7,6 +7,17 @@ other: ar/news.html
 
 # What's new
 
+## Types with rules, and testing contracts with made-up values
+
+- A type can say which of its values are allowed:
+  `type Percent = Float where self >= 0.0 && self <= 100.0`. The rule is
+  checked wherever a value goes into a variable, parameter or result of
+  that type, even inside lists and records, and a model's answer that
+  breaks it is not accepted. See [Types with rules](05-types.html#where).
+- `elomar test --fuzz` calls every function that has a contract with
+  many made-up arguments and shows the smallest one that breaks it, such
+  as `average([])`. See [Testing contracts](03-control.html#fuzz).
+
 ## 2.1: Contracts: requires and ensures
 
 - A function can state which values it accepts and what it promises to

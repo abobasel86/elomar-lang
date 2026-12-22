@@ -203,6 +203,8 @@ impl Parser {
             packages: Vec::new(),
             items,
             modules: Vec::new(),
+            enum_shapes: Default::default(),
+            data_shapes: Default::default(),
         }
     }
 
@@ -354,7 +356,7 @@ impl Parser {
                     return Err(not_yet(tp.span, "generic trait methods", "a later version"));
                 }
                 self.require_self(&params, &mname)?;
-                if self.at_contract() {
+                if self.at_clause(&["requires", "ensures"]) {
                     self.skip_newlines();
                     return Err(Diagnostic::error(
                         "E0101",
@@ -531,11 +533,13 @@ impl Parser {
         let type_params = self.type_params()?;
         self.expect(TokenKind::Eq)?;
         let ty = self.type_expr()?;
+        let invariants = self.clauses(&["where"])?;
         Ok(TypeDecl {
             is_pub,
             name,
             type_params,
             ty,
+            invariants,
             span: start.to(self.prev_span()),
         })
     }
@@ -664,38 +668,63 @@ impl Parser {
 
     /// Whether the next token, after any line breaks, is `requires` or
     /// `ensures`: they are keywords only between a signature and its body.
-    fn at_contract(&self) -> bool {
+    /// Whether the next line or token starts one of the clauses `words`:
+    /// the word followed by something that can start a condition, so a
+    /// variable named `requires` or `where` is still a variable.
+    fn at_clause(&self, words: &[&str]) -> bool {
         let mut n = 0;
         while self.peek_n(n) == &TokenKind::Newline {
             n += 1;
         }
-        matches!(self.peek_n(n), TokenKind::Ident(w) if w == "requires" || w == "ensures")
+        matches!(self.peek_n(n), TokenKind::Ident(w) if words.contains(&w.as_str()))
+            && !matches!(
+                self.peek_n(n + 1),
+                TokenKind::Eq
+                    | TokenKind::Dot
+                    | TokenKind::Newline
+                    | TokenKind::Eof
+                    | TokenKind::RBrace
+                    | TokenKind::Comma
+            )
     }
 
     /// `requires cond[, "message"]` and `ensures cond[, "message"]` clauses
     /// after a signature; the body's `{` may follow on its own line.
     fn contracts(&mut self) -> PResult<Vec<Contract>> {
+        self.clauses(&["requires", "ensures"])
+    }
+
+    /// Clauses that start with one of `words`, each `word cond[, "message"]`.
+    fn clauses(&mut self, words: &[&str]) -> PResult<Vec<Contract>> {
         let mut out = Vec::new();
-        while self.at_contract() {
+        while self.at_clause(words) {
             self.skip_newlines();
             let start = self.span();
             let kind = match self.bump().kind {
                 TokenKind::Ident(w) if w == "requires" => ContractKind::Requires,
-                _ => ContractKind::Ensures,
+                TokenKind::Ident(w) if w == "ensures" => ContractKind::Ensures,
+                _ => ContractKind::Where,
             };
             let cond = self.expr()?;
             let text = self.source_text(cond.span);
             let message = if self.eat(&TokenKind::Comma) {
                 let m = self.expr()?;
                 if !matches!(m.kind, ExprKind::Str(_) | ExprKind::Interp(_)) {
+                    let example = match kind {
+                        ContractKind::Where => "where self > 0, \"must be positive\"",
+                        _ => "requires n > 0, \"n must be positive\"",
+                    };
                     return Err(Diagnostic::error(
                         "E0101",
                         m.span,
-                        Text::new("a contract's message must be a string literal"),
+                        Text::new(format!(
+                            "a `{}` clause's message must be a string literal",
+                            kind.keyword()
+                        )),
                     )
-                    .with_hint(Text::new(
-                        "write the message in quotes, e.g. `requires n > 0, \"n must be positive\"`",
-                    )));
+                    .with_hint(Text::new(format!(
+                        "write the message in quotes, e.g. `{example}`"
+                    ))));
                 }
                 Some(m)
             } else {
@@ -709,7 +738,7 @@ impl Parser {
                 span: start.to(self.prev_span()),
             });
         }
-        if !out.is_empty() {
+        if !out.is_empty() && kind_is_contract(words) {
             self.skip_newlines();
         }
         Ok(out)
@@ -1866,6 +1895,11 @@ fn is_place(expr: &Expr) -> bool {
     }
 }
 
+/// Function clauses may be followed by the body's `{` on its own line.
+fn kind_is_contract(words: &[&str]) -> bool {
+    words.contains(&"requires")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2004,6 +2038,7 @@ mod tests {
                 variant,
                 args,
             } => format!("({enum_name}.{variant} {})", args.len()),
+            ExprKind::Checked { value, .. } => format!("(checked {})", sexp(value)),
         }
     }
 
@@ -2358,6 +2393,33 @@ fn f(x: lib.Level) {
 }",
         );
         assert_eq!(diags[0].code, "E0101");
+    }
+
+    #[test]
+    fn where_clauses() {
+        let program = parse_ok(
+            "type Percent = Float where self >= 0.0, \"at least 0\"
+type Email = String
+    where self.contains(\"@\")
+    where self.length < 50
+fn main() {
+  let where = 1
+  print(where)
+}",
+        );
+        let Item::Type(t) = &program.items[0] else {
+            panic!("expected a type")
+        };
+        assert_eq!(t.invariants.len(), 1);
+        assert_eq!(t.invariants[0].kind, ContractKind::Where);
+        assert_eq!(t.invariants[0].text, "self >= 0.0");
+        assert!(t.invariants[0].message.is_some());
+        let Item::Type(t) = &program.items[1] else {
+            panic!("expected a type")
+        };
+        let texts: Vec<&str> = t.invariants.iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(texts, ["self.contains(\"@\")", "self.length < 50"]);
+        assert!(matches!(&program.items[2], Item::Fn(_)));
     }
 
     #[test]

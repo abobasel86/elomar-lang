@@ -294,6 +294,7 @@ impl Checker {
                     self.not_json_data(&resolved, &bad, t.span, DataRole::JsonParse);
                     Ty::Error
                 } else {
+                    self.note_data_shape(t);
                     *t = type_expr_of(&resolved, t.span);
                     resolved
                 }
@@ -408,6 +409,7 @@ impl Checker {
                     self.not_json_data(&resolved, &bad, t.span, DataRole::JsonParse);
                     Ty::Error
                 } else {
+                    self.note_data_shape(t);
                     *t = type_expr_of(&resolved, t.span);
                     resolved
                 }

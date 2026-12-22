@@ -224,6 +224,8 @@ pub fn load_from(
         packages: names,
         modules: modules.iter().map(|(m, _)| m.clone()).collect(),
         items: Vec::new(),
+        enum_shapes: Default::default(),
+        data_shapes: Default::default(),
     };
     for (_, items) in modules.into_iter().rev() {
         program.items.extend(items);

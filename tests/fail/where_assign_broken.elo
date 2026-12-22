@@ -1,0 +1,8 @@
+// expect: R0015
+type Percent = Float where self >= 0.0 && self <= 100.0
+
+fn main() {
+    var p: Percent = 90.0
+    p += 20.0
+    print(p)
+}

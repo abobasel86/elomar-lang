@@ -71,6 +71,17 @@ enum Command {
         /// Only run tests whose name contains this text
         #[arg(long, value_name = "TEXT")]
         filter: Option<String>,
+        /// Also call every function that has a contract with many made-up
+        /// arguments, and report any broken `ensures` or crash
+        #[arg(long)]
+        fuzz: bool,
+        /// With --fuzz: cases to run per function
+        #[arg(long, default_value_t = 100, value_name = "N", requires = "fuzz")]
+        cases: u32,
+        /// With --fuzz: the seed of the made-up values (the same seed makes
+        /// the same values)
+        #[arg(long, default_value_t = 1, value_name = "N", requires = "fuzz")]
+        seed: u64,
     },
     /// Format .elo files in place (folders are searched recursively)
     Fmt {
@@ -262,8 +273,18 @@ fn main() -> ExitCode {
             program_args = args.clone();
             (file.as_path(), true)
         }
-        Command::Test { path, filter } => {
-            return testing::run_tests(path, filter.as_deref(), &reporter);
+        Command::Test {
+            path,
+            filter,
+            fuzz,
+            cases,
+            seed,
+        } => {
+            let opts = fuzz.then_some(fuzz::Options {
+                cases: (*cases).max(1),
+                seed: *seed,
+            });
+            return testing::run_tests(path, filter.as_deref(), opts, &reporter);
         }
         Command::New { name, ai, web } => {
             return scaffold::new_project(name, ai.as_deref(), *web, &reporter);
@@ -416,6 +437,7 @@ mod dap;
 mod doctor;
 mod editor;
 mod fmt;
+mod fuzz;
 mod lsp;
 mod packages;
 mod repl;

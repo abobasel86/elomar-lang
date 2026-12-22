@@ -11,7 +11,7 @@ use elomar_policy::{Access, FsPolicy};
 use crate::Value;
 use crate::ai::{from_json, schema_of, to_json};
 
-fn error_value(enum_name: &str, kind: &str, message: String) -> Value {
+pub(crate) fn error_value(enum_name: &str, kind: &str, message: String) -> Value {
     Value::Result(Err(Rc::new(Value::enum_value(
         enum_name,
         kind,

@@ -7,11 +7,13 @@
 
 mod ai;
 mod builtins;
+mod caller;
 #[cfg_attr(not(feature = "native"), path = "stubs/db.rs")]
 mod db;
 mod debug;
 #[cfg_attr(not(feature = "native"), path = "stubs/http.rs")]
 mod http;
+mod invariants;
 mod mcp;
 mod parallel;
 mod process;
@@ -36,6 +38,7 @@ use elomar_ast::*;
 use elomar_diagnostics::{Diagnostic, Text};
 
 pub use ai::{InferCall, RunCall, RunTool};
+pub use caller::{CallOutcome, Caller, with_caller};
 pub use debug::{Debugger, Inspect, Resume, StackFrame};
 pub use parallel::{parallel, set_parallel};
 pub use session::Session;
@@ -517,6 +520,8 @@ fn walk_place<'v>(
 
 struct Interpreter<'p, 'h> {
     fns: FastMap<&'p str, &'p FnDecl>,
+    /// Types with `where` clauses, by full name.
+    checked_types: FastMap<&'p str, &'p TypeDecl>,
     globals: FastMap<String, Value>,
     /// One per call.
     frames: Vec<Frame<'p>>,
@@ -571,8 +576,17 @@ impl<'p, 'h> Interpreter<'p, 'h> {
             })
             .collect();
         let mcp = mcp::McpHub::new(ai.mcp().clone(), fs.base().to_path_buf());
+        let checked_types = program
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Type(t) if !t.invariants.is_empty() => Some((t.name.name.as_str(), t)),
+                _ => None,
+            })
+            .collect();
         Interpreter {
             fns,
+            checked_types,
             mcp,
             globals: FastMap::default(),
             frames: vec![Frame::new(None, Vec::new())],
@@ -1154,6 +1168,10 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 Value::Future(state) => self.force(&state, e.span)?,
                 _ => unreachable!("checker only awaits futures"),
             },
+            ExprKind::Checked { value, shape, what } => {
+                let v = self.eval(value)?;
+                self.checked(v, shape, what, e.span)?
+            }
             ExprKind::Field { target, name } => {
                 if let ExprKind::Name(module) = &target.kind
                     && module == "std.math"
@@ -1484,11 +1502,17 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                         instructions,
                         input,
                         timeout_ms,
+                        shape: None,
                     },
                     on_text,
                 }))))
             }
-            "std.ai" => Ok(infer_future(type_args, values, &self.unit_enums)),
+            "std.ai" => Ok(infer_future(
+                self.program,
+                type_args,
+                values,
+                &self.unit_enums,
+            )),
             "std.fs" => Ok(stdlib::fs_call(&self.fs, name, &values)),
             "std.db" => Ok(db::call(
                 &self.fs,
@@ -1511,12 +1535,16 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 Ok(value)
             }
             "std.http" => Ok(http::call(self.ai.permissions(), name, &values)),
-            "std.json" => Ok(stdlib::json_call(
-                name,
-                type_args,
-                &values,
-                &self.unit_enums,
-            )),
+            "std.json" => {
+                let v = stdlib::json_call(name, type_args, &values, &self.unit_enums);
+                match type_args.first() {
+                    Some(t) if name == "parse" => {
+                        let shape = data_shape(self.program, t);
+                        self.check_answer(v, shape.as_ref(), false)
+                    }
+                    _ => Ok(v),
+                }
+            }
             _ => unreachable!("not a module: {module}"),
         }
     }
@@ -2055,7 +2083,10 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 let f = self.fns[name.as_str()];
                 self.call_fn(f, args, span)?
             }
-            Thunk::Infer(call) => ai::run_infer(self.ai, &call),
+            Thunk::Infer(call) => {
+                let v = ai::run_infer(self.ai, &call);
+                self.check_answer(v, call.shape.as_ref(), true)?
+            }
             Thunk::Embed {
                 model,
                 text,
@@ -2068,7 +2099,10 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 timeout_ms,
             } => ai::run_search(self.ai, &model, &query, &texts, timeout_ms),
             Thunk::Stream(call) => self.run_stream(&call, span)?,
-            Thunk::Run(call) => self.run_agent(&call, span)?,
+            Thunk::Run(call) => {
+                let v = self.run_agent(&call, span)?;
+                self.check_answer(v, call.infer.shape.as_ref(), true)?
+            }
             Thunk::All(items) => self.await_all(&items, span)?,
             Thunk::Timeout(future, limit) => self.await_timeout(&future, limit, span)?,
         };
@@ -2247,6 +2281,7 @@ impl<'p, 'h> Interpreter<'p, 'h> {
             let answers = self.ai.infer_all(&requests);
             for ((i, call), answer) in batch.iter().zip(answers) {
                 let value = ai::infer_result(call, answer);
+                let value = self.check_answer(value, call.shape.as_ref(), true)?;
                 if let Value::Future(state) = &items[*i] {
                     *state.borrow_mut() = FutureState::Done(value.clone());
                 }
@@ -2293,7 +2328,8 @@ impl<'p, 'h> Interpreter<'p, 'h> {
             _ => String::new(),
         };
         let model = text();
-        let instructions = text();
+        let shape = data_shape(self.program, &type_args[0]);
+        let instructions = text() + &invariants::rules(self.program, shape.as_ref());
         let input = args.next().unwrap_or(Value::Unit);
         let tool_values = match args.next() {
             Some(Value::List(items)) => items,
@@ -2376,6 +2412,7 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 instructions,
                 input,
                 timeout_ms,
+                shape,
             },
             tools,
             max_steps,
@@ -2550,13 +2587,17 @@ impl<'p, 'h> Interpreter<'p, 'h> {
         // run, and the model is told the rule so it can try again.
         if let Err(Flow::Error(e)) =
             self.check_contracts(f, ContractKind::Requires, &args, None, span)
-            && e.code == "R0014"
+            && (e.code == "R0014" || e.code == "R0015")
         {
             let rule = e
                 .notes
                 .first()
                 .map(|(_, t)| t.en.clone())
                 .unwrap_or_default();
+            let rule = match e.code {
+                "R0015" => format!("{}: {rule}", e.message.en),
+                _ => rule,
+            };
             return Ok(serde_json::json!({ "error": format!("contract: {rule}") }).to_string());
         }
         let result = self.call_fn(f, args, span)?;
@@ -2574,12 +2615,30 @@ impl<'p, 'h> Interpreter<'p, 'h> {
         f.contracts
             .iter()
             .filter(|c| c.kind == ContractKind::Requires)
-            .map(|c| match &c.message {
-                Some(Expr {
-                    kind: ExprKind::Str(m),
-                    ..
-                }) => format!("requires {}: {m}", c.text),
-                _ => format!("requires {}", c.text),
+            .filter_map(|c| match (&c.cond.kind, &c.message) {
+                (
+                    ExprKind::Checked {
+                        value,
+                        shape: Shape::Where(ty, _),
+                        ..
+                    },
+                    _,
+                ) => {
+                    let ExprKind::Name(p) = &value.kind else {
+                        return None;
+                    };
+                    let clauses = self.type_clauses(ty);
+                    (!clauses.is_empty()).then(|| format!("{p} must satisfy {clauses}"))
+                }
+                (ExprKind::Checked { .. }, _) => None,
+                (
+                    _,
+                    Some(Expr {
+                        kind: ExprKind::Str(m),
+                        ..
+                    }),
+                ) => Some(format!("requires {}: {m}", c.text)),
+                _ => Some(format!("requires {}", c.text)),
             })
             .collect::<Vec<_>>()
             .join("; ")
@@ -2649,6 +2708,10 @@ impl<'p, 'h> Interpreter<'p, 'h> {
             _ => {}
         }
         for c in f.contracts.iter().filter(|c| c.kind == kind) {
+            if let ExprKind::Checked { value, shape, what } = &c.cond.kind {
+                self.check_guard(f, value, shape, what, c.span, args, result, call_span)?;
+                continue;
+            }
             let mut frame = self.take_frame();
             frame.vars.extend(
                 f.params
@@ -2801,7 +2864,7 @@ fn contract_broken(
             err.notes.push((c.span, Text::new(fact)));
             err
         }
-        ContractKind::Ensures => {
+        ContractKind::Ensures | ContractKind::Where => {
             let mut err = RuntimeError::new(
                 "R0014",
                 c.span,
@@ -2852,6 +2915,7 @@ const HIGHER_ORDER: &[&str] = &[
 /// The future for `ai.infer<T>(model, instructions, input[, timeout])`;
 /// the checker put the arguments in this order.
 fn infer_future(
+    program: &Program,
     type_args: &[TypeExpr],
     args: Vec<Value>,
     unit_enums: &HashMap<String, Vec<String>>,
@@ -2862,7 +2926,8 @@ fn infer_future(
         _ => String::new(),
     };
     let model = text();
-    let instructions = text();
+    let shape = data_shape(program, &type_args[0]);
+    let instructions = text() + &invariants::rules(program, shape.as_ref());
     let input = args.next().unwrap_or(Value::Unit);
     let timeout_ms = match args.next() {
         Some(Value::Duration(ms)) => Some(ms),
@@ -2874,7 +2939,16 @@ fn infer_future(
         instructions,
         input,
         timeout_ms,
+        shape,
     }))
+}
+
+/// The shape of `T` in `ai.infer<T>` and the like, when it has clauses.
+fn data_shape(program: &Program, t: &TypeExpr) -> Option<Shape> {
+    program
+        .data_shapes
+        .get(&(t.span.start, t.span.end))
+        .cloned()
 }
 
 /// The values for `let (a, b) = v` or `for (k, v) in ...`: a tuple's

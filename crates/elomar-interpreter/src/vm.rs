@@ -353,6 +353,13 @@ enum Op<'p> {
         dst: R,
         src: R,
     },
+    /// `dst = src`, once it satisfies the `where` clauses of `check`, an
+    /// [`ExprKind::Checked`].
+    Check {
+        dst: R,
+        src: R,
+        check: &'p Expr,
+    },
     Closure {
         dst: R,
         lambda: &'p Expr,
@@ -591,6 +598,7 @@ fn may_assign(e: &Expr) -> bool {
         ExprKind::Record(fields) => fields.iter().any(|f| may_assign(&f.value)),
         ExprKind::Unary { expr, .. }
         | ExprKind::Await(expr)
+        | ExprKind::Checked { value: expr, .. }
         | ExprKind::Try(expr)
         | ExprKind::Field { target: expr, .. } => may_assign(expr),
         ExprKind::Binary { lhs, rhs, .. } => may_assign(lhs) || may_assign(rhs),
@@ -1234,6 +1242,10 @@ impl<'p> Compiler<'p, '_> {
             ExprKind::Await(inner) => {
                 let src = self.operand(inner)?;
                 self.emit(Op::Await { dst, src }, span);
+            }
+            ExprKind::Checked { value, .. } => {
+                let src = self.operand(value)?;
+                self.emit(Op::Check { dst, src, check: e }, span);
             }
             ExprKind::Try(inner) => {
                 let src = self.operand(inner)?;
@@ -2110,6 +2122,13 @@ impl<'p> Interpreter<'p, '_> {
             } => {
                 let fields = self.take_args(base, start, n);
                 reg!(dst) = Value::enum_value(enum_name, variant, fields);
+            }
+            Op::Check { dst, src, check } => {
+                let ExprKind::Checked { shape, what, .. } = &check.kind else {
+                    unreachable!("`Check` holds a checked expression")
+                };
+                let v = reg!(src).clone();
+                reg!(dst) = self.checked(v, shape, what, span)?;
             }
             Op::Await { dst, src } => {
                 let v = match &reg!(src) {

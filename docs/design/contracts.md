@@ -214,6 +214,9 @@ call. Measuring that cost on `examples/` is part of the implementation.
 
 ## Later (not in 2.1)
 
+Contract testing and invariants on types are in 2.2; see
+[where-and-fuzz.md](where-and-fuzz.md).
+
 - **Contracts on trait methods.** Every implementation would inherit them,
   so a caller of `Shape.area` could rely on `ensures result >= 0.0` for
   any shape.

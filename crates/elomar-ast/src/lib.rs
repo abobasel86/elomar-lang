@@ -17,6 +17,43 @@ pub struct Program {
     pub modules: Vec<String>,
     /// Names of the packages (dependencies) the program can use.
     pub packages: Vec<String>,
+    /// For each enum whose variants hold types with `where` clauses: the
+    /// shape of each variant's fields, by variant name (since 2.2). Made by
+    /// the checker; [`Shape::Param`] stands for the enum's type parameters.
+    pub enum_shapes: std::collections::HashMap<String, Vec<(String, Vec<Shape>)>>,
+    /// The shape of `T` in `ai.infer<T>`, `agent.run<T>` and `json.parse<T>`
+    /// where it has `where` clauses, by the span of `T` (since 2.2): values
+    /// from outside are checked even with `--contracts=off`.
+    pub data_shapes: std::collections::HashMap<(u32, u32), Shape>,
+}
+
+/// Where the `where` clauses are inside a type (since 2.2): what to check
+/// in a value of the type. Made by the checker from the written types.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Shape {
+    /// Nothing to check.
+    Any,
+    /// A value of the `type` named here (its full name): check `inner`, then
+    /// the type's clauses.
+    Where(String, Box<Shape>),
+    List(Box<Shape>),
+    Set(Box<Shape>),
+    Option(Box<Shape>),
+    Result(Box<Shape>, Box<Shape>),
+    Map(Box<Shape>, Box<Shape>),
+    Tuple(Vec<Shape>),
+    Record(Vec<(String, Shape)>),
+    /// A value of the enum named here, with the shapes of its type
+    /// arguments; see [`Program::enum_shapes`].
+    Enum(String, Vec<Shape>),
+    /// The enum's type parameter at this index, inside `enum_shapes`.
+    Param(usize),
+}
+
+impl Shape {
+    pub fn is_any(&self) -> bool {
+        matches!(self, Shape::Any)
+    }
 }
 
 impl Program {
@@ -97,6 +134,8 @@ pub struct TypeDecl {
     /// `type Pair<A, B> = ...`: type parameters, usually empty.
     pub type_params: Vec<Ident>,
     pub ty: TypeExpr,
+    /// `where self >= 0.0` clauses (since 2.2), in order.
+    pub invariants: Vec<Contract>,
     pub span: Span,
 }
 
@@ -155,6 +194,9 @@ pub enum ContractKind {
     /// `ensures cond`: checked when the function returns, with the value
     /// as `result`; the function's promise.
     Ensures,
+    /// `where cond` after a `type` (since 2.2): every value of the type,
+    /// named `self`, must make it true.
+    Where,
 }
 
 /// `requires b != 0, "cannot divide by zero"`
@@ -175,7 +217,16 @@ impl ContractKind {
         match self {
             ContractKind::Requires => "requires",
             ContractKind::Ensures => "ensures",
+            ContractKind::Where => "where",
         }
+    }
+}
+
+impl Contract {
+    /// False for the clauses the checker adds for parameters and results
+    /// whose type has a `where` (their condition is [`ExprKind::Checked`]).
+    pub fn is_written(&self) -> bool {
+        !matches!(self.cond.kind, ExprKind::Checked { .. })
     }
 }
 
@@ -425,6 +476,16 @@ pub enum ExprKind {
         enum_name: String,
         variant: String,
         args: Vec<Expr>,
+    },
+    /// `value`, checked against the `where` clauses inside the type `ty`
+    /// (since 2.2). Never written: the checker wraps values with it where
+    /// they enter a variable or parameter whose type has an invariant.
+    Checked {
+        value: Box<Expr>,
+        /// Where in the value the clauses are; never [`Shape::Any`].
+        shape: Shape,
+        /// What the value is, for the error, e.g. "argument `p` of `f`".
+        what: String,
     },
 }
 

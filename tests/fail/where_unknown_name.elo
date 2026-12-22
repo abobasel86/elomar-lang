@@ -1,0 +1,4 @@
+// expect: E1001
+type Percent = Float where value >= 0.0
+
+fn main() {}

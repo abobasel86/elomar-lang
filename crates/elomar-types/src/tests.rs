@@ -1278,3 +1278,131 @@ fn unknown_type_in_ai_infer_is_an_error_not_a_crash() {
     );
     assert!(!codes.is_empty(), "{codes:?}");
 }
+
+#[test]
+fn hover_shows_where_clauses() {
+    let src =
+        "type Percent = Float where self >= 0.0, \"no\"\n    where self <= 100.0\nfn main() {}";
+    let (mut program, diags) = elomar_parser::parse(src);
+    assert!(diags.is_empty());
+    let (diags, info) = crate::analyze(&mut program, CheckOptions::default());
+    assert!(diags.is_empty(), "{diags:#?}");
+    let at = src.find("Percent").unwrap() as u32;
+    let hover = info.hovers.iter().find(|h| h.span.start == at).unwrap();
+    assert_eq!(
+        hover.text,
+        "type Percent = Float\n    where self >= 0.0\n    where self <= 100.0"
+    );
+}
+
+#[test]
+fn where_clauses_mark_the_places_to_check() {
+    let src = "type Percent = Float where self >= 0.0
+type Student = { name: String, grade: Percent }
+fn f(s: Student, n: Int, xs: List<Percent>) -> Percent {
+  var p: Percent = 1.0
+  p += 1.0
+  return p
+}
+fn main() {}";
+    let (mut program, diags) = elomar_parser::parse(src);
+    assert!(diags.is_empty());
+    let diags = crate::check(&mut program, CheckOptions::default());
+    assert!(diags.is_empty(), "{diags:#?}");
+    let Item::Fn(f) = &program.items[2] else {
+        panic!("expected a function")
+    };
+    // `s`, `xs` and the result; not `n`.
+    let guards: Vec<(ContractKind, &str)> = f
+        .contracts
+        .iter()
+        .map(|c| match &c.cond.kind {
+            ExprKind::Checked { what, .. } => (c.kind, what.as_str()),
+            _ => panic!("expected a checked clause"),
+        })
+        .collect();
+    assert_eq!(
+        guards,
+        [
+            (ContractKind::Requires, "argument `s` of `f`"),
+            (ContractKind::Requires, "argument `xs` of `f`"),
+            (ContractKind::Ensures, "the value `f` returned"),
+        ]
+    );
+    assert!(f.contracts.iter().all(|c| !c.is_written()));
+    // `let` and `p += 1.0`, which became `p = p + 1.0`.
+    let checked = f
+        .body
+        .stmts
+        .iter()
+        .filter(|s| match &s.kind {
+            StmtKind::Let { value, .. } | StmtKind::Assign { value, .. } => {
+                matches!(value.kind, ExprKind::Checked { .. })
+            }
+            _ => false,
+        })
+        .count();
+    assert_eq!(checked, 2);
+}
+
+#[test]
+fn where_clauses_are_checked() {
+    assert_eq!(
+        codes("type P = Float where self + 1.0\nfn main() {}"),
+        vec!["E2003"]
+    );
+    assert_eq!(
+        codes("type P = Float where self > 0.0, \"{missing}\"\nfn main() {}"),
+        vec!["E1001"]
+    );
+    assert_eq!(
+        codes("type P = String where self == input(\"x\")\nfn main() {}"),
+        vec!["E3005"]
+    );
+    ok(
+        "type Pair<T> = { a: T, b: T } where self.a != self.b\nfn f(p: Pair<Int>) -> Int {\n  return p.a\n}\nfn main() {\n  print(f({ a: 1, b: 2 }))\n}",
+    );
+}
+
+#[test]
+fn fuzz_targets_are_pure_functions_with_contracts() {
+    let src = "type Percent = Float where self >= 0.0
+fn half(p: Percent) -> Float {
+  return p / 2.0
+}
+fn plain(n: Int) -> Int {
+  return n
+}
+fn ask(q: String) -> String
+    requires q != \"\"
+{
+  return input(q)
+}
+fn first<T>(xs: List<T>) -> T
+    requires !xs.is_empty()
+{
+  return xs[0]
+}
+fn test_x() {}
+fn main() {}";
+    let (mut program, diags) = elomar_parser::parse(src);
+    assert!(diags.is_empty());
+    let (diags, info) = crate::check_for_fuzz(&mut program, CheckOptions::default());
+    assert!(diags.is_empty(), "{diags:#?}");
+    let names: Vec<&str> = info.targets.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ["half"]);
+    assert_eq!(
+        info.targets[0].params,
+        [(
+            "p".to_string(),
+            crate::Gen::Where("Percent".into(), Box::new(crate::Gen::Float))
+        )]
+    );
+    assert_eq!(
+        info.skipped,
+        [
+            ("ask".to_string(), "it performs effect `io`".to_string()),
+            ("first".to_string(), "it is generic".to_string()),
+        ]
+    );
+}

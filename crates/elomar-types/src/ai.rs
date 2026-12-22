@@ -160,7 +160,7 @@ impl Checker {
             self.error(
                 "E2013",
                 span,
-                Text::new("`await` cannot be used in a contract"),
+                Text::new("`await` cannot be used in a contract or a `where` clause"),
             );
         } else if !self.in_async {
             self.push(
@@ -376,6 +376,7 @@ impl Checker {
                     self.not_json_data(&resolved, &bad, t.span, DataRole::AiOutput);
                     Ty::Error
                 } else {
+                    self.note_data_shape(t);
                     *t = type_expr_of(&resolved, t.span);
                     resolved
                 }

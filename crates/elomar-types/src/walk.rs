@@ -78,6 +78,7 @@ pub(crate) fn exprs(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
         }
         ExprKind::Unary { expr, .. }
         | ExprKind::Await(expr)
+        | ExprKind::Checked { value: expr, .. }
         | ExprKind::Try(expr)
         | ExprKind::Field { target: expr, .. } => exprs(expr, f),
         ExprKind::Binary { lhs, rhs, .. } => {

@@ -33,6 +33,68 @@ record has may be named, so a typo is an error before the program runs.
 `...` comes first, and where `{` opens a block, as in a lambda or a `match`
 arm, put the record in parentheses: `|s| ({ ...s, grade: 100 })`.
 
+## Types with rules: where {#where}
+
+Since 2.2, a `type` can say which of its values are allowed. After the
+type, `where` gives a condition that every value, named `self`, must make
+true:
+
+```elomar
+type Percent = Float where self >= 0.0 && self <= 100.0, "a percent is between 0 and 100"
+type Email = String
+    where self.contains("@")
+    where self.length <= 100
+type Student = { name: String, grade: Percent }
+
+fn average(xs: List<Percent>) -> Percent {
+    return xs.sum() / xs.length.to_float()
+}
+
+fn main() {
+    let lina: Student = { name: "Lina", grade: 91.0 }
+    print(average([lina.grade, 80.0]))  // 85.5
+    let bad: Percent = 150.0             // stops with error R0015
+}
+```
+
+The rule is written once, with the type, and checked each time a value
+goes into a place whose written type holds it:
+
+- a variable with the type written (`let p: Percent = ...`), and each new
+  value given to it (`p = ...`, `p += ...`);
+- a function's parameters and its returned value;
+- a constant (`let PASS: Percent = 50.0` at the top of a file);
+- an answer from a model (`ai.infer<T>`, `agent.run<T>`) and parsed JSON
+  (`json.parse<T>`); see below.
+
+The check looks inside the value: each element of a `List<Percent>`, the
+`grade` of a `Student`, the payload of an enum variant. When a value breaks
+a rule, the error says where it went and which rule it broke:
+
+```text
+error[R0015]: the value of `bad` is not a valid `Percent`
+```
+
+with a note at the rule: `where self >= 0.0 && self <= 100.0` is false
+(self = 150.0): a percent is between 0 and 100.
+
+- A type can have several `where` lines; each is checked in order.
+- The message after the comma is optional.
+- Like a [contract](03-control.html#contracts), a condition only looks at
+  values (no printing, files or models: `E3005`).
+- A generic type can have rules too:
+  `type NonEmpty<T> = List<T> where !self.is_empty()`.
+- Changing one field of a record in place (`s.grade = 200.0`) is not
+  checked at that moment; the record is checked again when it is passed to
+  a function that takes a `Student`.
+- `where` is special only after a `type`; elsewhere it is an ordinary
+  name.
+
+A type with rules is still the same type: a `Percent` is a `Float`, so all
+the `Float` operations work on it. `elomar run --contracts=off` turns these
+checks off with the contracts, except for values from a model or from
+JSON, which come from outside the program and are always checked.
+
 ## Enums: one of several kinds
 
 ```elomar

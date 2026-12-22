@@ -10,7 +10,9 @@ mod builtins;
 mod enums;
 mod exhaust;
 mod expr;
+mod fuzz;
 mod ide;
+mod invariants;
 mod modules;
 mod stdextra;
 mod stdlib;
@@ -21,7 +23,9 @@ mod walk;
 use std::collections::{BTreeSet, HashMap};
 
 use elomar_ast::*;
+
 use elomar_diagnostics::{Diagnostic, Text};
+pub use fuzz::{FuzzInfo, FuzzTarget, Gen, check_for_fuzz};
 
 pub use builtins::{BUILTIN_FUNCTIONS, KNOWN_EFFECTS, TYPE_METHODS};
 
@@ -111,6 +115,8 @@ struct Local {
     mutable: bool,
     span: Span,
     is_param: bool,
+    /// Where the `where` clauses are in the variable's written type.
+    shape: Shape,
 }
 
 /// What a function or constant does: effects it performs itself and the
@@ -169,6 +175,12 @@ struct Checker {
     /// Functions with bounds used as values in the body being checked,
     /// whose implementations are passed once the types are known.
     pending_values: Vec<PendingValue>,
+    /// Written types, for `where` clauses (see `invariants.rs`).
+    decls: invariants::Decls,
+    /// See [`Program::data_shapes`].
+    data_shapes: HashMap<(u32, u32), Shape>,
+    /// Keep the inferred effects after checking (for `elomar test --fuzz`).
+    keep_effects: bool,
 }
 
 /// `show` used as a value, where `fn show<T: Describe>`: it became
@@ -202,6 +214,8 @@ impl Checker {
         self.collect_fns(program);
         self.resolve_impls();
         self.add_dictionary_params(program);
+        self.collect_invariant_decls(program);
+        self.check_invariant_clauses(program);
 
         let mut const_usage = Vec::new();
         for item in &mut program.items {
@@ -217,6 +231,7 @@ impl Checker {
             if let Item::Fn(f) = item {
                 self.enter_module_of(&f.name.name);
                 self.check_fn(f);
+                self.guard_fn(f);
                 fn_usage.insert(f.name.name.clone(), std::mem::take(&mut self.usage));
             }
         }
@@ -226,7 +241,8 @@ impl Checker {
         self.check_fn_effects(&fn_usage, &effects);
         self.check_const_effects(&const_usage, &effects);
         self.check_contract_effects(&effects);
-        if self.ide.is_some() {
+        program.data_shapes = std::mem::take(&mut self.data_shapes);
+        if self.ide.is_some() || self.keep_effects {
             self.inferred_effects = effects;
         }
 
@@ -380,6 +396,7 @@ impl Checker {
                 mutable,
                 span: name.span,
                 is_param,
+                shape: Shape::Any,
             },
         );
     }
@@ -828,6 +845,8 @@ impl Checker {
             Some(t) => {
                 let ty = self.lower_type(t);
                 self.check_expr_against(&mut c.value, &ty);
+                let shape = self.shape_of(t);
+                Self::wrap_checked(&mut c.value, shape, format!("the value of `{name}`"));
                 ty
             }
             None => self.check_expr(&mut c.value, None),
@@ -1015,7 +1034,7 @@ impl Checker {
                         Text::new(format!("a contract's condition performs effect `{eff}`")),
                     )
                     .with_hint(Text::new(
-                        "conditions in `requires` and `ensures` must have no effects; they only look at values",
+                        "conditions in `requires`, `ensures` and `where` must have no effects; they only look at values",
                     )),
                 );
             }

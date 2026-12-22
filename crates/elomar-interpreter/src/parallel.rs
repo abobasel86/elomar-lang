@@ -166,6 +166,7 @@ pub(crate) fn each_expr<'p, F: FnMut(&'p Expr) + ?Sized>(e: &'p Expr, f: &mut F)
         }
         ExprKind::Unary { expr, .. }
         | ExprKind::Await(expr)
+        | ExprKind::Checked { value: expr, .. }
         | ExprKind::Try(expr)
         | ExprKind::Field { target: expr, .. } => each_expr(expr, f),
         ExprKind::Binary { lhs, rhs, .. } => {

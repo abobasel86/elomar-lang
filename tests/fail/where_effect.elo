@@ -1,0 +1,4 @@
+// expect: E3005
+type Answer = String where self == input("again? ")
+
+fn main() {}

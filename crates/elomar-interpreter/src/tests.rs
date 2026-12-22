@@ -1769,3 +1769,130 @@ fn values_stay_small() {
     // Every value is moved around constantly; keep it at three words.
     assert_eq!(std::mem::size_of::<Value>(), 24);
 }
+
+// ----- types with `where` (since 2.2) ----------------------------------------
+
+/// Answers every request with `answer` and keeps the instructions it got.
+struct Recording {
+    answer: &'static str,
+    seen: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+impl elomar_ai_core::ModelProvider for Recording {
+    fn provider_name(&self) -> &str {
+        "recording"
+    }
+    fn capabilities(&self) -> elomar_ai_core::Capabilities {
+        elomar_ai_core::Capabilities {
+            structured_output: true,
+            uses_network: false,
+        }
+    }
+    fn infer(
+        &mut self,
+        request: &elomar_ai_core::AiRequest,
+    ) -> Result<String, elomar_ai_core::AiError> {
+        self.seen.lock().unwrap().push(request.instructions.clone());
+        Ok(self.answer.to_string())
+    }
+}
+
+#[test]
+fn ai_infer_checks_where_clauses_and_tells_the_model() {
+    let src = "use std.ai
+type Percent = Float where self >= 0.0 && self <= 100.0, \"a percent is between 0 and 100\"
+type Grade = { score: Percent, reason: String }
+async fn main() {
+  match await ai.infer<Grade>(model: \"grader\", instructions: \"Grade it.\", input: \"essay\") {
+    Ok(g) => print(\"ok\", g.score)
+    Err(e) => print(e.kind(), e.message())
+  }
+}";
+    let (mut program, diags) = elomar_parser::parse(src);
+    assert!(diags.is_empty(), "{diags:#?}");
+    let diags = elomar_types::check(&mut program, elomar_types::CheckOptions::default());
+    assert!(diags.iter().all(|d| !d.is_error()), "{diags:#?}");
+    for (answer, expected) in [
+        (r#"{"score": 80.0, "reason": "fine"}"#, "ok 80.0\n"),
+        (
+            r#"{"score": 150.0, "reason": "great"}"#,
+            "InvalidStructuredOutput the model's answer holds a value that is not a valid `Percent`: `where self >= 0.0 && self <= 100.0` is false (self = 150.0): a percent is between 0 and 100\n",
+        ),
+    ] {
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut ai = AiRuntime::new(AiPolicy::default());
+        ai.register(
+            "grader",
+            Box::new(Recording {
+                answer,
+                seen: seen.clone(),
+            }),
+        );
+        let mut host = BufferHost::default();
+        run_with_ai(&program, &mut host, &mut ai).unwrap();
+        assert_eq!(host.output, expected);
+        assert_eq!(
+            seen.lock().unwrap()[0],
+            "Grade it.\n\nRules for the answer:\n- a `Percent` (`self`) satisfies `self >= 0.0 && self <= 100.0`: a percent is between 0 and 100"
+        );
+    }
+}
+
+#[test]
+fn where_clauses_check_variables_and_json() {
+    // `--contracts=off` is tested from the command line (golden.rs): the
+    // setting is global, and tests run at the same time.
+    let src = "use std.json
+type Percent = Float where self >= 0.0 && self <= 100.0
+fn main() {
+  print(json.parse<Percent>(\"200.0\").is_ok())
+  let p: Percent = 150.0
+  print(p)
+}";
+    let err = run_src(src).unwrap_err();
+    assert_eq!(err.code, "R0015");
+    assert_eq!(err.message.en, "the value of `p` is not a valid `Percent`");
+}
+
+#[test]
+fn caller_rejects_arguments_that_break_requires() {
+    let src = "type Percent = Float where self >= 0.0 && self <= 100.0
+fn half(p: Percent) -> Percent
+    ensures result * 2.0 == p
+{
+  return p / 2.0
+}
+fn bad(n: Int) -> Int
+    requires n > 0
+    ensures result > n
+{
+  return n
+}";
+    let (mut program, diags) = elomar_parser::parse(src);
+    assert!(diags.is_empty(), "{diags:#?}");
+    let diags = elomar_types::check(&mut program, elomar_types::CheckOptions::default());
+    assert!(diags.iter().all(|d| !d.is_error()), "{diags:#?}");
+    let mut ai = AiRuntime::new(AiPolicy::default());
+    let mut host = BufferHost::default();
+    let outcomes = with_caller(
+        &program,
+        &mut host,
+        &mut ai,
+        FsPolicy::new(".", &[], &[]),
+        |c| {
+            [
+                c.call("half", vec![Value::Float(50.0)], 1000),
+                c.call("half", vec![Value::Float(500.0)], 1000),
+                c.call("bad", vec![Value::Int(0)], 1000),
+                c.call("bad", vec![Value::Int(3)], 1000),
+            ]
+            .map(|o| match o {
+                CallOutcome::Rejected => "rejected".to_string(),
+                CallOutcome::Returned(v) => v.to_string(),
+                CallOutcome::Failed(e) => e.code.to_string(),
+            })
+        },
+    )
+    .unwrap();
+    assert_eq!(outcomes, ["25.0", "rejected", "rejected", "R0014"]);
+}

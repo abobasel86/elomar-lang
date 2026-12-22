@@ -205,6 +205,40 @@ Contracts are on by default. `elomar run --contracts=requires` checks only
 `requires`, and `elomar run --contracts=off` checks none; `elomar test`
 always checks them all.
 
+A parameter or result whose type has rules (`where`, see
+[lesson 5](05-types.html#where)) is checked the same way, so
+`fn average(xs: List<Percent>) -> Percent` needs no `requires` of its own.
+
+#### Testing contracts with made-up values {#fuzz}
+
+Since 2.2, `elomar test --fuzz` uses the contracts as tests. It calls each
+function that has a contract many times, with made-up arguments: small
+values and edge cases such as `0`, `-1`, `""` and `[]` first, then larger
+ones. Arguments that break the function's `requires` are thrown away; any
+other failure is a bug:
+
+```text
+fuzz divide ... ok (100 cases, 2 rejected by `requires`)
+fuzz average ... FAILED
+
+---- fuzz average ----
+failing call: average([])
+error[R0001]: division by zero
+```
+
+The failing call is made as small as possible before it is shown, so the
+bug is easy to see. Values for a type with rules are made until they
+satisfy them.
+
+- It runs your tests first, then the functions of the project's entry file
+  and the modules your tests use (or of the one file you name).
+- Functions that are `async`, generic, or have effects (printing, files,
+  network, models) are skipped, and the output says why.
+- `--cases 500` runs more calls per function (100 by default); a call that
+  runs longer than 2 seconds is a failure.
+- The values come from a seed, so a run can be repeated exactly:
+  `--seed 7` (1 by default).
+
 ### Names in any language
 
 Your own names can use letters from any language:

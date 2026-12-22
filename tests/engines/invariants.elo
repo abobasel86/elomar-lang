@@ -1,0 +1,86 @@
+// Types with `where` clauses: checked where a value enters a variable,
+// parameter or result written with the type, on both engines.
+
+type Percent = Float where self >= 0.0 && self <= 100.0, "a percent is between 0 and 100"
+type Email = String
+    where self.contains("@")
+    where self.length <= 40, "an email has at most 40 characters"
+type Student = { name: String, grade: Percent }
+type NonEmpty<T> = List<T> where !self.is_empty(), "the list is empty"
+type Span = { low: Int, high: Int } where self.low <= self.high
+
+enum Score {
+    Graded(Percent),
+    Missing,
+}
+
+enum Tree<T> {
+    Leaf,
+    Node(Tree<T>, T, Tree<T>),
+}
+
+let PASS: Percent = 50.0
+
+fn average(xs: NonEmpty<Percent>) -> Percent {
+    var total = 0.0
+    for x in xs {
+        total += x
+    }
+    return total / xs.length.to_float()
+}
+
+fn passed(s: Student) -> Bool {
+    return s.grade >= PASS
+}
+
+fn graded(scores: List<Score>) -> Int {
+    return scores.count(|s| match s {
+        Score.Graded(_) => true,
+        Score.Missing => false,
+    })
+}
+
+fn total(t: Tree<Percent>) -> Float {
+    return match t {
+        Tree.Leaf => 0.0,
+        Tree.Node(l, x, r) => total(l) + x + total(r),
+    }
+}
+
+fn width(s: Span) -> Int {
+    return s.high - s.low
+}
+
+fn safe(x: Float) -> Percent {
+    if x < 0.0 {
+        return 0.0
+    }
+    if x > 100.0 {
+        return 100.0
+    }
+    return x
+}
+
+fn domain(e: Email) -> String {
+    let parts = e.split("@")
+    return parts[parts.length - 1]
+}
+
+fn main() {
+    let p: Percent = 72.5
+    print(p)
+    print(average([90.0, 80.0, 70.0]))
+    print(passed({ name: "Sara", grade: 91.0 }))
+    print(graded([Score.Graded(40.0), Score.Missing, Score.Graded(100.0)]))
+    print(total(Tree.Node(Tree.Leaf, 10.0, Tree.Node(Tree.Leaf, 20.0, Tree.Leaf))))
+    print(width({ low: 3, high: 10 }))
+    print(safe(-5.0), safe(250.0), safe(33.0))
+    print(domain("ali@example.com"))
+    var q: Percent = 10.0
+    q += 85.0
+    q = q - 95.0
+    print(q)
+    // A variable named `where` is still a variable.
+    let where = "here"
+    print(where)
+}

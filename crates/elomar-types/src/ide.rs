@@ -181,7 +181,17 @@ impl Checker {
             let (text, members) = match pending {
                 Pending::Typed(text, ty) => {
                     let ty = self.subst.resolve(&ty);
-                    (format!("{text}{}", self.subst.show(&ty)), self.members(&ty))
+                    let mut text = format!("{text}{}", self.subst.show(&ty));
+                    // `type Percent = Float` and its `where` clauses.
+                    if let Some(name) = text.strip_prefix("type ").and_then(|t| t.split(' ').next())
+                        && let Some(clauses) = self.clauses_of(name)
+                    {
+                        for c in clauses {
+                            text.push_str("\n    ");
+                            text.push_str(c);
+                        }
+                    }
+                    (text, self.members(&ty))
                 }
                 Pending::Function(name) => (self.signature(&name), Vec::new()),
                 Pending::Text(text) => (text, Vec::new()),

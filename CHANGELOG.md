@@ -4,6 +4,46 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- **Types with rules**: `where` clauses after a `type` state which of its
+  values are allowed; `self` is the value.
+  ```elomar
+  type Percent = Float where self >= 0.0 && self <= 100.0, "a percent is between 0 and 100"
+  type Student = { name: String, grade: Percent }
+  ```
+  - A value is checked where it enters a variable, constant, parameter or
+    result whose written type holds such a type, including inside lists,
+    maps, options, records and enum variants (`List<Percent>`,
+    `Tree<Percent>`). `x += 1.0` on such a variable is checked too.
+  - A broken rule is the new runtime error `R0015`: "the value of `p` is
+    not a valid `Percent`", with the rule, the value of `self` and the
+    message.
+  - The rules inside `T` are told to the model in `ai.infer<T>` and
+    `agent.run<T>`; an answer that breaks one is
+    `Err(AIError.InvalidStructuredOutput(...))`, and JSON that breaks one
+    makes `json.parse<T>` return `Err(JsonError.TypeMismatch(...))`. A tool
+    whose parameter breaks a rule does not run, and the model is told why.
+  - Clauses follow the rules of contracts: a `Bool`, no effects (`E3005`),
+    no `await` (`E2013`), a string message. Generic types may have them:
+    `type NonEmpty<T> = List<T> where !self.is_empty()`.
+  - `elomar run --contracts=off` turns these checks off with the contracts,
+    except for values from models and JSON.
+  - Hover shows the rules, `elomar fmt` indents `where` lines under the
+    type, and the VS Code extension colours `where` and has a `twhere`
+    snippet. `where` is special only after a `type`.
+- **`elomar test --fuzz`** uses contracts as tests: each function with a
+  contract (its own `requires`/`ensures`, or a parameter or result whose
+  type has rules) is called with made-up arguments, small values and edge
+  cases first. Arguments that break `requires` are thrown away; any other
+  failure (a broken `ensures`, a crash, a call over 2 seconds) is reported
+  with the smallest failing call found, such as `average([])`.
+  `--cases N` (default 100) and `--seed N` (default 1, the same seed makes
+  the same values). Functions that are `async`, generic or have effects are
+  skipped, with the reason.
+
 ## [2.1.0] - 2026-12-21
 
 ### Added

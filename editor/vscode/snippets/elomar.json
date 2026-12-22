@@ -24,6 +24,11 @@
     "body": ["fn ${1:name}(${2:x}: ${3:Int}) -> ${4:Int}", "    requires ${5:x > 0}", "    ensures ${6:result >= 0}", "{", "\t$0", "}"],
     "description": "Function with requires and ensures"
   },
+  "type with where": {
+    "prefix": "twhere",
+    "body": ["type ${1:Percent} = ${2:Float} where ${3:self >= 0.0 && self <= 100.0}, \"${4:a percent is between 0 and 100}\"$0"],
+    "description": "Type whose values must satisfy a condition"
+  },
   "type": {
     "prefix": "type",
     "body": ["type ${1:Name} = {", "\t${2:field}: ${3:String}", "}"],

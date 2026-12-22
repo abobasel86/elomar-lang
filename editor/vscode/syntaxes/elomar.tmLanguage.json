@@ -161,7 +161,7 @@
         },
         {
           "name": "keyword.other.contract.elomar",
-          "match": "\\b(?:requires|ensures)\\b(?=[ \\t]+[^=\\s(.\\[])"
+          "match": "\\b(?:requires|ensures|where)\\b(?=[ \\t]+[^=\\s(.\\[])"
         }
       ]
     },

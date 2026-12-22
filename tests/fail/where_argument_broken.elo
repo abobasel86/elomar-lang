@@ -1,0 +1,10 @@
+// expect: R0015
+type Percent = Float where self >= 0.0 && self <= 100.0
+
+fn average(xs: List<Percent>) -> Percent {
+    return xs.sum() / xs.length.to_float()
+}
+
+fn main() {
+    print(average([10.0, -2.0]))
+}

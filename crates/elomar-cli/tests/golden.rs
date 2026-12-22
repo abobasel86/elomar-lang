@@ -852,6 +852,82 @@ fn contracts_end_to_end() {
 }
 
 #[test]
+fn where_and_fuzz_end_to_end() {
+    let main = module_project(
+        "where-fuzz",
+        &[
+            (
+                "elomar.toml",
+                "[package]\nname = \"where-fuzz\"\nversion = \"0.1.0\"\nentry = \"src/main.elo\"\n",
+            ),
+            (
+                "src/grades.elo",
+                "pub type Percent = Float where self >= 0.0 && self <= 100.0, \"a percent is between 0 and 100\"\n\npub fn average(xs: List<Percent>) -> Percent {\n    return xs.sum() / xs.length.to_float()\n}\n\npub fn clamp(x: Float) -> Percent {\n    if x < 0.0 {\n        return 0.0\n    }\n    if x > 100.0 {\n        return 100.0\n    }\n    return x\n}\n",
+            ),
+            (
+                "src/main.elo",
+                "use app.grades\nuse std.json\n\nfn double(n: Int) -> Int\n    ensures result == n * 2\n{\n    return n + n\n}\n\nfn ask(q: String) -> String\n    requires q != \"\"\n{\n    return input(q)\n}\n\nfn main() {\n    print(json.parse<List<grades.Percent>>(\"[1.0, 500.0]\").is_ok())\n    let p: grades.Percent = grades.clamp(250.0)\n    print(p)\n    let q: grades.Percent = 150.0\n    print(q)\n}\n",
+            ),
+            (
+                "tests/grades_test.elo",
+                "use app.grades\n\nfn test_clamp() {\n    assert_eq(grades.clamp(-1.0), 0.0)\n}\n",
+            ),
+        ],
+    );
+    // A value that breaks a type's `where` is `R0015`, at the value.
+    let out = elomar(&["run", main.to_str().unwrap()]);
+    let stderr = lines(&String::from_utf8_lossy(&out.stderr));
+    assert_eq!(
+        lines(&String::from_utf8_lossy(&out.stdout)),
+        "false\n100.0\n"
+    );
+    assert!(
+        stderr.contains("error[R0015]: the value of `q` is not a valid `Percent`"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains(
+            "`where self >= 0.0 && self <= 100.0` is false (self = 150.0): a percent is between 0 and 100"
+        ),
+        "{stderr}"
+    );
+    assert!(stderr.contains("main.elo:20:29"), "{stderr}");
+    // `--contracts=off` turns the program's own checks off, but parsed
+    // JSON is still checked.
+    let out = elomar(&["run", "--contracts=off", main.to_str().unwrap()]);
+    assert!(out.status.success());
+    assert_eq!(
+        lines(&String::from_utf8_lossy(&out.stdout)),
+        "false\n100.0\n150.0\n"
+    );
+    // `elomar test --fuzz` runs the tests, then fuzzes the entry file and
+    // the modules: `average([])` divides by zero.
+    let project = main.parent().unwrap().parent().unwrap();
+    let out = elomar_in(project, &["test", "--fuzz", "--cases", "50"]);
+    let stdout = lines(&String::from_utf8_lossy(&out.stdout));
+    assert_eq!(out.status.code(), Some(1), "{stdout}");
+    for line in [
+        "fuzz ask ... skipped: it performs effect `io`",
+        "fuzzing 3 function(s) from src/main.elo (seed 1)",
+        "fuzz double ... ok (50 cases)",
+        "fuzz grades.average ... FAILED",
+        "fuzz grades.clamp ... ok (50 cases)",
+        "failing call: average([])",
+        "error[R0001]: division by zero",
+        "test test_clamp ... ok",
+        "test result: FAILED. 3 passed; 1 failed",
+    ] {
+        assert!(stdout.contains(line), "missing `{line}` in:\n{stdout}");
+    }
+    // The same seed makes the same values; plain `elomar test` does not fuzz.
+    let again = elomar_in(project, &["test", "--fuzz", "--cases", "50"]);
+    assert_eq!(lines(&String::from_utf8_lossy(&again.stdout)), stdout);
+    let out = elomar_in(project, &["test"]);
+    assert!(out.status.success());
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("fuzz"));
+}
+
+#[test]
 fn example_project_tests_pass() {
     let out = elomar(&["test", root().join("examples/school").to_str().unwrap()]);
     let stdout = String::from_utf8_lossy(&out.stdout);

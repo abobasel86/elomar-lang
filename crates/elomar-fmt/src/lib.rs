@@ -129,7 +129,7 @@ fn starts_continuation(k: &TokenKind) -> bool {
 /// such a line is indented one level under the signature.
 fn is_contract_line(code: &[&Token]) -> bool {
     use TokenKind::*;
-    matches!(&code[0].kind, Ident(w) if w == "requires" || w == "ensures")
+    matches!(&code[0].kind, Ident(w) if w == "requires" || w == "ensures" || w == "where")
         && code.get(1).is_some_and(|t| {
             !matches!(
                 t.kind,
@@ -143,7 +143,7 @@ fn starts_operand(prev: Option<&TokenKind>) -> bool {
     use TokenKind::*;
     match prev {
         None => true,
-        Some(Ident(w)) => w == "requires" || w == "ensures",
+        Some(Ident(w)) => w == "requires" || w == "ensures" || w == "where",
         Some(k) => {
             is_binary(k)
                 || is_opener(k)

@@ -22,7 +22,8 @@ These words are reserved and cannot be names:
 `impl` `self` `as` `div`
 
 `requires` and `ensures` are keywords only between a function's signature
-and its body ([contracts](03-control.html#contracts)); elsewhere they are
+and its body ([contracts](03-control.html#contracts)), and `where` only
+after a `type` ([types with rules](05-types.html#where)); elsewhere they are
 ordinary names.
 
 A program starts in `main`.
@@ -171,11 +172,12 @@ permission in `elomar.toml` ([lesson 7](07-data.html)).
 | Command | What it does |
 |---|---|
 | `elomar run file.elo` | Check and run a program |
-| `elomar run --contracts=requires` · `--contracts=off` | Check only `requires`, or no contracts |
+| `elomar run --contracts=requires` · `--contracts=off` | Check only `requires`, or no contracts and `where` rules |
 | `elomar check file.elo` | Only check |
 | `elomar repl` | Type code and see the result at once |
 | `elomar fmt` | Format in the standard style |
 | `elomar test` | Run a project's tests |
+| `elomar test --fuzz [--cases N] [--seed N]` | Also call every function that has a contract with made-up arguments ([fuzzing](03-control.html#fuzz)) |
 | `elomar new name` | Create a project |
 | `elomar new name --ai PROVIDER` | Create a project that calls a model: `mock`, `ollama`, `openai` or `anthropic` |
 | `elomar new name --web` | Create a website with accounts (sign up, log in, log out), with its tests |

@@ -1,0 +1,4 @@
+// expect: E2003
+type Percent = Float where self + 1.0
+
+fn main() {}

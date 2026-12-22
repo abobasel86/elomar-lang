@@ -1,0 +1,10 @@
+// expect: R0015
+type Percent = Float where self >= 0.0 && self <= 100.0
+
+fn boost(p: Percent) -> Percent {
+    return p + 30.0
+}
+
+fn main() {
+    print(boost(90.0))
+}

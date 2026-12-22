@@ -27,16 +27,23 @@ impl Checker {
                 ty,
                 value,
             } => {
-                let t = match ty {
-                    Some(t) => {
-                        let t = self.lower_type(t);
+                let (t, shape) = match ty {
+                    Some(written) => {
+                        let t = self.lower_type(written);
                         self.check_expr_against(value, &t);
-                        t
+                        (t, self.shape_of(written))
                     }
-                    None => self.check_expr(value, None),
+                    None => (self.check_expr(value, None), Shape::Any),
                 };
                 let (name, mutable) = (name.clone(), *mutable);
                 self.declare(&name, t, mutable, false);
+                if !shape.is_any() {
+                    let what = format!("the value of `{}`", name.name);
+                    Self::wrap_checked(value, shape.clone(), what);
+                    if let Some(l) = self.scopes.last_mut().and_then(|s| s.get_mut(&name.name)) {
+                        l.shape = shape;
+                    }
+                }
             }
             StmtKind::LetTuple {
                 mutable,
@@ -53,32 +60,36 @@ impl Checker {
                 }
             }
             StmtKind::Assign { target, op, value } => {
-                let op = *op;
-                self.check_mutable_place(target);
-                let target_ty = self.check_expr(target, None);
-                let bin = match op {
-                    AssignOp::Set => {
-                        self.check_expr_against(value, &target_ty);
-                        return;
-                    }
-                    AssignOp::Add => BinOp::Add,
-                    AssignOp::Sub => BinOp::Sub,
-                    AssignOp::Mul => BinOp::Mul,
-                    AssignOp::Div => BinOp::Div,
+                let shape = match &target.kind {
+                    ExprKind::Name(n) => self
+                        .lookup_local(n)
+                        .map(|l| l.shape.clone())
+                        .unwrap_or(Shape::Any),
+                    _ => Shape::Any,
                 };
-                let hint = matches!(self.subst.shallow(&target_ty), Ty::Float).then_some(Ty::Float);
-                let value_ty = self.check_expr(value, hint.as_ref());
-                let result = self.arith_type(bin, &target_ty, &value_ty, stmt_span);
-                if !self.subst.unify(&target_ty, &result) {
-                    self.mismatch(&target_ty, &result, stmt_span);
-                    if bin == BinOp::Div
-                        && let Some(d) = self.diags.last_mut()
-                    {
-                        d.hint = Some(Text::new(
-                            "`/` always produces a `Float`; use `x = x div n` for integer division",
-                        ));
+                if !shape.is_any() {
+                    self.check_assign(target, *op, value, stmt_span);
+                    let ExprKind::Name(n) = &target.kind else {
+                        return;
+                    };
+                    let what = format!("the value of `{n}`");
+                    if let Some(bin) = crate::invariants::as_binary(*op) {
+                        let rhs = std::mem::replace(value, target.clone());
+                        let span = value.span.to(rhs.span);
+                        *value = Expr {
+                            kind: ExprKind::Binary {
+                                op: bin,
+                                lhs: Box::new(target.clone()),
+                                rhs: Box::new(rhs),
+                            },
+                            span,
+                        };
+                        *op = AssignOp::Set;
                     }
+                    Self::wrap_checked(value, shape, what);
+                    return;
                 }
+                self.check_assign(target, *op, value, stmt_span);
             }
             StmtKind::If {
                 cond,
@@ -329,6 +340,35 @@ impl Checker {
         }
     }
 
+    /// `target op= value`: the place must be mutable and the value fit it.
+    fn check_assign(&mut self, target: &mut Expr, op: AssignOp, value: &mut Expr, stmt_span: Span) {
+        self.check_mutable_place(target);
+        let target_ty = self.check_expr(target, None);
+        let bin = match op {
+            AssignOp::Set => {
+                self.check_expr_against(value, &target_ty);
+                return;
+            }
+            AssignOp::Add => BinOp::Add,
+            AssignOp::Sub => BinOp::Sub,
+            AssignOp::Mul => BinOp::Mul,
+            AssignOp::Div => BinOp::Div,
+        };
+        let hint = matches!(self.subst.shallow(&target_ty), Ty::Float).then_some(Ty::Float);
+        let value_ty = self.check_expr(value, hint.as_ref());
+        let result = self.arith_type(bin, &target_ty, &value_ty, stmt_span);
+        if !self.subst.unify(&target_ty, &result) {
+            self.mismatch(&target_ty, &result, stmt_span);
+            if bin == BinOp::Div
+                && let Some(d) = self.diags.last_mut()
+            {
+                d.hint = Some(Text::new(
+                    "`/` always produces a `Float`; use `x = x div n` for integer division",
+                ));
+            }
+        }
+    }
+
     pub(crate) fn check_expr_against(&mut self, e: &mut Expr, expected: &Ty) {
         let found = self.check_expr(e, Some(expected));
         self.expect_ty(expected, &found, e.span);
@@ -471,6 +511,7 @@ impl Checker {
                 self.check_lambda(params, body, hint_resolved.as_ref())
             }
             ExprKind::Variant { enum_name, .. } => self.enum_instance(&enum_name.clone()).0,
+            ExprKind::Checked { value, .. } => self.check_expr(value, hint),
             ExprKind::Map(entries) => {
                 let (k, v) = match hint_resolved {
                     Some(Ty::Map(k, v)) => (*k, *v),

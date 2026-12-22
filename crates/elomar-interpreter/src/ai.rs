@@ -19,6 +19,8 @@ pub struct InferCall {
     pub instructions: String,
     pub input: Value,
     pub timeout_ms: Option<i64>,
+    /// Where the answer's type has `where` clauses (since 2.2).
+    pub shape: Option<elomar_ast::Shape>,
 }
 
 /// A pending `ai.stream` call: the request (for a `String` answer) and
