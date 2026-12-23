@@ -253,6 +253,8 @@ impl Value {
                 .find(|o| o.is_ne())
                 .unwrap_or_else(|| a.len().cmp(&b.len())),
             _ => match (self.as_f64(), other.as_f64()) {
+                // `-0.0` and `0.0` are equal, as for `==`.
+                (Some(a), Some(b)) if a == b => Ordering::Equal,
                 (Some(a), Some(b)) => a.total_cmp(&b),
                 _ => Ordering::Equal,
             },

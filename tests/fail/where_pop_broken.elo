@@ -1,0 +1,7 @@
+// expect: R0015
+type NonEmpty = List<Int> where !self.is_empty()
+
+fn main() {
+    var xs: NonEmpty = [1]
+    xs.pop()
+}

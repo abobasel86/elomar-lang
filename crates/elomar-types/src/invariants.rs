@@ -379,6 +379,26 @@ impl Checker {
         };
     }
 
+    /// Wraps `place`, which is about to change, in [`ExprKind::Checked`]
+    /// with its variable's shape, when the change can break a rule: one
+    /// inside the place, or one of a value the place is part of.
+    pub(crate) fn mark_place(&self, place: &mut Expr) {
+        let Some((root, _)) = crate::expr::place_root(place) else {
+            return;
+        };
+        let Some(shape) = self.lookup_local(root).map(|l| l.shape.clone()) else {
+            return;
+        };
+        let along = shape.along(place);
+        let own_rules = along.iter().any(|s| matches!(s, Shape::Where(..)));
+        // `m[k] = v` may add a key.
+        let key_rules = matches!(&along[..], [.., around, _]
+            if matches!(around.inside(), Shape::Map(k, _) if !k.is_any()));
+        if own_rules || key_rules || along.last().is_some_and(|s| !s.is_any()) {
+            Self::wrap_checked(place, shape, String::new());
+        }
+    }
+
     /// Remembers the shape of `T` in `ai.infer<T>` or `json.parse<T>`,
     /// before `T` is rewritten with its aliases expanded.
     pub(crate) fn note_data_shape(&mut self, t: &TypeExpr) {

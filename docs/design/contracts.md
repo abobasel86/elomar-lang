@@ -214,7 +214,8 @@ call. Measuring that cost on `examples/` is part of the implementation.
 
 ## Later (not in 2.1)
 
-Contract testing and invariants on types are in 2.2; see
+Contract testing and invariants on types are in 2.2, contracts on trait
+methods and checks of constants in 2.3; see
 [where-and-fuzz.md](where-and-fuzz.md).
 
 - **Contracts on trait methods.** Every implementation would inherit them,

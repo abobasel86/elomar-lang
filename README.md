@@ -78,7 +78,8 @@ by the compiler when they are not declared.
   checked while the program runs; a model that calls a tool with values its
   `requires` does not allow is told the rule.
 - Types with rules: `type Percent = Float where self >= 0.0 && self <= 100.0`
-  is checked wherever a value of it goes, including a model's answers, and
+  is checked wherever a value of it goes, including a model's answers;
+  `elomar check` already warns about constants that break it, and
   `elomar test --fuzz` tests every contract with made-up arguments.
 - Enums with payloads (`Shape.Circle(1.0)`), maps (`["a": 1]`), and the `?`
   operator for propagating `Err`/`None`.

@@ -90,6 +90,7 @@ impl Checker {
                     return;
                 }
                 self.check_assign(target, *op, value, stmt_span);
+                self.mark_place(target);
             }
             StmtKind::If {
                 cond,
@@ -829,6 +830,8 @@ impl Checker {
                 let name = name.clone();
                 if let Some(local) = self.lookup_local(&name).cloned() {
                     self.note_local(&name, &local, callee_span);
+                    self.local_calls
+                        .insert((callee_span.start, callee_span.end));
                     return self.check_value_call(&name, &local.ty, args, callee_span);
                 }
                 if let Some((ty, def)) = self.consts.get(&name).cloned() {
@@ -874,6 +877,12 @@ impl Checker {
                     unreachable!()
                 };
                 let ty = self.check_method(target, &recv_ty, &method, args, span);
+                if matches!(
+                    method.name.as_str(),
+                    "push" | "pop" | "insert" | "remove" | "add"
+                ) {
+                    self.mark_place(target);
+                }
                 // An empty list's sum must still be a Float when the list is
                 // `List<Float>`; tell the interpreter, which has no types.
                 if method.name == "sum"

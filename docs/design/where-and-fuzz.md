@@ -34,8 +34,8 @@ type Percent = Float where self >= 0.0 && self <= 100.0, "a percent is between 0
   assignments to such variables (`x += 1.0` becomes `x = x + 1.0`),
   parameters (as `requires`, before the written ones) and results (as
   `ensures`), the answers of `ai.infer<T>`/`agent.run<T>`, and
-  `json.parse<T>`. Values changed in place (`s.grade = 200.0`) and lambda
-  parameters are not checked; the next checked place catches them.
+  `json.parse<T>`. Lambda parameters are not checked; the next checked
+  place catches them. (Values changed in place are checked since 2.3.)
 - **Deep checks.** The checker turns each written type into a `Shape`: where
   in the value the rules are (`List(Where("Percent", Any))`). Parts with no
   rules become `Any` and cost nothing; a type with no rules anywhere adds
@@ -90,9 +90,18 @@ type Percent = Float where self >= 0.0 && self <= 100.0, "a percent is between 0
 
 ## Later
 
-- Contracts and rules on trait methods.
-- Simple static checks: `let p: Percent = 150.0` and `divide(1, 0)` with
-  constants could be reported by `elomar check` before running.
-- Checking a record again when one of its fields is changed in place.
 - Fuzzing functions with effects by giving them a mock model and a
   temporary folder.
+
+## Added in 2.3
+
+- **Constants** (`W1004`, `elomar-types/src/constants.rs`). A pass after
+  checking works out conditions from literals, operators and a few pure
+  methods; "not known" reports nothing. A warning, not an error, because
+  2.x promises that programs keep running.
+- **Changes in place.** The checker wraps a place that is about to change
+  in `Checked` with its variable's shape. The engines check only what is
+  new, then the rules of the values around it, so `push` in a loop does
+  not check the whole list each time.
+- **Trait methods.** A trait's clauses are copied to each `impl` when
+  `impl` blocks become functions, and are checked in the trait's module.

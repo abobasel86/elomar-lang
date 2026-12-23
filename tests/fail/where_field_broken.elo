@@ -1,0 +1,7 @@
+// expect: R0015
+type Percent = Float where self >= 0.0 && self <= 100.0
+
+fn main() {
+    var s: { grade: Percent } = { grade: 90.0 }
+    s.grade += 20.0
+}

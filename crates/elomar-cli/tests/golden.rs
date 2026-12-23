@@ -852,6 +852,28 @@ fn contracts_end_to_end() {
 }
 
 #[test]
+fn trait_methods_see_their_own_module() {
+    let main = module_project(
+        "trait-module",
+        &[
+            (
+                "src/shapes.elo",
+                "let LOW: Float = 0.0\n\nfn extra() -> Float {\n    return 1.0\n}\n\npub trait Shape {\n    fn area(self) -> Float\n        ensures result >= LOW && result >= extra() - 1.0\n\n    fn more(self) -> Float {\n        return self.area() + extra()\n    }\n}\n",
+            ),
+            (
+                "src/main.elo",
+                "use app.shapes.{Shape}\n\ntype Sq = { side: Float }\n\nimpl Shape for Sq {\n    fn area(self) -> Float {\n        return self.side\n    }\n}\n\nfn main() {\n    let s: Sq = { side: 2.0 }\n    print(s.area(), s.more())\n    let t: Sq = { side: -2.0 }\n    print(t.area())\n}\n",
+            ),
+            ("elomar.toml", ""),
+        ],
+    );
+    let out = elomar(&["run", main.to_str().unwrap()]);
+    let stderr = lines(&String::from_utf8_lossy(&out.stderr));
+    assert_eq!(lines(&String::from_utf8_lossy(&out.stdout)), "2.0 3.0\n");
+    assert!(stderr.contains("error[R0014]"), "{stderr}");
+}
+
+#[test]
 fn where_and_fuzz_end_to_end() {
     let main = module_project(
         "where-fuzz",

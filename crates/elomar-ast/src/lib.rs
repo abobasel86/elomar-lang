@@ -54,6 +54,36 @@ impl Shape {
     pub fn is_any(&self) -> bool {
         matches!(self, Shape::Any)
     }
+
+    /// The shape without its own rules: only what is inside the value.
+    pub fn inside(&self) -> &Shape {
+        match self {
+            Shape::Where(_, inner) => inner.inside(),
+            s => s,
+        }
+    }
+
+    /// The shapes along `place` (`s.marks[0]`) when its variable has this
+    /// shape: the variable's first, the place's own last.
+    pub fn along(&self, place: &Expr) -> Vec<&Shape> {
+        let (target, field) = match &place.kind {
+            ExprKind::Field { target, name } => (target, Some(&name.name)),
+            ExprKind::Index { target, .. } => (target, None),
+            ExprKind::Checked { value, .. } => return self.along(value),
+            _ => return vec![self],
+        };
+        let mut out = self.along(target);
+        let next = match (out.last().map_or(&Shape::Any, |s| s.inside()), field) {
+            (Shape::Record(fs), Some(f)) => fs
+                .iter()
+                .find(|(n, _)| n == f)
+                .map_or(&Shape::Any, |(_, s)| s),
+            (Shape::List(a) | Shape::Map(_, a), None) => a,
+            _ => &Shape::Any,
+        };
+        out.push(next);
+        out
+    }
 }
 
 impl Program {
@@ -91,6 +121,8 @@ pub struct TraitMethod {
     pub params: Vec<Param>,
     pub ret: Option<TypeExpr>,
     pub effects: Option<EffectSet>,
+    /// `requires` and `ensures` (since 2.3): every `impl` gets them.
+    pub contracts: Vec<Contract>,
     /// A default body, used by every `impl` that does not define the method.
     pub body: Option<Block>,
     pub span: Span,
@@ -555,4 +587,34 @@ pub const CONSTRUCTORS: [&str; 4] = ["Some", "None", "Ok", "Err"];
 pub enum InterpPart {
     Lit(String),
     Expr(Expr),
+}
+
+impl Expr {
+    /// A place as text for messages: `s.marks[0]`, `xs[...]`.
+    pub fn place_text(&self) -> String {
+        match &self.kind {
+            ExprKind::Name(n) => n.clone(),
+            ExprKind::Field { target, name } => format!("{}.{}", target.place_text(), name.name),
+            ExprKind::Index { target, index } => {
+                let key = match &index.kind {
+                    ExprKind::Int(n) => n.to_string(),
+                    ExprKind::Str(s) => format!("{s:?}"),
+                    ExprKind::Name(n) => n.clone(),
+                    _ => "...".into(),
+                };
+                format!("{}[{key}]", target.place_text())
+            }
+            ExprKind::Checked { value, .. } => value.place_text(),
+            _ => "...".into(),
+        }
+    }
+
+    /// The place itself and, when a change to it must be checked against
+    /// its type's rules (since 2.3), the shape of its variable.
+    pub fn checked_place(&self) -> (&Expr, Option<&Shape>) {
+        match &self.kind {
+            ExprKind::Checked { value, shape, .. } => (value, Some(shape)),
+            _ => (self, None),
+        }
+    }
 }

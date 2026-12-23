@@ -78,15 +78,20 @@ error[R0015]: the value of `bad` is not a valid `Percent`
 with a note at the rule: `where self >= 0.0 && self <= 100.0` is false
 (self = 150.0): a percent is between 0 and 100.
 
+When the value is a constant, as here, you do not have to run the program:
+`elomar check` and the editor already show the warning `W1004` on `150.0`.
+
 - A type can have several `where` lines; each is checked in order.
 - The message after the comma is optional.
 - Like a [contract](03-control.html#contracts), a condition only looks at
   values (no printing, files or models: `E3005`).
 - A generic type can have rules too:
   `type NonEmpty<T> = List<T> where !self.is_empty()`.
-- Changing one field of a record in place (`s.grade = 200.0`) is not
-  checked at that moment; the record is checked again when it is passed to
-  a function that takes a `Student`.
+- Changes in place are checked too: with `var s: Student`, both
+  `s.grade = 200.0` and `xs.push(-1.0)` on a `List<Percent>` stop at that
+  line. Write the variable's type: `var t = s` alone has no rules to check.
+- When a rule is about several fields (`self.low <= self.high`), change
+  them together: `r = { ...r, low: 9, high: 12 }`.
 - `where` is special only after a `type`; elsewhere it is an ordinary
   name.
 
@@ -330,6 +335,42 @@ fn main() {
     print(s.push("a").push("b").top())
 }
 ```
+
+### Contracts on a trait's methods {#trait-contracts}
+
+A trait can also state what every type must promise, with the
+[contracts](03-control.html#contracts) of lesson 3:
+
+```elomar
+trait Shape {
+    fn area(self) -> Float
+        ensures result >= 0.0, "an area is never negative"
+
+    fn scaled(self, by: Float) -> Self
+        requires by > 0.0
+}
+
+type Box = { w: Float, h: Float }
+
+impl Shape for Box {
+    fn area(self) -> Float {
+        return self.w * self.h
+    }
+
+    fn scaled(self, by: Float) -> Box {
+        return { w: self.w * by, h: self.h * by }
+    }
+}
+
+fn main() {
+    let b: Box = { w: 2.0, h: 3.0 }
+    print(b.scaled(2.0).area())   // 24.0
+}
+```
+
+Every `impl` gets the contracts without writing them again, may add its
+own, and must use the trait's parameter names (`by` here). `elomar test
+--fuzz` tests them for each type.
 
 A generic `impl` can ask its type parameter for a trait, with `impl<T:
 Describe>`. Its methods may then use the trait's methods on `T`, and the

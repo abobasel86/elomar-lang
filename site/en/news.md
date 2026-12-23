@@ -7,6 +7,18 @@ other: ar/news.html
 
 # What's new
 
+## Rules and contracts reach further
+
+- `elomar check` and the editor warn about a constant that is certain to
+  break a rule, before you run: `let p: Percent = 150.0` and
+  `divide(1, 0)` are `W1004`.
+- Changes in place are checked: `s.grade = 200.0` and `xs.push(-1.0)` stop
+  at that line when the variable's type has rules. See
+  [Types with rules](05-types.html#where).
+- A trait can put `requires` and `ensures` on its methods, and every type
+  that implements it must keep them. See
+  [Contracts on a trait's methods](05-types.html#trait-contracts).
+
 ## 2.2: Types with rules, and testing contracts with made-up values
 
 - A type can say which of its values are allowed:

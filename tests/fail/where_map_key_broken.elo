@@ -1,0 +1,7 @@
+// expect: R0015
+type Id = String where self.length == 3
+
+fn main() {
+    var m: Map<Id, Int> = ["abc": 1]
+    m["toolong"] = 2
+}

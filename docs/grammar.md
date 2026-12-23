@@ -59,7 +59,7 @@ The block brace `{` must be on the header line (`if`/`while`/`for`/`fn`/`match`)
 ```ebnf
 program     = { SEP } , { item , ( SEP | EOF ) , { SEP } } ;
 item        = use_decl | [ "pub" ] , ( type_decl | enum_decl | const_decl | trait_decl ) | fn_decl | impl_decl ;
-trait_decl  = "trait" , IDENT , "{" , { fn_sig , SEP } , "}" ;     (* signatures without bodies *)
+trait_decl  = "trait" , IDENT , "{" , { fn_sig , { contract } , [ block ] , SEP } , "}" ;
 impl_decl   = "impl" , [ path , "for" ] , type , "{" , { [ "pub" ] , fn_decl , SEP } , "}" ;
 fn_sig      = [ "async" ] , "fn" , IDENT , "(" , "self" , { "," , param } , ")" , [ "->" , type ] , [ effects ] ;
 bound_list  = "<" , IDENT , [ ":" , path , { "+" , path } ] , { "," , ... } , ">" ;   (* `fn f<T: A + B>` *)
@@ -1233,7 +1233,13 @@ fn divide(a: Int, b: Int) -> Int
   may use `{...}` with the parameters (`requires n >= 0, "n is {n}"`).
 - `requires` and `ensures` are keywords only in this place, between a signature and its body: a variable named `requires`
   elsewhere is an ordinary name.
-- Clauses are allowed on functions and on methods in an `impl`. A trait method's signature cannot have them yet (`E0101`).
+- Clauses are allowed on functions, on methods in an `impl` and, since 2.3, on a trait's methods:
+  `fn area(self) -> Float ensures result >= 0.0`. Every `impl` of the trait gets them, checked before its own clauses, so code
+  that only knows `T: Shape` can rely on them. They use the trait's parameter names, so the `impl`'s parameters must have the
+  same names (`E2001`), and they see the names of the trait's module.
+- Since 2.3, `elomar check` reports a call whose constants are certain to break a `requires` (`divide(1, 0)`): `W1004`. Only
+  literals, operators and a few pure methods (`length`, `is_empty`, `contains`, ...) are worked out; anything else is left to
+  the run. It is a warning: the program still runs, and stops with `R0014` if it gets there.
 - The `R0014` message shows the clause as written, the value of every parameter it names and of `result` (as `print`
   shows them, cut to 200 characters), and the clause's message. In `elomar test`, a broken contract fails the test.
 - `async fn`: `requires` is checked when the body starts running (when the future is first awaited), `ensures` when it
@@ -1279,8 +1285,15 @@ type NonEmpty<T> = List<T> where !self.is_empty()
   tuples, a record's fields, and the payloads of enum variants, including recursive and generic enums
   (`Tree<Percent>`). A type with rules made of another one (`type Small = Percent where self < 10.0`) checks the inner
   rules first.
-- Not checked: a value changed in place (`s.grade = 200.0`, `xs.push(-1.0)`) and the parameters of a lambda. The value is
-  checked again when it next enters a checked place.
+- **Changes in place** (since 2.3) on a variable with a written type are checked at once: `s.grade = 200.0`,
+  `xs[0] -= 5.0`, `m[k] = v` (the key too), and `push`, `insert`, `add`, `pop` and `remove`. What is new is checked, then the
+  rules of every value it is part of, from the inside out: with `r: Span`, `r.low = 9` checks `self.low <= self.high`.
+  Elements that did not change are not checked again. To change fields that depend on each other, give them together:
+  `r = { ...r, low: 9, high: 12 }`.
+- Not checked: the parameters of a lambda, and a variable whose type is not written (`var t = s`). The value is checked when
+  it next enters a checked place.
+- Since 2.3, `elomar check` reports a constant that is certain to break a rule (`let p: Percent = 150.0`) as `W1004`, with the
+  same limits as for contracts (§4.17).
 - A broken rule is `R0015`, at the value: "the value of `p` is not a valid `Percent`", "argument `xs` of `average` holds
   a value that is not a valid `Percent`" (the bad part is inside), "the value `boost` returned is not a valid `Percent`"
   (at the return type, with a note at the call). A note at the clause shows it as written, the value of `self` (cut to 200
@@ -1482,6 +1495,7 @@ and `std.os`), `ai` (`ai.infer`, `ai.run` and `agent.run`), `net` (`std.http`, `
 | `W1001` | Shadowing a variable from an outer scope |
 | `W1002` | Computed value is not used (with a hint: `==` instead of `=`) |
 | `W1003` | `Future` is not awaited, so it will not run |
+| `W1004` | A constant is certain to break a type's `where` or a function's `requires` (since 2.3) |
 
 ### Runtime Errors (`Rxxxx`)
 

@@ -356,17 +356,7 @@ impl Parser {
                     return Err(not_yet(tp.span, "generic trait methods", "a later version"));
                 }
                 self.require_self(&params, &mname)?;
-                if self.at_clause(&["requires", "ensures"]) {
-                    self.skip_newlines();
-                    return Err(Diagnostic::error(
-                        "E0101",
-                        self.span(),
-                        Text::new("a trait method cannot have `requires` or `ensures` yet"),
-                    )
-                    .with_hint(Text::new(
-                        "put the contract on the method in each `impl` instead",
-                    )));
-                }
+                let contracts = self.contracts()?;
                 let body = if self.at(&TokenKind::LBrace) {
                     Some(self.block()?)
                 } else {
@@ -378,6 +368,7 @@ impl Parser {
                     params,
                     ret,
                     effects,
+                    contracts,
                     body,
                     span: mstart.to(self.prev_span()),
                 });

@@ -1,0 +1,15 @@
+// expect: E2001
+trait Scale {
+    fn scaled(self, by: Float) -> Self
+        requires by > 0.0
+}
+
+impl Scale for Float {
+    fn scaled(self, k: Float) -> Float {
+        return self * k
+    }
+}
+
+fn main() {
+    print(2.0.scaled(3.0))
+}

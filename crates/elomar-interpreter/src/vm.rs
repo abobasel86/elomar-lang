@@ -29,10 +29,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use elomar_ast::*;
 use elomar_diagnostics::Text;
 
+use crate::invariants::Change;
 use crate::{
     Captured, Exec, FastMap, Flow, Function, Interpreter, MODULES, MapKey, RuntimeError, Step,
     Thunk, Value, builtins, int_binary, match_pattern, stdextra, unpack, walk_place,
 };
+use crate::{Contracts, contracts};
 
 /// Which engine runs programs: the bytecode engine (the default) or only the
 /// tree walker.
@@ -151,6 +153,8 @@ enum Part<'p> {
 /// A place that is assigned or changed: a local variable, then fields and
 /// indexes whose keys are in registers.
 struct Place<'p> {
+    /// The place as written, with the shape to check after a change.
+    target: &'p Expr,
     root: R,
     steps: Vec<PlaceStep<'p>>,
 }
@@ -914,7 +918,7 @@ impl<'p> Compiler<'p, '_> {
         self.expr_into(value, v)?;
         if let Some(op) = bin {
             let current = self.alloc();
-            self.expr_into(target, current)?;
+            self.expr_into(target.checked_place().0, current)?;
             self.emit(
                 Op::Bin {
                     op,
@@ -941,7 +945,7 @@ impl<'p> Compiler<'p, '_> {
     /// tree walker's order: the last step's first.
     fn place(&mut self, target: &'p Expr) -> C<u32> {
         let mut steps = Vec::new();
-        let mut cur = target;
+        let mut cur = target.checked_place().0;
         let root = loop {
             match &cur.kind {
                 ExprKind::Name(n) => break self.local(n).ok_or(Unsupported)?,
@@ -959,7 +963,11 @@ impl<'p> Compiler<'p, '_> {
             }
         };
         steps.reverse();
-        self.code.places.push(Place { root, steps });
+        self.code.places.push(Place {
+            target,
+            root,
+            steps,
+        });
         Ok(self.code.places.len() as u32 - 1)
     }
 
@@ -2036,7 +2044,8 @@ impl<'p> Interpreter<'p, '_> {
             } => {
                 let values = self.take_args(base, args, argc);
                 let place = &code.places[place as usize];
-                let v = self.with_vm_place(base, place, false, |slot| {
+                let change = Change::by_method(place.target, method, &values);
+                let v = self.with_vm_place(base, place, false, change, span, |slot| {
                     builtins::call_mutating(slot, method, values, span)
                 })?;
                 reg!(dst) = v;
@@ -2044,7 +2053,7 @@ impl<'p> Interpreter<'p, '_> {
             Op::Assign { place, src, insert } => {
                 let v = std::mem::replace(&mut reg!(src), Value::Unit);
                 let place = &code.places[place as usize];
-                self.with_vm_place(base, place, insert, |slot| {
+                self.with_vm_place(base, place, insert, Change::Set, span, |slot| {
                     *slot = v;
                     Ok(())
                 })?;
@@ -2192,6 +2201,8 @@ impl<'p> Interpreter<'p, '_> {
         base: usize,
         place: &Place<'p>,
         insert_missing_key: bool,
+        change: Change,
+        span: Span,
         f: impl FnOnce(&mut Value) -> Result<T, RuntimeError>,
     ) -> Exec<T> {
         let steps: Vec<Step<'p>> = place
@@ -2206,8 +2217,14 @@ impl<'p> Interpreter<'p, '_> {
             })
             .collect();
         let slot = &mut self.vm.stack[base + place.root as usize];
-        let slot = walk_place(slot, &steps, insert_missing_key)?;
-        Ok(f(slot)?)
+        let out = f(walk_place(slot, &steps, insert_missing_key)?)?;
+        if let (target, Some(shape)) = place.target.checked_place()
+            && contracts() != Contracts::Off
+        {
+            let root = self.vm.stack[base + place.root as usize].clone();
+            self.check_place(root, &steps, target, shape, change, span)?;
+        }
+        Ok(out)
     }
 }
 

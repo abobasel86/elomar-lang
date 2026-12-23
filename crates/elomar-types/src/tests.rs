@@ -1365,6 +1365,52 @@ fn where_clauses_are_checked() {
 }
 
 #[test]
+fn constants_that_break_rules_are_warnings() {
+    let rules = "type P = Float where self >= 0 && self <= 100.0\nfn half(n: Int, by: Int = 0) -> Int requires by != 0 {\n  return n div by\n}\n";
+    let warned = |body: &str| codes(&format!("{rules}fn main() {{\n{body}\n}}"));
+    for body in [
+        "  let p: P = 150.0\n  print(p)",
+        "  let xs: List<P> = [1.0, -2.0]\n  print(xs)",
+        "  let o: Option<P> = Some(101.0)\n  print(o)",
+        "  var s: { p: P } = { p: 1.0 }\n  s.p = 100.0 + 1.0\n  print(s)",
+        "  var xs: List<P> = []\n  xs.push(-1.0)",
+        "  print(half(1, 0))",
+        "  print(half(1))",
+        "  print(half(by: 2 - 2, n: 1))",
+        "  let n = to_int(input(\"n\").length)\n  print(half(n, 0))",
+    ] {
+        assert_eq!(warned(body), vec!["W1004"], "{body}");
+    }
+    // Allowed, not known before running, or not the function `half`.
+    for body in [
+        "  let p: P = 100.0\n  print(p, half(4, 2))",
+        "  let n = 0\n  print(half(1, n))",
+        "  let half = |a: Int, b: Int| a + b\n  print(half(1, 0))",
+        "  var xs: List<Float> = []\n  xs.push(-1.0)",
+    ] {
+        assert_eq!(warned(body), Vec::<&str>::new(), "{body}");
+    }
+    assert_eq!(
+        codes(&format!(
+            "{rules}fn f(x: Float) -> P {{\n  if x > 0.0 {{\n    return -1.0\n  }}\n  return 1.0\n}}\nfn main() {{\n  print(f(1.0))\n}}"
+        )),
+        vec!["W1004"]
+    );
+}
+
+#[test]
+fn trait_contracts_reach_every_impl() {
+    let src = |params: &str, call: &str| {
+        format!(
+            "trait Scale {{\n  fn scaled(self, by: Int) -> Int requires by > 0\n}}\nimpl Scale for Int {{\n  fn scaled(self, {params}: Int) -> Int {{\n    return self * {params}\n  }}\n}}\nfn main() {{\n  let n = 2\n  print(n.scaled({call}))\n}}"
+        )
+    };
+    ok(&src("by", "3"));
+    assert_eq!(codes(&src("by", "-3")), vec!["W1004"]);
+    assert_eq!(codes(&src("k", "3")), vec!["E2001"]);
+}
+
+#[test]
 fn fuzz_targets_are_pure_functions_with_contracts() {
     let src = "type Percent = Float where self >= 0.0
 fn half(p: Percent) -> Float {

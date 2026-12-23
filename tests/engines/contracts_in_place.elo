@@ -1,0 +1,68 @@
+// Changes in place on values whose types have rules, and contracts that a
+// trait gives to every `impl`.
+type Percent = Float where self >= 0.0 && self <= 100.0
+type Student = { name: String, grade: Percent, marks: List<Percent> }
+type Bounds = { low: Int, high: Int } where self.low <= self.high
+type NonEmpty = List<Int> where !self.is_empty()
+type Holder = { bounds: Bounds, scores: Map<String, Percent> }
+
+trait Shape {
+    fn area(self) -> Float
+        ensures result >= 0.0, "an area is never negative"
+
+    fn scaled(self, by: Float) -> Self
+        requires by > 0.0
+
+    fn double(self) -> Float
+        ensures result >= self.area()
+    {
+        return self.area() * 2.0
+    }
+}
+
+type Box = { w: Float, h: Float }
+
+impl Shape for Box {
+    fn area(self) -> Float
+        ensures result < 1000.0
+    {
+        return self.w * self.h
+    }
+
+    fn scaled(self, by: Float) -> Box {
+        return { w: self.w * by, h: self.h * by }
+    }
+}
+
+fn total<T: Shape>(xs: List<T>) -> Float {
+    return xs.map(|x| x.area()).sum()
+}
+
+fn main() {
+    var s: Student = { name: "Lina", grade: 90.0, marks: [80.0] }
+    s.grade += 5.0
+    s.marks.push(70.0)
+    s.marks.insert(0, 60.0)
+    s.marks[1] -= 80.0
+    print(s.marks.pop())
+    s.name = "Sara"
+    print(s)
+
+    var h: Holder = { bounds: { low: 1, high: 2 }, scores: ["a": 1.0] }
+    h.bounds.high = 10
+    h.bounds.low = 5
+    h.scores["b"] = 2.0
+    h.scores.remove("a")
+    print(h)
+
+    var xs: NonEmpty = [1]
+    xs.push(2)
+    xs.pop()
+    print(xs)
+
+    let b: Box = { w: 2.0, h: 3.0 }
+    print(b.area(), b.double(), total([b, b.scaled(2.0)]))
+    // `-0.0` equals `0.0`, so it is also at least `0.0`.
+    let flat: Box = { w: -1.0, h: 0.0 }
+    print(flat.area() >= 0.0, flat.area() < 0.0)
+}

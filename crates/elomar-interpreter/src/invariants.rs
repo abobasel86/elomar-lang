@@ -10,7 +10,31 @@ use elomar_ast::*;
 use elomar_diagnostics::{Span, Text};
 
 use crate::value::Value;
-use crate::{CONTRACT_VALUE_CHARS, Contracts, Exec, Interpreter, RuntimeError, contracts};
+use crate::{
+    CONTRACT_VALUE_CHARS, Contracts, Exec, Interpreter, MapKey, RuntimeError, Step, contracts,
+};
+
+/// How a place changed (since 2.3).
+pub(crate) enum Change {
+    /// `place = v`: the whole value is new.
+    Set,
+    /// `place.push(v)`, `place.pop()`...: only these values are new.
+    Added(Vec<Value>),
+}
+
+impl Change {
+    /// What the method `method` puts into its collection.
+    pub(crate) fn by_method(target: &Expr, method: &str, args: &[Value]) -> Change {
+        if target.checked_place().1.is_none() {
+            return Change::Set; // Not looked at.
+        }
+        Change::Added(match method {
+            "push" | "add" => args.first().cloned().into_iter().collect(),
+            "insert" => args.last().cloned().into_iter().collect(),
+            _ => Vec::new(),
+        })
+    }
+}
 
 /// A value that makes a type's clause false.
 pub(crate) struct Broken<'p> {
@@ -67,6 +91,94 @@ impl<'p> Interpreter<'p, '_> {
             return Err(b.error(what, span).into());
         }
         Ok(v)
+    }
+
+    /// Checks a change made in place: `place` is reached from the variable
+    /// holding `root` through `steps`, and `shape` is the variable's. Only
+    /// what is new is checked, then the rules of each value the place is
+    /// part of, innermost first, so that adding to a long list stays fast.
+    pub(crate) fn check_place(
+        &mut self,
+        root: Value,
+        steps: &[Step<'_>],
+        place: &Expr,
+        shape: &Shape,
+        change: Change,
+        span: Span,
+    ) -> Exec<()> {
+        let shapes = shape.along(place);
+        let mut values = vec![root];
+        for step in steps {
+            let next = match (step, values.last()) {
+                (Step::Field(name), Some(Value::Record(fields))) => fields
+                    .iter()
+                    .find(|(n, _)| &**n == *name)
+                    .map(|(_, v)| v.clone()),
+                (Step::Index(Value::Int(n), _), Some(Value::List(items))) => {
+                    usize::try_from(*n).ok().and_then(|i| items.get(i)).cloned()
+                }
+                (Step::Index(key, _), Some(Value::Map(entries))) => {
+                    entries.get(&MapKey::from_value(key)).cloned()
+                }
+                _ => None,
+            };
+            let Some(next) = next else { return Ok(()) };
+            values.push(next);
+        }
+        // The place and each value around it, as written.
+        let mut exprs = vec![place];
+        while let ExprKind::Field { target, .. } | ExprKind::Index { target, .. } =
+            &exprs[exprs.len() - 1].kind
+        {
+            exprs.push(target);
+        }
+        let mut rest = shapes.iter().zip(&values).rev().zip(&exprs);
+        if let Some(((shape, value), _)) = rest.clone().next() {
+            match change {
+                Change::Set => {
+                    if let Some(b) = self.broken(value, shape, &[])? {
+                        let what = format!("the value of `{}`", place.place_text());
+                        return Err(b.error(&what, span).into());
+                    }
+                    // `m[k] = v` may add the key.
+                    if let [.., around, _] = shapes[..]
+                        && let Shape::Map(k, _) = around.inside()
+                        && let Some(Step::Index(key, _)) = steps.last()
+                        && let Some(b) = self.broken(key, k, &[])?
+                    {
+                        let what = format!("a key of `{}`", exprs[1].place_text());
+                        return Err(b.error(&what, span).into());
+                    }
+                    rest.next();
+                }
+                Change::Added(items) => {
+                    if let Shape::List(a) | Shape::Set(a) = shape.inside() {
+                        for x in &items {
+                            if let Some(b) = self.broken(x, a, &[])? {
+                                let what = format!("the value added to `{}`", place.place_text());
+                                return Err(b.error(&what, span).into());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for ((shape, value), e) in rest {
+            // A type made of another one checks the inner rules first.
+            let mut names = Vec::new();
+            let mut s = *shape;
+            while let Shape::Where(name, inner) = s {
+                names.push(name);
+                s = inner;
+            }
+            for name in names.into_iter().rev() {
+                if let Some(b) = self.clauses(name, value)? {
+                    let what = format!("the value of `{}`", e.place_text());
+                    return Err(b.error(&what, span).into());
+                }
+            }
+        }
+        Ok(())
     }
 
     /// `v`, an `Ok` answer from a model (`ai`) or parsed JSON, checked

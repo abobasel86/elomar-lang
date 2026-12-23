@@ -4,6 +4,34 @@ All notable changes to Elomar-Lang. Versions follow
 [semantic versioning](https://semver.org); before 1.0, any minor version may
 change the language.
 
+## [Unreleased]
+
+### Added
+
+- **Constant mistakes are found before running**: `elomar check` and the
+  editor report a constant that is certain to break a type's `where`
+  (`let p: Percent = 150.0`) or a function's `requires` (`divide(1, 0)`)
+  as the new warning `W1004`. The program still runs.
+- **Contracts on trait methods**: `requires` and `ensures` on a trait's
+  method apply to every `impl`, before the `impl`'s own clauses.
+  `elomar test --fuzz` tests them for each type.
+
+### Changed
+
+- **Changes in place are checked** against `where` rules: `s.grade = 200.0`,
+  `xs[0] = v`, `m[k] = v`, `push`, `insert`, `add`, `pop` and `remove` on a
+  variable whose written type has rules stop with `R0015` at that line. In
+  2.2 the broken value was found only when it next entered a checked place,
+  so a 2.2 program that made one for a moment can stop now. Change fields
+  that depend on each other together: `r = { ...r, low: 9, high: 12 }`.
+
+### Fixed
+
+- `-0.0 >= 0.0` was false and `-0.0 < 0.0` true, although `-0.0 == 0.0`.
+  They now compare as equal.
+- A trait's default method could not use functions and constants of the
+  trait's own module when the `impl` was in another one (`E1001`).
+
 ## [2.2.0] - 2026-12-23
 
 ### Added

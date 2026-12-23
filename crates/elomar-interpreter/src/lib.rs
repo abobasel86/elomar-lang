@@ -518,6 +518,8 @@ fn walk_place<'v>(
     Ok(slot)
 }
 
+use invariants::Change;
+
 struct Interpreter<'p, 'h> {
     fns: FastMap<&'p str, &'p FnDecl>,
     /// Types with `where` clauses, by full name.
@@ -843,7 +845,7 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 let new = match op {
                     AssignOp::Set => rhs,
                     _ => {
-                        let current = self.eval(target)?;
+                        let current = self.eval(target.checked_place().0)?;
                         let bin = match op {
                             AssignOp::Add => BinOp::Add,
                             AssignOp::Sub => BinOp::Sub,
@@ -855,7 +857,7 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 };
                 // `m[k] = v` adds the key; `m[k] += 1` needs it to exist.
                 let insert = *op == AssignOp::Set;
-                self.with_place(target, insert, |slot| {
+                self.with_place(target, insert, Change::Set, stmt.span, |slot| {
                     *slot = new;
                     Ok(())
                 })?;
@@ -982,15 +984,23 @@ impl<'p, 'h> Interpreter<'p, 'h> {
     }
 
     /// Resolves `target` to a mutable slot and applies `f` to it, copying
-    /// shared lists/records on the way (copy-on-write).
+    /// shared lists/records on the way (copy-on-write). When the place is
+    /// part of a type with rules, `change` is then checked (`R0015` at
+    /// `span`).
     fn with_place<T>(
         &mut self,
         target: &'p Expr,
         insert_missing_key: bool,
+        change: Change,
+        span: Span,
         f: impl FnOnce(&mut Value) -> Result<T, RuntimeError>,
     ) -> Exec<T> {
+        let (target, shape) = target.checked_place();
+        let shape = shape.filter(|_| contracts() != Contracts::Off);
         // `x = ...` and `x += ...`: no path to follow.
-        if let ExprKind::Name(n) = &target.kind {
+        if let ExprKind::Name(n) = &target.kind
+            && shape.is_none()
+        {
             let Some(slot) = self.lookup_mut(n) else {
                 unreachable!("checker only allows local `var` roots");
             };
@@ -1017,8 +1027,12 @@ impl<'p, 'h> Interpreter<'p, 'h> {
         let Some(slot) = self.lookup_mut(root) else {
             unreachable!("checker only allows local `var` roots");
         };
-        let slot = walk_place(slot, &steps, insert_missing_key)?;
-        Ok(f(slot)?)
+        let out = f(walk_place(slot, &steps, insert_missing_key)?)?;
+        if let Some(shape) = shape {
+            let root = self.lookup(root, target.span)?;
+            self.check_place(root, &steps, target, shape, change, span)?;
+        }
+        Ok(out)
     }
 
     // ----- expressions -----------------------------------------------------
@@ -1372,7 +1386,8 @@ impl<'p, 'h> Interpreter<'p, 'h> {
                 }
                 let method = name.name.as_str();
                 if builtins::is_mutating(method) {
-                    return self.with_place(target, false, |slot| {
+                    let change = Change::by_method(target, method, &values);
+                    return self.with_place(target, false, change, span, |slot| {
                         builtins::call_mutating(slot, method, values, span)
                     });
                 }

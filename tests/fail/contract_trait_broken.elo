@@ -1,0 +1,18 @@
+// expect: R0014
+trait Shape {
+    fn area(self) -> Float
+        ensures result >= 0.0
+}
+
+type Box = { w: Float, h: Float }
+
+impl Shape for Box {
+    fn area(self) -> Float {
+        return self.w * self.h
+    }
+}
+
+fn main() {
+    let b: Box = { w: -2.0, h: 3.0 }
+    print(b.area())
+}

@@ -193,6 +193,10 @@ fn main() {
   `requires n >= 0, "n is {n}"`.
 - A condition only looks at values: it cannot print, read files or call a
   model (`E3005`). It can call your own functions that do none of that.
+- A mistake that constants already show, such as `divide(1, 0)`, is the
+  warning `W1004` in `elomar check` and in the editor, before you run.
+- A trait can put contracts on its methods, for every type that implements
+  it: see [lesson 5](05-types.html#trait-contracts).
 - `requires` and `ensures` are special only in this place; elsewhere they
   are ordinary names.
 

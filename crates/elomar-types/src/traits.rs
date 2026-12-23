@@ -60,26 +60,26 @@ pub(crate) fn dict_name(param: &str, tr: &str, method: &str) -> String {
     format!("{param}: {tr}.{method}")
 }
 
-/// The default methods of the trait an impl names: by its full name, by its
+/// The methods (of those in `defaults`) of the trait an impl names: by its full name, by its
 /// name inside the impl's module, or by a base name only one trait has.
 fn find_trait<'a>(
     defaults: &'a [(String, Vec<TraitMethod>)],
     written: &str,
     module: &str,
-) -> Option<&'a Vec<TraitMethod>> {
+) -> Option<&'a (String, Vec<TraitMethod>)> {
     let in_module = format!("{module}.{written}");
-    if let Some((_, m)) = defaults
+    if let Some(t) = defaults
         .iter()
         .find(|(full, _)| *full == written || (!module.is_empty() && *full == in_module))
     {
-        return Some(m);
+        return Some(t);
     }
     let base = written.rsplit('.').next().unwrap_or(written);
     let mut same_base = defaults
         .iter()
         .filter(|(full, _)| full.rsplit('.').next() == Some(base));
     match (same_base.next(), same_base.next()) {
-        (Some((_, m)), None) => Some(m),
+        (Some(t), None) => Some(t),
         _ => None,
     }
 }
@@ -139,7 +139,7 @@ impl Checker {
                 _ => None,
             })
             .collect();
-        // Default method bodies by trait (full name).
+        // Methods with a default body or contracts, by trait (full name).
         let defaults: Vec<(String, Vec<TraitMethod>)> = program
             .items
             .iter()
@@ -148,26 +148,39 @@ impl Checker {
                     t.name.name.clone(),
                     t.methods
                         .iter()
-                        .filter(|m| m.body.is_some())
+                        .filter(|m| m.body.is_some() || !m.contracts.is_empty())
                         .cloned()
                         .collect(),
                 )),
                 _ => None,
             })
             .collect();
+        for (tr, methods) in &defaults {
+            for c in methods.iter().flat_map(|m| &m.contracts) {
+                self.trait_clauses.insert(
+                    (c.span.start, c.span.end),
+                    modules::module_of(tr).to_string(),
+                );
+            }
+        }
         let mut out = Vec::with_capacity(program.items.len());
         for item in std::mem::take(&mut program.items) {
             let Item::Impl(mut imp) = item else {
                 out.push(item);
                 continue;
             };
+            // Methods taken from the trait, and the trait's module.
+            let mut inherited: Vec<(String, String)> = Vec::new();
             if let Some(written) = &imp.trait_name
-                && let Some(methods) = find_trait(&defaults, &written.name, &imp.module)
+                && let Some((tr, methods)) = find_trait(&defaults, &written.name, &imp.module)
             {
                 for m in methods {
-                    if imp.methods.iter().any(|f| f.name.name == m.name.name) {
+                    if let Some(f) = imp.methods.iter_mut().find(|f| f.name.name == m.name.name) {
+                        self.inherit_contracts(f, m, &written.name);
                         continue;
                     }
+                    let Some(body) = &m.body else { continue };
+                    inherited.push((m.name.name.clone(), modules::module_of(tr).to_string()));
                     imp.methods.push(FnDecl {
                         is_pub: true,
                         is_async: m.is_async,
@@ -177,8 +190,8 @@ impl Checker {
                         params: m.params.clone(),
                         ret: m.ret.clone(),
                         effects: m.effects.clone(),
-                        contracts: Vec::new(),
-                        body: m.body.clone().expect("default method"),
+                        contracts: m.contracts.clone(),
+                        body: body.clone(),
                         span: m.span,
                     });
                 }
@@ -199,6 +212,9 @@ impl Checker {
                     n += 1;
                 }
                 taken.insert(full.clone());
+                if let Some((_, module)) = inherited.iter().find(|(m, _)| *m == method) {
+                    self.default_bodies.insert(full.clone(), module.clone());
+                }
                 // The impl's type parameters and bounds belong to each method.
                 let mut params = imp.type_params.clone();
                 params.append(&mut f.type_params);
@@ -226,6 +242,39 @@ impl Checker {
             });
         }
         program.items = out;
+    }
+
+    /// Puts the contracts of the trait's method `m` before those of `f`,
+    /// which implements it. They name the parameters as the trait does, so
+    /// `f` must use the same names.
+    fn inherit_contracts(&mut self, f: &mut FnDecl, m: &TraitMethod, tr: &str) {
+        if m.contracts.is_empty() {
+            return;
+        }
+        for (have, want) in f.params.iter().zip(&m.params) {
+            if have.name.name != want.name.name {
+                self.push(
+                    Diagnostic::error(
+                        "E2001",
+                        have.name.span,
+                        Text::new(format!(
+                            "parameter `{}` must be named `{}`, as in trait `{}`",
+                            have.name.name,
+                            want.name.name,
+                            modules::base_name(tr)
+                        )),
+                    )
+                    .with_note(want.name.span, Text::new("named here"))
+                    .with_hint(Text::new(
+                        "the trait's `requires` and `ensures` use its parameters' names",
+                    )),
+                );
+                return;
+            }
+        }
+        let mut contracts = m.contracts.clone();
+        contracts.append(&mut f.contracts);
+        f.contracts = contracts;
     }
 
     pub(crate) fn collect_traits(&mut self, program: &Program) {

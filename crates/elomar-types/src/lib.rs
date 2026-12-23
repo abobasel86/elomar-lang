@@ -7,6 +7,7 @@
 
 mod ai;
 mod builtins;
+mod constants;
 mod enums;
 mod exhaust;
 mod expr;
@@ -179,6 +180,15 @@ struct Checker {
     decls: invariants::Decls,
     /// See [`Program::data_shapes`].
     data_shapes: HashMap<(u32, u32), Shape>,
+    /// The module of the trait each default method came from, by the
+    /// method's function name.
+    default_bodies: HashMap<String, String>,
+    /// The module of the trait each inherited contract came from, by the
+    /// clause's span.
+    trait_clauses: HashMap<(u32, u32), String>,
+    /// Where a local variable is called, by the span of its name: it may
+    /// have the name of a function (see `constants.rs`).
+    local_calls: std::collections::HashSet<(u32, u32)>,
     /// Keep the inferred effects after checking (for `elomar test --fuzz`).
     keep_effects: bool,
 }
@@ -270,6 +280,7 @@ impl Checker {
             }
             None => {}
         }
+        self.check_constants(program);
     }
 
     // ----- diagnostics helpers ---------------------------------------------
@@ -927,7 +938,13 @@ impl Checker {
             self.declare(&p.name, ty.clone(), false, true);
         }
         self.check_contracts(f, &sig);
+        // A trait's default body sees the names of the trait's module.
+        let module = self.default_bodies.get(&f.name.name).cloned();
+        let saved = module.map(|m| std::mem::replace(&mut self.scopes_mod.current, m));
         self.check_block(&mut f.body);
+        if let Some(m) = saved {
+            self.scopes_mod.current = m;
+        }
         self.pop_scope();
         let pending = std::mem::take(&mut self.pending_values);
         self.fill_pending_values(pending, &mut |visit| {
@@ -991,6 +1008,11 @@ impl Checker {
         let saved_async = std::mem::replace(&mut self.in_async, false);
         self.in_contract = true;
         for c in &mut f.contracts {
+            // A clause from a trait sees the names of the trait's module.
+            let module = self.trait_clauses.get(&(c.span.start, c.span.end));
+            let saved = module
+                .cloned()
+                .map(|m| std::mem::replace(&mut self.scopes_mod.current, m));
             self.push_scope();
             if c.kind == ContractKind::Ensures {
                 let result = Ident {
@@ -1004,6 +1026,9 @@ impl Checker {
                 self.check_expr_against(m, &Ty::Str);
             }
             self.pop_scope();
+            if let Some(m) = saved {
+                self.scopes_mod.current = m;
+            }
             let usage = std::mem::take(&mut self.usage);
             self.contract_usage.push((c.cond.span, usage));
         }

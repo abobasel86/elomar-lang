@@ -1,0 +1,7 @@
+// expect: R0015
+type Bounds = { low: Int, high: Int } where self.low <= self.high
+
+fn main() {
+    var all: List<Bounds> = [{ low: 1, high: 2 }]
+    all[0].low = 3
+}

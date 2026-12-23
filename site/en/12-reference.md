@@ -21,8 +21,8 @@ These words are reserved and cannot be names:
 `true` `false` `type` `enum` `match` `use` `pub` `async` `await` `trait`
 `impl` `self` `as` `div`
 
-`requires` and `ensures` are keywords only between a function's signature
-and its body ([contracts](03-control.html#contracts)), and `where` only
+`requires` and `ensures` are keywords only after the signature of a
+function or a trait's method ([contracts](03-control.html#contracts)), and `where` only
 after a `type` ([types with rules](05-types.html#where)); elsewhere they are
 ordinary names.
 
