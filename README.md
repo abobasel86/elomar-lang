@@ -52,7 +52,7 @@ The model's answer is checked against `Ticket` before your code sees it, a
 failure is a value you must handle, and `"mock"` runs offline; switch to
 OpenAI or Claude in `elomar.toml` without changing the code.
 
-> **Project status: v2.2.0, stable.** Programs written for 2.0 keep working in
+> **Project status: v2.3.0, stable.** Programs written for 2.0 keep working in
 > every 2.x version: see [`docs/stability.md`](docs/stability.md).
 > A working interpreter for the language, typed AI calls (an offline **mock**
 > provider, **OpenAI** and **Anthropic Claude**), agents with MCP, a standard
@@ -446,6 +446,7 @@ cargo run --profile fuzzing -p elomar-fuzz -- --seconds 60
 44. ✅ v2.0: English only; Arabic keywords, built-in names and messages are removed.
 45. ✅ v2.1: contracts (`requires` and `ensures`), checked while the program runs and told to models that call tools.
 46. ✅ v2.2: types with rules (`where`), checked wherever a value goes and in models' answers; `elomar test --fuzz` tests contracts with made-up values.
+47. ✅ v2.3: constant mistakes are found before running (`W1004`), values changed in place are checked, and traits can put contracts on their methods.
 
 ## Editors
 

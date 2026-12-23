@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Rules and contracts reach further
+## 2.3: Rules and contracts reach further
 
 - `elomar check` and the editor warn about a constant that is certain to
   break a rule, before you run: `let p: Percent = 150.0` and
@@ -465,7 +465,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **2.2** | Types with rules (`where`); `elomar test --fuzz` |
+| **2.3** | Constant mistakes found before running; checks in place; contracts on traits |
+| 2.2 | Types with rules (`where`); `elomar test --fuzz` |
 | 2.1 | Contracts: `requires` and `ensures` |
 | 2.0 | English only: Arabic keywords and built-in names are removed |
 | 1.36 | Copying a record with other values; default values for parameters |

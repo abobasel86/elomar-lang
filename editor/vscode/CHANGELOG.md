@@ -5,6 +5,11 @@ The extension's version follows Elomar-Lang's; a patch version (such as
 [changelog](https://github.com/abobasel86/elomar-lang/blob/main/CHANGELOG.md)
 for what each version adds.
 
+## 2.3.0
+
+Works with Elomar-Lang 2.3.0. Constants that are certain to break a rule or
+a contract are underlined while you type (`W1004`).
+
 ## 2.2.0
 
 Works with Elomar-Lang 2.2.0. Colours `where`, and adds the `twhere`
