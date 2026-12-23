@@ -7,7 +7,7 @@ other: ar/news.html
 
 # What's new
 
-## Types with rules, and testing contracts with made-up values
+## 2.2: Types with rules, and testing contracts with made-up values
 
 - A type can say which of its values are allowed:
   `type Percent = Float where self >= 0.0 && self <= 100.0`. The rule is
@@ -453,7 +453,8 @@ There are thirteen of them now: `par_map`, `par_filter`, `par_fold`,
 
 | Version | What it brought |
 |---|---|
-| **2.1** | Contracts: `requires` and `ensures` |
+| **2.2** | Types with rules (`where`); `elomar test --fuzz` |
+| 2.1 | Contracts: `requires` and `ensures` |
 | 2.0 | English only: Arabic keywords and built-in names are removed |
 | 1.36 | Copying a record with other values; default values for parameters |
 | 1.35 | `if ... else ...` gives a value |
